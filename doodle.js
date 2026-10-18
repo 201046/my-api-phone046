@@ -111,7 +111,7 @@
         return new Promise((resolve) => {
             let color = opts.color || '#ff8fab', tab = 'built';
             const m = mask('<h3 class="dd-h">选一个小装饰</h3><div class="dd-tabs"><button data-t="built" class="on">内置手绘</button><button data-t="mine">我的</button></div><div id="ddGrid" class="dd-grid"></div><div class="dd-row" id="ddColRow"><span>内置装饰颜色</span><input type="color" id="ddPick" value="' + color + '"></div>'
-                + '<div class="dd-btns"><button id="ddDraw">＋ 自己手绘</button><button id="ddImp">＋ 导入图片</button><button id="ddX">关闭</button></div><input type="file" id="ddFile" accept="image/*" hidden>');
+                + '<div class="dd-btns"><button id="ddDraw">＋ 自己手绘</button><button id="ddImp">＋ 导入图片</button><button id="ddX">关闭</button></div><input type="file" id="ddFile" accept="image/*" multiple hidden>');
             const grid = m.querySelector('#ddGrid');
             const paint = () => {
                 m.querySelectorAll('.dd-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); m.querySelector('#ddColRow').style.display = tab === 'built' ? '' : 'none';
@@ -130,76 +130,171 @@
             m.querySelector('#ddDraw').onclick = async () => { const u = await pad(); if (u) { m.remove(); resolve({ src: u }); } };
             const f = m.querySelector('#ddFile');
             m.querySelector('#ddImp').onclick = () => f.click();
-            f.onchange = async () => { const file = f.files && f.files[0]; if (!file) return; try { const u = await fileToPng(file, 220); addMine(u); m.remove(); resolve({ src: u }); } catch (e) { uiAlert('导入失败：' + e.message); } };
+            f.onchange = async () => { const files = [].slice.call(f.files || []); if (!files.length) return; let n = 0, last = null; for (const file of files.slice(0, 20)) { try { last = await fileToPng(file, 220); addMine(last); n++; } catch (e) { uiAlert('导入失败：' + e.message); } } f.value = ''; if (n) { tab = 'mine'; paint(); uiAlert('已导入 ' + n + ' 个素材，点一下就能用', 1500); } };
         });
     }
 
     // ---------- 气泡装饰（微信聊天） ----------
     const PATTERNS = { none: ['纯色', ''], dots: ['圆点', 'radial-gradient(rgba(255,255,255,.55) 1.4px,transparent 1.8px) 0 0/9px 9px'], stripe: ['斜条纹', 'repeating-linear-gradient(135deg,rgba(255,255,255,.32) 0 5px,transparent 5px 10px)'], gingham: ['小格子', 'linear-gradient(rgba(255,255,255,.34) 50%,transparent 50%) 0 0/10px 10px,linear-gradient(90deg,rgba(255,255,255,.34) 50%,transparent 50%) 0 0/10px 10px'], hearts: ['爱心', 'radial-gradient(circle at 30% 35%,rgba(255,255,255,.5) 2px,transparent 2.4px) 0 0/12px 12px,radial-gradient(circle at 70% 35%,rgba(255,255,255,.5) 2px,transparent 2.4px) 0 0/12px 12px'], grid: ['方格线', 'linear-gradient(rgba(255,255,255,.4) 1px,transparent 1px) 0 0/10px 10px,linear-gradient(90deg,rgba(255,255,255,.4) 1px,transparent 1px) 0 0/10px 10px'] };
     const BORDERS = { none: '无', solid: '实线', dashed: '虚线', dotted: '点线', double: '双线' };
-    const POS = { tr: ['右上角', 'top:-14px;right:-10px'], tl: ['左上角', 'top:-14px;left:-10px'], br: ['右下角', 'bottom:-12px;right:-10px'], bl: ['左下角', 'bottom:-12px;left:-10px'], tc: ['上方中间', 'top:-16px;left:50%;margin-left:calc(var(--s)/-2)'], rc: ['右侧中间', 'top:50%;right:-16px;margin-top:calc(var(--s)/-2)'] };
-    const defSide = () => ({ pat: 'none', bd: 'none', bdc: '#ffffff', shadow: false, items: [] });
-    function bcfg() { const c = jget('bubbleDeco', null) || {}; return { me: Object.assign(defSide(), c.me), ai: Object.assign(defSide(), c.ai) }; }
-    function bapply() {
-        const c = bcfg(); let css = '';
-        ['#chatRoomApp', '.dd-prev'].forEach((root) => [['me', '.user-message'], ['ai', '.ai-message']].forEach(([k, sel]) => {
-            const s = c[k], B = root + ' ' + sel + ' .bubble:not(.sticker-img):not(.sticker-face):not(.gen-card)', W = root + ' ' + sel + ' .bubble-wrapper';
-            const base = k === 'me' ? 'var(--my-bubble)' : 'var(--ai-bubble)';
-            if (s.pat !== 'none' && PATTERNS[s.pat]) css += B + '{background:' + PATTERNS[s.pat][1] + ',' + base + '!important}';
-            if (s.bd !== 'none') css += B + '{border:' + (s.bd === 'double' ? '4px' : '1.6px') + ' ' + s.bd + ' ' + s.bdc + '!important}';
-            if (s.shadow) css += B + '{box-shadow:0 6px 14px color-mix(in srgb,' + base + ' 45%,transparent)!important}';
-            const it = s.items || [];
-            if (it.length) css += B + '{position:relative;overflow:visible}' + W + '{position:relative}';
-            it.slice(0, 2).forEach((d, i) => {
-                const target = i === 0 ? B + '::after' : W + '::before';
-                const p = (POS[d.pos] || POS.tr)[1];
-                css += target + '{content:"";position:absolute;--s:' + (d.size || 34) + 'px;width:var(--s);height:var(--s);' + p + ';background:url("' + d.src + '") center/contain no-repeat;transform:rotate(' + (d.rot || 0) + 'deg);pointer-events:none;z-index:2;display:block!important;border:none!important}';
-            });
-        }));
-        let st = $('bubbleDecoStyle'); if (!st) { st = document.createElement('style'); st.id = 'bubbleDecoStyle'; document.head.appendChild(st); } st.textContent = css;
+    const SHAPES = { def: ['默认', null, 0, 0], square: ['方角', 3, 0, 0], round: ['圆润', 24, 0, 0], pill: ['胶囊', 40, 0, 0], leaf: ['叶子', 22, 0, 1], cloud: ['云朵', 24, 75, 0], blob: ['软糯不规则', 20, 100, 0] };
+    // 老版本的 6 个位置 → 新的坐标（x、y 是相对气泡的百分比）
+    const OLDPOS = { tr: [96, -8], tl: [4, -8], br: [96, 108], bl: [4, 108], tc: [50, -14], rc: [104, 50] };
+    const ANCH = [['左上', 0, 0], ['上中', 50, 0], ['右上', 100, 0], ['左中', 0, 50], ['正中', 50, 50], ['右中', 100, 50], ['左下', 0, 100], ['下中', 50, 100], ['右下', 100, 100]];
+    const E = 60, MAXI = 8;
+    const defSide = () => ({ pat: 'none', bd: 'none', bdc: '#ffffff', bdw: 1.6, shadow: false, shs: 14, op: 100, c2: '', shape: 'def', rad: null, irr: 0, leaf: 0, items: [] });
+    function normItem(d) {
+        d = Object.assign({}, d || {});
+        if (d.x == null) { const p = OLDPOS[d.pos] || OLDPOS.tr; d.x = p[0]; d.y = p[1]; }
+        d.size = d.size || 34; d.rot = d.rot || 0; d.flip = !!d.flip; d.op = d.op == null ? 100 : d.op; d.under = !!d.under; delete d.pos; return d;
     }
-    function bsave(c) { jset('bubbleDeco', c); bapply(); }
+    function normSide(s) { s = Object.assign(defSide(), s || {}); s.items = (s.items || []).filter(Boolean).slice(0, MAXI).map(normItem); return s; }
+    function bcfg() { const c = jget('bubbleDeco', null) || {}; return { me: normSide(c.me), ai: normSide(c.ai) }; }
+    function radiusOf(s, k) {
+        let r = s.rad == null ? null : +s.rad, t = (+s.irr || 0) / 100;
+        if (r == null && !t && !s.leaf) return '';
+        if (r != null && r >= 40) return '999px';
+        let b = r == null ? 18 : r; if (t) b = Math.max(b, 12);
+        if (s.leaf) { const a = b + 'px', z = '4px'; return k === 'me' ? a + ' ' + z + ' ' + a + ' ' + z : z + ' ' + a + ' ' + z + ' ' + a; }
+        if (!t) return b + 'px';
+        const DH = [1, -.45, .75, -.2], DV = [-.3, .9, -.5, .6], f = (d) => Math.max(3, Math.round(b * (1 + t * d * 1.3)));
+        return DH.map(f).join('px ') + 'px / ' + DV.map(f).join('px ') + 'px';
+    }
+    function layersOf(items) {
+        return items.map(d => {
+            const S = Math.ceil((d.size || 34) * 1.5), k = 2 * E - S, X = +d.x, Y = +d.y;
+            return 'url("' + (d.b || d.src) + '") calc(' + X + '% + ' + (k * (.5 - X / 100)).toFixed(1) + 'px) calc(' + Y + '% + ' + (k * (.5 - Y / 100)).toFixed(1) + 'px)/' + S + 'px ' + S + 'px no-repeat';
+        }).join(',');
+    }
+    function cssFor(c) {
+        let css = '';
+        ['#chatRoomApp', '.dd-prev', '#themeApp .preview-chat'].forEach((root) => [['me', '.user-message'], ['ai', '.ai-message']].forEach(([k, sel]) => {
+            const s = c[k], B = root + ' ' + sel + ' .bubble:not(.sticker-img):not(.sticker-face):not(.gen-card)';
+            const base = k === 'me' ? 'var(--my-bubble)' : 'var(--ai-bubble)', op = Math.max(0, Math.min(100, s.op));
+            if (s.pat !== 'none' || op < 100 || s.c2) {
+                const a = op < 100 ? 'color-mix(in srgb,' + base + ' ' + op + '%,transparent)' : base, z = s.c2 ? (op < 100 ? 'color-mix(in srgb,' + s.c2 + ' ' + op + '%,transparent)' : s.c2) : a;
+                const layer = s.c2 || op < 100 ? 'linear-gradient(135deg,' + a + ',' + z + ')' : base;
+                css += B + '{background:' + (PATTERNS[s.pat] && s.pat !== 'none' ? PATTERNS[s.pat][1] + ',' : '') + layer + '!important}';
+            }
+            const rad = radiusOf(s, k); if (rad) css += B + '{border-radius:' + rad + '!important}';
+            if (s.bd !== 'none') css += B + '{border:' + (s.bd === 'double' ? Math.max(3, Math.round(s.bdw * 2.2)) : s.bdw) + 'px ' + s.bd + ' ' + s.bdc + '!important}';
+            if (s.shadow) css += B + '{box-shadow:0 ' + Math.round(s.shs / 2.2) + 'px ' + s.shs + 'px color-mix(in srgb,' + base + ' 50%,transparent)!important}';
+            const up = s.items.filter(d => !d.under), un = s.items.filter(d => d.under);
+            if (up.length || un.length) css += B + '{position:relative;overflow:visible}';
+            if (up.length) css += B + '::after{content:"";position:absolute;inset:-' + E + 'px;background:' + layersOf(up) + ';pointer-events:none;z-index:3;display:block!important;border:none!important;border-radius:0!important}';
+            if (un.length) css += B + '{isolation:isolate}' + B + '::before{content:"";position:absolute;inset:-' + E + 'px;background:' + layersOf(un) + ';pointer-events:none;z-index:-1;opacity:1!important;display:block!important;border:none!important;border-radius:0!important}';
+        }));
+        return css;
+    }
+    function bapply(c) {
+        c = c || bcfg(); let st = $('bubbleDecoStyle'); if (!st) { st = document.createElement('style'); st.id = 'bubbleDecoStyle'; document.head.appendChild(st); } st.textContent = cssFor(c);
+    }
+    function bsave(c) { jset('bubbleDeco', c); bapply(c); }
+    // 把一个装饰“烘焙”成带旋转/翻转/透明度的小图，这样可以不限个数地叠加
+    function bake(d) {
+        return new Promise((res) => {
+            const im = new Image(); im.onerror = () => res(null);
+            im.onload = () => {
+                const B = Math.ceil((d.size || 34) * 1.5), D = B * 2, cv = document.createElement('canvas'); cv.width = cv.height = D; const g = cv.getContext('2d');
+                g.globalAlpha = Math.max(0.05, (d.op == null ? 100 : d.op) / 100); g.translate(D / 2, D / 2); g.rotate((d.rot || 0) * Math.PI / 180); if (d.flip) g.scale(-1, 1);
+                const w = im.width * (d.size * 2 / Math.max(im.width, im.height)), h = im.height * (d.size * 2 / Math.max(im.width, im.height));
+                g.drawImage(im, -w / 2, -h / 2, w, h); try { res(cv.toDataURL('image/png')); } catch (e) { res(null); }
+            };
+            im.src = d.src;
+        });
+    }
+    const dec = () => { const t = {}; return (fn, ms) => { clearTimeout(t.x); t.x = setTimeout(fn, ms); }; };
+    const later = dec();
     function bubbleStudio() {
-        let side = 'me'; const m = mask('<h3 class="dd-h">气泡装饰</h3><div class="dd-tabs" id="bsSide"><button data-s="me" class="on">我的气泡</button><button data-s="ai" class="on2">TA 的气泡</button></div>'
-            + '<div class="dd-prev" id="bsPrev"></div><div id="bsBody"></div><div class="dd-btns"><button id="bsReset">全部重置</button><button class="pri" id="bsOk">完成</button></div>');
+        let side = 'me', sel = 0, C = bcfg(); const m = mask('<h3 class="dd-h">气泡工坊</h3><div class="dd-tabs" id="bsSide"><button data-s="me" class="on">我的气泡</button><button data-s="ai" class="on2">TA 的气泡</button></div>'
+            + '<div class="dd-prev" id="bsPrev"></div><p class="dd-tip" style="margin:-4px 0 6px">下面的示例会一直在上面，直接用手指拖动装饰就能挪位置 ✦</p><div id="bsBody"></div><div class="dd-btns"><button id="bsReset">全部重置</button><button class="pri" id="bsOk">完成</button></div>');
         const prev = m.querySelector('#bsPrev'), body = m.querySelector('#bsBody');
-        const draw = () => {
-            const c = bcfg()[side], all = bcfg();
-            m.querySelectorAll('#bsSide button').forEach(b => b.classList.toggle('on', b.dataset.s === side));
+        const S = () => C[side];
+        const save = () => { bsave(C); };
+        const bakeSel = (i) => { const d = S().items[i]; if (!d) return; later(async () => { const u = await bake(d); if (u && S().items[i] === d) { d.b = u; save(); drawPrev(); } }, 120); };
+        function drawPrev() {
             prev.innerHTML = '<div class="message ai-message"><div class="bubble-wrapper"><div class="bubble">这是 TA 的气泡 (´･ᴗ･)</div></div></div><div class="message user-message"><div class="bubble-wrapper"><div class="bubble">这是我的气泡~</div></div></div>';
             prev.querySelectorAll('.message').forEach(x => { x.style.display = 'flex'; });
-            let h = '<div class="dd-lab">底纹</div><div class="dd-chips" data-k="pat">' + Object.keys(PATTERNS).map(k => '<button data-v="' + k + '" class="' + (c.pat === k ? 'on' : '') + '">' + PATTERNS[k][0] + '</button>').join('') + '</div>';
-            h += '<div class="dd-lab">边框</div><div class="dd-chips" data-k="bd">' + Object.keys(BORDERS).map(k => '<button data-v="' + k + '" class="' + (c.bd === k ? 'on' : '') + '">' + BORDERS[k] + '</button>').join('') + '</div>';
+            const bub = prev.querySelector(side === 'me' ? '.user-message .bubble' : '.ai-message .bubble'); if (!bub) return;
+            S().items.forEach((d, i) => {
+                const sz = Math.ceil(d.size * 1.5), h = document.createElement('i'); h.className = 'dd-hd' + (i === sel ? ' on' : ''); h.dataset.i = i;
+                h.style.cssText = 'left:' + d.x + '%;top:' + d.y + '%;width:' + sz + 'px;height:' + sz + 'px;margin:' + (-sz / 2) + 'px 0 0 ' + (-sz / 2) + 'px';
+                h.onpointerdown = (e) => {
+                    e.preventDefault(); e.stopPropagation(); sel = i; const r = bub.getBoundingClientRect(); try { h.setPointerCapture(e.pointerId); } catch (x) { }
+                    const mv = (ev) => { d.x = Math.round(Math.max(-30, Math.min(130, (ev.clientX - r.left) / r.width * 100))); d.y = Math.round(Math.max(-60, Math.min(160, (ev.clientY - r.top) / r.height * 100))); h.style.left = d.x + '%'; h.style.top = d.y + '%'; bapply(C); };
+                    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(); drawBody(); drawPrev(); };
+                    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+                };
+                bub.appendChild(h);
+            });
+        }
+        const chips = (k, obj, cur) => '<div class="dd-chips" data-k="' + k + '">' + Object.keys(obj).map(v => '<button data-v="' + v + '" class="' + (cur === v ? 'on' : '') + '">' + (Array.isArray(obj[v]) ? obj[v][0] : obj[v]) + '</button>').join('') + '</div>';
+        const rng = (k, lab, min, max, val, unit) => '<div class="dd-row"><span>' + lab + '</span><input type="range" data-r="' + k + '" min="' + min + '" max="' + max + '" value="' + val + '"><b class="dd-val" data-vl="' + k + '">' + val + (unit || '') + '</b></div>';
+        function drawBody() {
+            const c = S(), it = c.items[sel], tabs = m.querySelectorAll('#bsSide button'); tabs.forEach(b => b.classList.toggle('on', b.dataset.s === side));
+            let h = '<div class="dd-lab">① 气泡形状</div>' + chips('shape', SHAPES, c.shape);
+            h += rng('rad', '圆角（0 方 → 40 胶囊）', 0, 40, c.rad == null ? 18 : c.rad) + rng('irr', '不规则度（越大越软糯歪歪的）', 0, 100, c.irr);
+            h += '<div class="dd-lab">② 颜色 · 透明度 · 底纹</div>' + rng('op', '气泡透明度', 15, 100, c.op, '%');
+            h += '<div class="dd-row"><span>渐变到另一种颜色</span><input type="checkbox" class="ios-switch" id="bsGr"' + (c.c2 ? ' checked' : '') + '>' + (c.c2 ? '<input type="color" id="bsC2" value="' + c.c2 + '">' : '') + '</div>';
+            h += '<div class="dd-lab">底纹</div>' + chips('pat', PATTERNS, c.pat);
+            h += '<div class="dd-lab">③ 边框 · 阴影</div>' + chips('bd', BORDERS, c.bd);
             h += '<div class="dd-row"><span>边框颜色</span><input type="color" id="bsBdc" value="' + c.bdc + '"><span style="margin-left:auto">阴影光晕</span><input type="checkbox" class="ios-switch" id="bsSh"' + (c.shadow ? ' checked' : '') + '></div>';
-            h += '<div class="dd-lab">小装饰（最多 2 个，贴在气泡边上）</div>';
-            for (let i = 0; i < 2; i++) {
-                const d = c.items[i];
-                h += '<div class="dd-slot"><button class="dd-thumb" data-slot="' + i + '">' + (d ? '<img src="' + d.src + '" alt="">' : '＋') + '</button>';
-                if (d) h += '<div class="dd-sl"><select data-pos="' + i + '">' + Object.keys(POS).map(k => '<option value="' + k + '"' + (d.pos === k ? ' selected' : '') + '>' + POS[k][0] + '</option>').join('') + '</select><label>大小<input type="range" min="16" max="70" value="' + (d.size || 34) + '" data-size="' + i + '"></label><label>旋转<input type="range" min="-60" max="60" value="' + (d.rot || 0) + '" data-rot="' + i + '"></label></div><button class="dd-x" data-rm="' + i + '">移除</button>';
-                else h += '<span class="dd-empty" style="margin:0 0 0 8px">点左边选一个</span>';
-                h += '</div>';
-            }
+            if (c.bd !== 'none') h += rng('bdw', '边框粗细', 1, 6, c.bdw);
+            if (c.shadow) h += rng('shs', '阴影大小', 4, 36, c.shs);
+            h += '<div class="dd-lab">④ 小装饰（最多 ' + MAXI + ' 个，可拖动、导入、手绘）</div><div class="dd-strip">';
+            c.items.forEach((d, i) => { h += '<button class="dd-thumb' + (i === sel ? ' on' : '') + '" data-pick="' + i + '"><img src="' + (d.src) + '" alt=""></button>'; });
+            if (c.items.length < MAXI) h += '<button class="dd-thumb add" data-add="1">＋</button>';
+            h += '</div>';
+            if (it) {
+                h += rng('size', '大小', 14, 90, it.size) + rng('rot', '旋转', -180, 180, it.rot, '°') + rng('iop', '装饰透明度', 15, 100, it.op, '%');
+                h += '<div class="dd-lab">位置（也可以直接在上面拖）</div><div class="dd-anch">' + ANCH.map(a => '<button data-a="' + a[1] + ',' + a[2] + '">' + a[0] + '</button>').join('') + '</div>';
+                h += rng('x', '左右微调', -30, 130, it.x, '%') + rng('y', '上下微调', -60, 160, it.y, '%');
+                h += '<div class="dd-row"><button class="dd-chip' + (it.flip ? ' on' : '') + '" id="bsFlip">左右翻转</button><button class="dd-chip' + (it.under ? ' on' : '') + '" id="bsUnder">放在文字下面</button><button class="dd-chip" id="bsDup">复制一个</button><button class="dd-x" id="bsDel">删除</button></div>';
+            } else h += '<p class="dd-empty" style="margin:6px 0">点「＋」选一个装饰：内置手绘 / 我的素材 / 导入图片 / 自己手绘。</p>';
             h += '<div class="dd-row"><span>把这一边的样式复制到另一边</span><button class="dd-chip" id="bsCopy">复制</button></div>';
             body.innerHTML = h;
-        };
-        const mut = (fn) => { const c = bcfg(); fn(c[side]); bsave(c); };
-        m.querySelector('#bsSide').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { side = b.dataset.s; draw(); } };
+        }
+        const refresh = () => { save(); drawPrev(); };
+        m.querySelector('#bsSide').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { side = b.dataset.s; sel = 0; drawBody(); drawPrev(); } };
         body.onclick = async (e) => {
-            const ch = e.target.closest('.dd-chips button'); if (ch) { const k = ch.parentNode.dataset.k; mut(s => { s[k] = ch.dataset.v; }); draw(); return; }
-            const sl = e.target.closest('[data-slot]'); if (sl) { const r = await choose({}); if (r) { mut(s => { const i = +sl.dataset.slot; const old = s.items[i] || {}; s.items[i] = { src: r.src, pos: old.pos || (i ? 'bl' : 'tr'), size: old.size || 34, rot: old.rot || 0 }; s.items = s.items.filter(Boolean); }); } draw(); return; }
-            const rm = e.target.closest('[data-rm]'); if (rm) { mut(s => { s.items.splice(+rm.dataset.rm, 1); }); draw(); return; }
-            if (e.target.id === 'bsCopy') { const c = bcfg(), o = side === 'me' ? 'ai' : 'me'; c[o] = JSON.parse(JSON.stringify(c[side])); bsave(c); uiAlert('已复制到' + (o === 'me' ? '我的' : 'TA 的') + '气泡', 1400); }
+            const t = e.target, c = S();
+            const ch = t.closest('.dd-chips button'); if (ch) {
+                const k = ch.parentNode.dataset.k, v = ch.dataset.v;
+                if (k === 'shape') { const sp = SHAPES[v]; c.shape = v; c.rad = sp[1]; c.irr = sp[2]; c.leaf = sp[3]; } else c[k] = v;
+                refresh(); drawBody(); return;
+            }
+            const pk = t.closest('[data-pick]'); if (pk) { sel = +pk.dataset.pick; drawBody(); drawPrev(); return; }
+            if (t.closest('[data-add]')) {
+                const r = await choose({}); if (r) { const d = normItem({ src: r.src, x: 100 - sel * 0, y: 0, size: 34 }); d.x = 96; d.y = -8; c.items.push(d); sel = c.items.length - 1; bakeSel(sel); refresh(); } drawBody(); return;
+            }
+            const an = t.closest('[data-a]'); if (an && c.items[sel]) { const [x, y] = an.dataset.a.split(',').map(Number); c.items[sel].x = x; c.items[sel].y = y; refresh(); drawBody(); return; }
+            if (t.id === 'bsFlip') { c.items[sel].flip = !c.items[sel].flip; bakeSel(sel); refresh(); drawBody(); return; }
+            if (t.id === 'bsUnder') { c.items[sel].under = !c.items[sel].under; refresh(); drawBody(); return; }
+            if (t.id === 'bsDup' && c.items.length < MAXI) { const d = Object.assign({}, c.items[sel]); d.x = Math.min(130, d.x + 12); d.y = Math.min(160, d.y + 12); c.items.push(d); sel = c.items.length - 1; refresh(); drawBody(); return; }
+            if (t.id === 'bsDel') { c.items.splice(sel, 1); sel = Math.max(0, sel - 1); refresh(); drawBody(); return; }
+            if (t.id === 'bsCopy') { const o = side === 'me' ? 'ai' : 'me'; C[o] = JSON.parse(JSON.stringify(c)); save(); uiAlert('已复制到' + (o === 'me' ? '我的' : 'TA 的') + '气泡', 1400); }
         };
-        body.oninput = (e) => { const t = e.target; if (t.id === 'bsBdc') mut(s => { s.bdc = t.value; }); else if (t.dataset.size != null) mut(s => { s.items[+t.dataset.size].size = +t.value; }); else if (t.dataset.rot != null) mut(s => { s.items[+t.dataset.rot].rot = +t.value; }); };
-        body.onchange = (e) => { const t = e.target; if (t.id === 'bsSh') mut(s => { s.shadow = t.checked; }); else if (t.dataset.pos != null) mut(s => { s.items[+t.dataset.pos].pos = t.value; }); };
-        m.querySelector('#bsReset').onclick = async () => { if (!(await uiConfirm('把两边的气泡装饰都重置吗？（我手绘/导入的素材会保留）'))) return; jset('bubbleDeco', null); bapply(); draw(); };
+        const RK = { rad: 'rad', irr: 'irr', op: 'op', bdw: 'bdw', shs: 'shs' }, IK = { size: 'size', rot: 'rot', iop: 'op', x: 'x', y: 'y' };
+        body.oninput = (e) => {
+            const t = e.target, c = S();
+            if (t.id === 'bsBdc') { c.bdc = t.value; refresh(); return; }
+            if (t.id === 'bsC2') { c.c2 = t.value; refresh(); return; }
+            const k = t.dataset.r; if (!k) return; const v = +t.value, lab = body.querySelector('[data-vl="' + k + '"]');
+            if (lab) lab.textContent = v + (k === 'op' || k === 'iop' ? '%' : k === 'rot' ? '°' : (k === 'x' || k === 'y') ? '%' : '');
+            if (RK[k]) { c[RK[k]] = v; if (k === 'rad' || k === 'irr') c.shape = 'custom'; if (k === 'rad') c.leaf = 0; refresh(); }
+            else if (IK[k] && c.items[sel]) { c.items[sel][IK[k]] = v; if (k !== 'x' && k !== 'y') bakeSel(sel); refresh(); }
+        };
+        body.onchange = (e) => { const t = e.target, c = S(); if (t.id === 'bsSh') { c.shadow = t.checked; refresh(); drawBody(); } else if (t.id === 'bsGr') { c.c2 = t.checked ? (c.c2 || '#c7ceea') : ''; refresh(); drawBody(); } };
+        m.querySelector('#bsReset').onclick = async () => { if (!(await uiConfirm('把两边的气泡样式都重置吗？（我手绘/导入的素材会保留）'))) return; jset('bubbleDeco', null); C = bcfg(); sel = 0; bapply(C); drawBody(); drawPrev(); };
         m.querySelector('#bsOk').onclick = () => m.remove();
-        draw();
+        // 老数据里还没烘焙的装饰，补烘焙一次
+        ['me', 'ai'].forEach(k => C[k].items.forEach((d, i) => { if (!d.b) bake(d).then(u => { if (u) { d.b = u; bsave(C); if (m.isConnected) drawPrev(); } }); }));
+        drawBody(); drawPrev();
     }
     function hookTheme() {
         const app = $('themeApp'); if (!app || $('bubbleStudioBtn')) return;
         const first = app.querySelector('.btn-secondary'); if (!first) return;
-        const b = document.createElement('button'); b.id = 'bubbleStudioBtn'; b.className = 'btn-secondary'; b.style.marginBottom = '10px'; b.textContent = '气泡装饰 / 手绘小装饰（底纹·边框·贴纸）';
+        const b = document.createElement('button'); b.id = 'bubbleStudioBtn'; b.className = 'btn-secondary'; b.style.marginBottom = '10px'; b.textContent = '气泡工坊（形状·透明度·装饰·手绘·导入）';
         b.onclick = bubbleStudio; first.parentNode.insertBefore(b, first.nextSibling);
     }
     window.Doodle = { choose: choose, pad: pad, svgUrl: svgUrl, BUILT: BUILT, bubbleStudio: bubbleStudio, applyBubbles: bapply, fileToPng: fileToPng };

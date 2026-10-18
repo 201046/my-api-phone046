@@ -1,0 +1,160 @@
+/* fonts.js —— 小手机字体：内置简约 / Q版 / 日系 / 韩系 / 手写字体（在线加载），也能导入自己的字体文件或链接 */
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id), esc = (s) => escapeHtml(String(s == null ? '' : s));
+    const G = (fam) => 'https://fonts.googleapis.com/css2?family=' + fam.replace(/ /g, '+') + '&display=swap';
+    // [id, 显示名, family, css 地址, 备注]
+    const GROUPS = [
+        ['简约', [
+            ['noto-sans', '思源黑体', 'Noto Sans SC', G('Noto Sans SC'), '干净百搭'],
+            ['noto-serif', '思源宋体', 'Noto Serif SC', G('Noto Serif SC'), '文艺书卷气'],
+            ['lxgw', '霞鹜文楷', 'LXGW WenKai', 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css', '温柔楷体'],
+            ['zen-maru', 'Zen 圆体', 'Zen Maru Gothic', G('Zen Maru Gothic'), '日系简约圆体'],
+            ['mplus-r', 'M+ 圆体', 'M PLUS Rounded 1c', G('M PLUS Rounded 1c'), '圆润清爽'],
+            ['kosugi', 'Kosugi 圆体', 'Kosugi Maru', G('Kosugi Maru'), '软软的圆角']]],
+        ['Q版 / 可爱', [
+            ['zcool-kl', '站酷快乐体', 'ZCOOL KuaiLe', G('ZCOOL KuaiLe'), '圆滚滚Q版'],
+            ['zcool-qk', '站酷庆科黄油体', 'ZCOOL QingKe HuangYou', G('ZCOOL QingKe HuangYou'), '胖胖粗圆'],
+            ['zcool-xw', '站酷小薇', 'ZCOOL XiaoWei', G('ZCOOL XiaoWei'), '秀气小体'],
+            ['mochiy', 'Mochiy 糯糯体', 'Mochiy Pop One', G('Mochiy Pop One'), '日系软糯'],
+            ['hachi', 'Hachi 手写圆', 'Hachi Maru Pop', G('Hachi Maru Pop'), '日系手写圆']]],
+        ['日系', [
+            ['yomogi', 'Yomogi 手帐体', 'Yomogi', G('Yomogi'), '手帐感'],
+            ['klee', 'Klee 文具体', 'Klee One', G('Klee One'), '像钢笔写的'],
+            ['kiwi', 'Kiwi 圆体', 'Kiwi Maru', G('Kiwi Maru'), '圆润有书卷味'],
+            ['potta', 'Potta 糖果体', 'Potta One', G('Potta One'), '粗粗的糖果'],
+            ['yusei', 'Yusei 马克笔', 'Yusei Magic', G('Yusei Magic'), '马克笔手写'],
+            ['rocknroll', 'RocknRoll', 'RocknRoll One', G('RocknRoll One'), '活泼有力'],
+            ['kurenaido', 'Zen 紅藍', 'Zen Kurenaido', G('Zen Kurenaido'), '蜡笔手写'],
+            ['dotgothic', 'DotGothic 像素', 'DotGothic16', G('DotGothic16'), '复古像素']]],
+        ['韩系', [
+            ['jua', 'Jua', 'Jua', G('Jua'), '圆润粗体'],
+            ['gaegu', 'Gaegu', 'Gaegu', G('Gaegu'), '手写小可爱'],
+            ['cutefont', 'Cute Font', 'Cute Font', G('Cute Font'), '软萌'],
+            ['himelody', 'Hi Melody', 'Hi Melody', G('Hi Melody'), '少女手写'],
+            ['singleday', 'Single Day', 'Single Day', G('Single Day'), '随性手写'],
+            ['gamja', 'Gamja Flower', 'Gamja Flower', G('Gamja Flower'), '土豆花'],
+            ['poorstory', 'Poor Story', 'Poor Story', G('Poor Story'), '日记体'],
+            ['yeonsung', 'Yeon Sung', 'Yeon Sung', G('Yeon Sung'), '连笔手写']]],
+        ['手写 / 毛笔', [
+            ['mashan', '马善政楷书', 'Ma Shan Zheng', G('Ma Shan Zheng'), '毛笔楷书'],
+            ['longcang', '龙藏体', 'Long Cang', G('Long Cang'), '潇洒行书'],
+            ['zhimang', '志莽行书', 'Zhi Mang Xing', G('Zhi Mang Xing'), '行书'],
+            ['liujian', '流江毛草', 'Liu Jian Mao Cao', G('Liu Jian Mao Cao'), '草书']]],
+        ['繁体 / 台湾', [
+            ['iansui', '芫荽', 'Iansui', G('Iansui'), '台湾手写感'],
+            ['lxgw-tc', '霞鹜文楷 TC', 'LXGW WenKai TC', G('LXGW WenKai TC'), '繁体楷体']]]
+    ];
+    const ALL = []; GROUPS.forEach(g => g[1].forEach(f => ALL.push({ id: f[0], name: f[1], family: f[2], css: f[3], note: f[4] })));
+    const SYS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+    const jget = (k, d) => { try { const v = JSON.parse(store.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+    const cfg = () => Object.assign({ id: 'sys', scope: 'all' }, jget('appFont', {}));
+    const customs = () => { const a = jget('customFonts', []); return Array.isArray(a) ? a : []; };
+    const saveCustoms = (a) => { try { store.setItem('customFonts', JSON.stringify(a)); } catch (e) { } };
+
+    // ---- 自己导入的字体文件放在单独的 IndexedDB 里（体积大）----
+    let fdb = null;
+    function openDB() { return fdb ? Promise.resolve(fdb) : new Promise((res, rej) => { const r = indexedDB.open('xsj-fonts', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => { fdb = r.result; res(fdb); }; r.onerror = () => rej(r.error); }); }
+    const dbPut = (k, v) => openDB().then(db => new Promise((res, rej) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }));
+    const dbGet = (k) => openDB().then(db => new Promise((res, rej) => { const q = db.transaction('f').objectStore('f').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
+    const dbDel = (k) => openDB().then(db => new Promise((res) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').delete(k); t.oncomplete = res; t.onerror = res; }));
+
+    const loaded = {};
+    function linkCss(url) {
+        return new Promise((res) => {
+            if (loaded[url]) { res(true); return; }
+            const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = url; l.setAttribute('data-xfont', '1');
+            l.onload = () => { loaded[url] = 1; res(true); }; l.onerror = () => { l.remove(); res(false); };
+            document.head.appendChild(l); setTimeout(() => res(!!loaded[url]), 9000);
+        });
+    }
+    async function loadFont(f) {
+        // f: {family, css?, type?, id?, url?}
+        try {
+            if (f.type === 'file') {
+                if (f.__face) return true;
+                const rec = await dbGet(f.id); if (!rec) return false;
+                const face = new FontFace(f.family, rec.buf); await face.load(); document.fonts.add(face); f.__face = 1; return true;
+            }
+            if (f.type === 'font') { const face = new FontFace(f.family, 'url(' + f.url + ')'); await face.load(); document.fonts.add(face); return true; }
+            if (f.css) { const ok = await linkCss(f.css); if (!ok) return false; try { await Promise.race([document.fonts.load('16px "' + f.family + '"', '你好あア한A'), new Promise(r => setTimeout(r, 6000))]); } catch (e) { } return true; }
+            return true;
+        } catch (e) { return false; }
+    }
+    const findFont = (id) => ALL.find(f => f.id === id) || customs().find(f => f.id === id) || null;
+    async function apply() {
+        const c = cfg(), root = document.documentElement;
+        root.classList.remove('font-all', 'font-chat');
+        if (!c.id || c.id === 'sys') { root.style.removeProperty('--app-font'); try { localStorage.removeItem('xsj_font'); } catch (e) { } return true; }
+        const f = findFont(c.id); if (!f) return false;
+        root.style.setProperty('--app-font', '"' + f.family + '", ' + SYS);
+        root.classList.add(c.scope === 'chat' ? 'font-chat' : 'font-all');
+        try { localStorage.setItem('xsj_font', JSON.stringify({ family: f.family, css: f.css || '', scope: c.scope, sys: SYS })); } catch (e) { }
+        return loadFont(f);
+    }
+    window.XFonts = { apply: apply, list: () => ALL.concat(customs()) };
+
+    // ---------- 面板 ----------
+    const SAMPLE = '你好呀，今天也要开心～ ご機嫌いかが？ 안녕하세요 Hello 0123 (´･ᴗ･)';
+    let msgEl = null;
+    const say = (t) => { if (msgEl) msgEl.textContent = t; };
+    function panel() {
+        const area = document.querySelector('#themeApp .scroll-area'); if (!area || $('fontPanel')) return;
+        const c = cfg(), cu = customs(), box = document.createElement('div'); box.id = 'fontPanel';
+        const chip = (f, custom) => '<button type="button" class="xf-chip' + (c.id === f.id ? ' on' : '') + '" data-f="' + esc(f.id) + '" title="' + esc(f.note || '') + '">' + esc(f.name) + (custom ? '<i data-del="' + esc(f.id) + '">×</i>' : '') + '</button>';
+        box.innerHTML = '<p class="section-title">字体</p><div class="xf-card">'
+            + '<div class="xf-prev" id="xfPrev">' + SAMPLE + '</div>'
+            + '<div class="xf-grp"><b>默认</b><div class="xf-chips"><button type="button" class="xf-chip' + (c.id === 'sys' ? ' on' : '') + '" data-f="sys">系统默认</button></div></div>'
+            + GROUPS.map(g => '<div class="xf-grp"><b>' + g[0] + '</b><div class="xf-chips">' + g[1].map(f => chip({ id: f[0], name: f[1], note: f[4] })).join('') + '</div></div>').join('')
+            + '<div class="xf-grp"><b>我导入的字体</b><div class="xf-chips" id="xfCustom">' + (cu.length ? cu.map(f => chip(f, true)).join('') : '<span class="hint-line" style="margin:0">还没有，点下面导入</span>') + '</div></div>'
+            + '<div class="xf-btns"><button type="button" class="btn-small" id="xfFile">导入字体文件</button><button type="button" class="btn-small" id="xfUrl">导入字体链接</button><input type="file" id="xfFileIn" accept=".ttf,.otf,.woff,.woff2,font/*" style="display:none"></div>'
+            + '<div class="cell-item" style="padding:10px 0"><span>只用在聊天页面</span><input type="checkbox" id="xfScope" class="ios-switch"></div>'
+            + '<p class="hint-line" id="xfMsg">内置字体需要联网加载（第一次选用时下载，之后浏览器会缓存）。日系 / 韩系字体对简体字覆盖不全，缺的字会自动用系统字体补上。导入的字体文件只保存在本机浏览器里，不在备份文件里。</p></div>';
+        const first = area.querySelector('p.section-title'); if (first && first.parentNode) first.parentNode.insertBefore(box, first); else area.appendChild(box);
+        msgEl = box.querySelector('#xfMsg'); $('xfScope').checked = c.scope === 'chat';
+        const prev = $('xfPrev');
+        const showPrev = () => { const f = findFont(cfg().id); prev.style.fontFamily = f ? '"' + f.family + '", ' + SYS : ''; };
+        showPrev();
+        const mark = () => box.querySelectorAll('.xf-chip').forEach(b => b.classList.toggle('on', b.dataset.f === cfg().id));
+        async function pick(id) {
+            const old = cfg(); store.setItem('appFont', JSON.stringify({ id: id, scope: $('xfScope').checked ? 'chat' : 'all' })); mark();
+            if (id === 'sys') { await apply(); showPrev(); say('已恢复系统默认字体'); return; }
+            say('字体加载中…');
+            const ok = await apply(); showPrev();
+            if (!ok) { store.setItem('appFont', JSON.stringify(old)); await apply(); mark(); showPrev(); say('加载失败了（可能没联网，或这个字体暂时打不开），已退回原来的字体'); }
+            else say('已应用：' + (findFont(id) || {}).name);
+        }
+        box.addEventListener('click', async (e) => {
+            const d = e.target.closest('[data-del]');
+            if (d) { e.stopPropagation(); const id = d.dataset.del, f = customs().find(x => x.id === id); if (!f || !(await uiConfirm('删除导入的字体「' + f.name + '」？', { ok: '删除' }))) return; saveCustoms(customs().filter(x => x.id !== id)); await dbDel(id); if (cfg().id === id) { store.setItem('appFont', JSON.stringify({ id: 'sys', scope: cfg().scope })); await apply(); } rebuild(); return; }
+            const b = e.target.closest('[data-f]'); if (b) pick(b.dataset.f);
+        });
+        $('xfScope').onchange = async () => { const c2 = cfg(); store.setItem('appFont', JSON.stringify({ id: c2.id, scope: $('xfScope').checked ? 'chat' : 'all' })); await apply(); };
+        $('xfFile').onclick = () => $('xfFileIn').click();
+        $('xfFileIn').onchange = async (e) => {
+            const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+            if (file.size > 30 * 1024 * 1024) { uiAlert('这个字体文件太大了（超过 30MB），换个小一点的或先裁剪'); return; }
+            const nm = await uiPrompt('给这个字体起个名字', file.name.replace(/\.[^.]+$/, '').slice(0, 20)); if (!nm) return;
+            say('正在导入…');
+            try {
+                const buf = await file.arrayBuffer(), id = 'cf' + Date.now().toString(36), family = 'XSJ-' + id;
+                const face = new FontFace(family, buf.slice(0)); await face.load(); document.fonts.add(face);
+                await dbPut(id, { buf: buf, name: nm }); const a = customs(); a.push({ id: id, name: nm.trim().slice(0, 20), family: family, type: 'file', note: file.name }); saveCustoms(a);
+                rebuild(); setTimeout(() => pick(id), 50);
+            } catch (err) { say('导入失败：这个文件可能不是有效的字体（支持 ttf / otf / woff / woff2）'); }
+        };
+        $('xfUrl').onclick = async () => {
+            const u = await uiPrompt('粘贴字体链接：Google Fonts 的 css 链接、任意 @font-face 的 css 链接，或 .ttf/.otf/.woff2 文件的直链', '', { placeholder: 'https://…' }); if (!u || !/^https?:\/\//i.test(u.trim())) { if (u) uiAlert('链接要以 http(s):// 开头'); return; }
+            const url = u.trim(), isFile = /\.(ttf|otf|woff2?)(\?|#|$)/i.test(url);
+            let fam = ''; const m = /[?&]family=([^&:]+)/.exec(url); if (m) fam = decodeURIComponent(m[1]).replace(/\+/g, ' ');
+            fam = await uiPrompt(isFile ? '给这个字体起个名字（会作为字体名）' : 'css 里的字体名（font-family）', fam, { placeholder: '例如 Zen Maru Gothic' }); if (!fam || !fam.trim()) return; fam = fam.trim();
+            say('正在加载…');
+            const id = 'cf' + Date.now().toString(36), f = isFile ? { id: id, name: fam, family: 'XSJ-' + id, type: 'font', url: url, note: url } : { id: id, name: fam, family: fam, css: url, note: url };
+            const ok = await loadFont(f); if (!ok) { say('加载失败了：链接打不开，或者字体名写得不对'); return; }
+            const a = customs(); a.push(f); saveCustoms(a); rebuild(); setTimeout(() => pick(id), 50);
+        };
+    }
+    function rebuild() { const o = $('fontPanel'); if (o) o.remove(); panel(); }
+    const ta = $('themeApp'); if (ta) new MutationObserver(() => { if (!ta.classList.contains('hidden')) panel(); }).observe(ta, { attributes: true, attributeFilter: ['class'] });
+    apply().then(() => { try { panel(); } catch (e) { } });
+})();

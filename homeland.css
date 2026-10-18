@@ -3,7 +3,7 @@
 #desktop.ic-sweet .homeland-icon{--c1:#ffd6e0;--c2:#f9a3c0}
 #homelandApp{display:flex;flex-direction:column;overflow:hidden;background:var(--bg-color)}
 #homelandApp.hidden{display:none}
-.hl-heart{min-width:48px;text-align:right;font-size:13px;color:var(--theme-color);display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;flex:none!important}
+.hl-heart{min-width:48px;text-align:right;font-size:13px;color:var(--accent-text);display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;flex:none!important}
 .hl-heart .li{vertical-align:-2px}
 .hl-rooms{display:flex;gap:8px;padding:8px 12px 6px;align-items:center}
 .hl-rooms i{flex:1}
@@ -47,14 +47,14 @@
 .hl-switch{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px}
 .hl-switch input{width:17px;height:17px;accent-color:var(--theme-color)}
 .hl-shophd{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:6px 0 0}
-.hl-shophd b{color:var(--theme-color);display:inline-flex;gap:3px;align-items:center}
+.hl-shophd b{color:var(--accent-text);display:inline-flex;gap:3px;align-items:center}
 .hl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .hl-cell{border:1px solid var(--border-color);border-radius:12px;padding:6px 4px 7px;text-align:center;background:var(--bg-color);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
 .hl-cell:active{transform:scale(.97)}
 .hl-th{height:48px;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#f3eef0 0 25%,#fff 0 50%) 0 0/10px 10px;border-radius:8px;width:100%}
 .hl-th canvas{image-rendering:pixelated}
 .hl-cell span{font-size:12px}
-.hl-cell em{font-style:normal;font-size:11px;color:var(--theme-color);display:inline-flex;gap:2px;align-items:center}
+.hl-cell em{font-style:normal;font-size:11px;color:var(--accent-text);display:inline-flex;gap:2px;align-items:center}
 .hl-cell.own em{color:var(--text-sub)}
 .hl-tog{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .hl-tog button{border:1px solid var(--border-color);background:var(--bg-color);border-radius:11px;padding:10px 4px;font-size:13px;cursor:pointer;color:var(--theme-dark)}

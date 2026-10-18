@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>我的小手机</title>
     <meta http-equiv="Cache-Control" content="no-cache">
-    <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}setTimeout(function(){document.documentElement.classList.add('app-ready')},30000);</script>
+    <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}setTimeout(function(){document.documentElement.classList.add('app-ready')},30000);try{var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
     <style>
     /* 加载期间：整个小手机内容先藏起来，只显示一块干净的底色 + 小圆点，绝不会露出还没渲染好的占位页面 */
     html:not(.app-ready) .phone>*{visibility:hidden}
@@ -55,6 +55,7 @@
     <link rel="stylesheet" href="splash.css?v=20261018">
     <link rel="stylesheet" href="match.css?v=20261018">
     <link rel="stylesheet" href="apps-extra.css?v=20261018">
+    <link rel="stylesheet" href="v28.css?v=20261023">
 </head>
 <body>
     <div class="phone">
@@ -986,6 +987,7 @@
                     <div id="visionSep" style="display:none"><div class="cell-item"><span>识图接口地址</span><input id="visionUrl" class="input-text" style="width:58%;margin:0" placeholder="留空=同聊天接口"></div><div class="cell-item"><span>识图 Key</span><input id="visionKey" type="password" class="input-text" style="width:58%;margin:0" placeholder="留空=同聊天 Key"></div><div class="cell-item"><span>识图模型</span><input id="visionModel" class="input-text" style="width:58%;margin:0" placeholder="如 gpt-4o-mini / gemini-1.5-flash"></div><p class="hint-line">聊天模型不支持看图时，用这里一个能看图的模型先把图片“看”成文字，再交给 TA 回应，TA 之后还会记得图里有什么。</p></div>
                     <div class="cell-item"><span>发送方式</span><select id="sendModeSel" class="input-text" style="width:auto;margin:0"><option value="live">发一条回一条（现在这样）</option><option value="idle">停顿几秒后一起回</option><option value="manual">我点「让TA回复」才回</option></select></div>
                     <div class="cell-item" id="sendIdleRow" style="display:none"><span>停顿多久后回复 <b id="sendIdleV">6</b> 秒</span><input type="range" id="sendIdle" min="2" max="30" step="1" style="width:42%"></div>
+                    <div class="cell-item"><span>严格核对我说的话（时间 / 括号内容不盲信）</span><input type="checkbox" id="strictToggle" class="ios-switch"></div>
                     <div class="cell-item"><span>活人感模式（更像真人聊天）</span><input type="checkbox" id="chatLiveToggle" class="ios-switch"></div>
                     <div class="cell-item"><span>回复随机度 <small id="chatTempVal" style="color:var(--text-sub)">1</small></span><input type="range" id="chatTempRange" min="0.4" max="1.4" step="0.1" style="width:42%"></div>
                     <div class="cell-item" id="liveEditBtn" style="cursor:pointer"><span>查看 / 自定义活人感指令</span><span style="color:var(--text-sub)">›</span></div>
@@ -1142,7 +1144,7 @@
     <script>
     (window.storeReady||Promise.resolve()).then(function(){
         // 每次发布改一下 B，浏览器就一定会拿最新文件；所有脚本并行下载、按顺序执行，比原来一个接一个快
-        var B='20261020', files=['script.js','together.js','games.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','photo-stack.js','album.js','backup.js'], left=files.length, done=false;
+        var B='20261023', files=['script.js','together.js','games.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','album.js','backup.js','i18n-data.js','i18n-extra.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js'], left=files.length, done=false;
         function finish(){
             if(done)return; done=true;
             try{ if(window.renderHome) window.renderHome(); }catch(e){}   // 后面才加载的应用（地图/广场/回忆…）在这里补进桌面，不用再切一次应用
