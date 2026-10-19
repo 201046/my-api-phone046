@@ -4,9 +4,125 @@ const WX_CODE = { 0: ['晴', '☼'], 1: ['大致晴', '☼'], 2: ['多云', '☁
 // ==========================================================
 
 // ---------- 1. 基础配置 ----------
-let API_URL = store.getItem('customApiUrl') || "https://api.deepseek.com/chat/completions";
-let API_KEY = store.getItem('customApiKey') || "";
+let API_URL = (function () { const r = normalizeChatUrl(store.getItem('customApiUrl')); return r.error || !r.url ? "https://api.deepseek.com/chat/completions" : r.url; })();
+let API_KEY = cleanApiKey(store.getItem('customApiKey')).key;
 let API_MODEL = store.getItem('customModel') || "deepseek-chat";
+// ---------- 1b. API 地址 / Key 规范化、友好报错、拉取模型（v2.8.1） ----------
+const API_DEFAULT_URL = "https://api.deepseek.com/chat/completions";
+const API_EXAMPLES = [
+    ['DeepSeek', 'https://api.deepseek.com'],
+    ['OpenAI', 'https://api.openai.com/v1'],
+    ['OpenRouter', 'https://openrouter.ai/api/v1'],
+    ['硅基流动', 'https://api.siliconflow.cn/v1'],
+    ['Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai']
+];
+function isLocalHost(h) { return /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(String(h || '')); }
+// 把用户填的地址整理成「…/chat/completions」。返回 { url, notes（自动改了什么）, warn（提醒）, error（填错了） }
+function normalizeChatUrl(raw) {
+    const notes = [];
+    let s = String(raw == null ? '' : raw).replace(/[​-‍﻿]/g, '').trim();
+    if (!s) return { url: '', notes: notes, warn: '', error: '' };
+    s = s.replace(/^["'“”‘’<《]+|["'“”‘’>》]+$/g, '');
+    if (/[：／．。]/.test(s)) { s = s.replace(/：/g, ':').replace(/／/g, '/').replace(/[．。]/g, '.'); notes.push('已把全角符号改成半角'); }
+    if (/\s/.test(s)) { s = s.replace(/\s+/g, ''); notes.push('已去掉地址里的空格'); }
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+        if (!/^https?:\/\//i.test(s)) return { url: s, notes: notes, warn: '', error: '地址要以 https:// 开头' };
+    } else {
+        s = s.replace(/^\/\//, '');
+        const host0 = s.split(/[\/?#]/)[0].replace(/:\d+$/, '');
+        const useHttp = isLocalHost(host0) && location.protocol !== 'https:';
+        s = (useHttp ? 'http://' : 'https://') + s; notes.push('已自动补上 ' + (useHttp ? 'http://' : 'https://'));
+    }
+    let u;
+    try { u = new URL(s); } catch (e) { return { url: s, notes: notes, warn: '', error: '地址格式不对，应该像 https://api.xxx.com/v1/chat/completions' }; }
+    if (!u.hostname || (u.hostname.indexOf('.') < 0 && !isLocalHost(u.hostname))) return { url: s, notes: notes, warn: '', error: '域名看起来不完整，请检查（应该像 api.xxx.com）' };
+    if (u.protocol === 'http:' && location.protocol === 'https:' && !isLocalHost(u.hostname)) {
+        u.protocol = 'https:'; notes.push('网页是 https 的，浏览器不允许访问 http:// 地址，已改成 https://');
+    }
+    let p = u.pathname.replace(/\/+$/, ''), warn = '';
+    if (/:(stream)?generateContent$/i.test(p) || /\/v1\/messages$/.test(p))
+        return { url: s, notes: notes, warn: '', error: '这是 Gemini / Claude 原生格式的地址，小手机需要「OpenAI 兼容」格式。Gemini 请填 https://generativelanguage.googleapis.com/v1beta/openai ；Claude 请用支持 OpenAI 兼容的中转站。' };
+    const p0 = p;
+    p = p.replace(/\/(models|embeddings|images\/generations|audio\/(speech|transcriptions))$/, '');
+    if (/\/chat\/completions$/.test(p)) { /* 已经完整 */ }
+    else if (/\/chat\/completion$/.test(p)) p += 's';
+    else if (/\/chat$/.test(p)) p += '/completions';
+    else if (/\/completions$/.test(p)) p = p.replace(/\/completions$/, '/chat/completions');
+    else if (p === '') p = '/v1/chat/completions';
+    else if (/\/(v\d+(beta\d*)?|openai)$/i.test(p)) p += '/chat/completions';
+    else warn = '地址结尾不是 /chat/completions，我没有改动它；如果测试连接失败，请对照服务商给的地址检查。';
+    const url = u.origin + p + u.search;
+    if (p !== p0 && !warn) notes.push('已自动补全为 ' + url);
+    return { url: url, notes: notes, warn: warn, error: '' };
+}
+// 整理 Key：去掉空格 / 换行 / 开头的 Bearer，发现中文或全角字符就提醒
+function cleanApiKey(raw) {
+    const notes = [];
+    let k = String(raw == null ? '' : raw).replace(/[​-‍﻿]/g, '').trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '');
+    if (/^bearer\s+/i.test(k)) { k = k.replace(/^bearer\s+/i, ''); notes.push('已去掉开头的 Bearer'); }
+    if (/\s/.test(k)) { k = k.replace(/\s+/g, ''); notes.push('已去掉 Key 里的空格 / 换行'); }
+    const error = k && /[^\x21-\x7e]/.test(k) ? 'Key 里混进了中文或全角字符，请重新复制（Key 只会有英文、数字和符号）' : '';
+    return { key: k, notes: notes, error: error };
+}
+function apiHintForStatus(st) {
+    if (st === 400 || st === 422) return '服务器不接受这次请求（常见：模型名不对，或这个模型不支持当前功能）';
+    if (st === 401) return 'Key 不对、已过期，或写错了地方';
+    if (st === 403) return '这个 Key 没有权限（额度用完、被限制，或不能用这个模型）';
+    if (st === 404) return '地址或模型名不对——地址要以 /chat/completions 结尾，模型名要和服务商后台完全一致（可点「获取模型列表」选）';
+    if (st === 408 || st === 504) return '服务器响应太慢，稍后再试';
+    if (st === 429) return '请求太频繁或额度用完了，稍等一会儿再试';
+    if (st === 503) return '服务商暂时没有可用线路（也可能是这个模型暂时不可用），换个模型或稍后再试';
+    if (st >= 500) return '服务商那边出错了，不是你的问题，稍后再试';
+    return '请求没有成功';
+}
+// 读出服务器返回的原话，拼成中文提示（带 .status 方便上层判断）
+async function apiFail(r, what) {
+    let body = ''; try { body = (await r.clone().text()).slice(0, 600); } catch (e) {}
+    let srv = '';
+    try {
+        const j = JSON.parse(body), e = j && (j.error || j.message || j.detail || j.msg);
+        srv = typeof e === 'string' ? e : (e && (e.message || e.msg)) || '';
+        if (!srv && e) srv = JSON.stringify(e);
+    } catch (e) { if (body && !/^\s*</.test(body)) srv = body; }
+    srv = String(srv || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    let hint = apiHintForStatus(r.status);
+    if (what === '获取模型列表' && (r.status === 404 || r.status === 405)) hint = '这个接口没有提供模型列表（不少中转站是这样），请手动填写模型名';
+    const err = new Error((what ? what + '失败' : '请求失败') + '（' + r.status + '）：' + hint + (srv ? '（服务器说：' + srv + '）' : ''));
+    err.status = r.status; return err;
+}
+function apiNetError(e) {
+    const m = String((e && e.message) || e || '');
+    if (e && e.name === 'TimeoutError') return new Error('等了太久，服务器没有回应：请检查网络，或换个接口再试');
+    if (/header|ISO-8859-1|not a valid HTTP/i.test(m)) return new Error('Key 里有无法识别的字符，请重新复制 Key');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return new Error('手机现在没有网络，请检查 WiFi / 流量');
+    return new Error('没能连上接口（' + m + '）。常见原因：① 地址写错，或这个域名在你当前的网络下打不开（试试换 WiFi / 流量，或开关代理）；② 这个接口不允许网页直接访问（跨域），需要换一个接口；③ 浏览器的拦截插件 / 省流量模式挡住了。');
+}
+async function apiFetch(url, init) {
+    try { return await fetch(url, init); }
+    catch (e) { if (e && e.name === 'AbortError') throw e; throw apiNetError(e); }
+}
+// 读 JSON；地址填成网页、或返回非 OpenAI 格式时给出明白的提示
+async function apiJson(r) {
+    const t = await r.text(); let j;
+    try { j = JSON.parse(t); } catch (e) { throw new Error('接口返回的不是正常数据（可能把网页地址当成了接口地址，请检查地址）'); }
+    if (j && j.error && !j.choices) { const e = j.error; throw new Error('接口报错：' + String(typeof e === 'string' ? e : (e.message || JSON.stringify(e))).slice(0, 200)); }
+    if (!j || !j.choices || !j.choices[0] || !j.choices[0].message) throw new Error('接口返回的格式不对（不是 OpenAI 兼容格式），请检查地址是否填对');
+    return j;
+}
+// ---- 拉取模型列表 ----
+const NON_CHAT_RE = /embed|whisper|tts|speech|dall-?e|moderation|rerank|stable-?diffusion|sdxl|flux|midjourney|image|video|sora|suno|transcri|davinci|babbage|bge-/i;
+function apiModelsUrl(chatUrl) { return String(chatUrl).replace(/\/chat\/completions(\?.*)?$/, '/models$1'); }
+async function fetchApiModels(chatUrl, key) {
+    const r = await apiFetch(apiModelsUrl(chatUrl), { method: 'GET', headers: { 'Authorization': 'Bearer ' + key }, signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(20000) : undefined });
+    if (!r.ok) throw await apiFail(r, '获取模型列表');
+    let j; try { j = await r.json(); } catch (e) { throw new Error('这个接口没有返回模型列表（它可能不支持），请手动填写模型名'); }
+    const arr = Array.isArray(j) ? j : (j && (j.data || j.models || j.result)) || [];
+    const ids = (Array.isArray(arr) ? arr : []).map(x => typeof x === 'string' ? x : (x && (x.id || x.name || x.model)) || '').map(s => String(s).replace(/^models\//, '').trim()).filter(Boolean);
+    const uniq = Array.from(new Set(ids)).sort((a, b) => a.localeCompare(b));
+    if (!uniq.length) throw new Error('接口返回了空的模型列表，请手动填写模型名');
+    return uniq;
+}
+
 let chatHistory = [];
 let currentChatCharId = null;
 let currentGroupId = null;
@@ -654,8 +770,8 @@ async function askAI(userMessage, useHistory, charId, opts) {
     opts = opts || {};
     const messages = buildChatMessages(userMessage, useHistory, charId, opts);
     const response = await fetchChat(messages, false, opts.signal);
-    if (!response.ok) throw new Error('请求失败: ' + response.status);
-    const data = await response.json();
+    if (!response.ok) throw await apiFail(response);
+    const data = await apiJson(response);
     return data.choices[0].message.content;
 }
 
@@ -986,7 +1102,7 @@ function flattenMidSystem(messages) {
 }
 function chatTemp() { const v = parseFloat(store.getItem('chatTemp')); return v >= 0.2 && v <= 1.6 ? v : 1.0; }
 async function fetchChat(messages, stream, signal) {
-    const go = (msgs) => fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY }, body: JSON.stringify({ model: API_MODEL, messages: msgs, stream: stream, temperature: chatTemp() }), signal: signal });
+    const go = (msgs) => apiFetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY }, body: JSON.stringify({ model: API_MODEL, messages: msgs, stream: stream, temperature: chatTemp() }), signal: signal });
     let r = await go(messages);
     if (!r.ok && (r.status === 400 || r.status === 422) && messages.some((m, i) => i > 0 && m.role === 'system')) r = await go(flattenMidSystem(messages));
     return r;
@@ -997,7 +1113,7 @@ async function askAIStream(userMessage, useHistory, charId, opts, onDelta) {
     opts = opts || {};
     const messages = buildChatMessages(userMessage, useHistory, charId, opts);
     const response = await fetchChat(messages, true, opts.signal);
-    if (!response.ok) throw new Error('请求失败: ' + response.status);
+    if (!response.ok) throw await apiFail(response);
     if (!response.body || !response.body.getReader) {
         const d = await response.json(); const t = d.choices[0].message.content; onDelta(t); return t;
     }
@@ -1187,12 +1303,12 @@ function renderChatMessages() {
 // ---- 发送图片 / 表情包：保存缩略图；开启"识图"后让 AI 真的看到 ----
 // ---- 识图 ----
 function visionMode() { const v = store.getItem('visionMode'); if (v === 'off' || v === 'main' || v === 'sep') return v; return 'main'; }
-function visionCfg() { const g = (k) => String(store.getItem(k) || '').trim(); return { url: g('visionUrl') || API_URL, key: g('visionKey') || API_KEY, model: g('visionModel') || API_MODEL }; }
+function visionCfg() { const g = (k) => String(store.getItem(k) || '').trim(); const vu = normalizeChatUrl(g('visionUrl')); return { url: (!vu.error && vu.url) || API_URL, key: cleanApiKey(g('visionKey')).key || API_KEY, model: g('visionModel') || API_MODEL }; }
 async function describeImage(dataUrl) {
     const c = visionCfg(); if (!c.key) throw new Error('还没填识图接口的 Key');
     const body = { model: c.model, temperature: 0.3, messages: [{ role: 'user', content: [{ type: 'text', text: '请客观、具体地描述这张图片：主要内容（人物/物品/食物/场景）、颜色、画面里的文字、氛围和细节，200 字以内，不要评价，不要寒暄。' }, { type: 'image_url', image_url: { url: dataUrl } }] }] };
-    const r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error('接口返回 ' + r.status + (r.status === 400 || r.status === 422 ? '（这个模型可能不支持看图）' : ''));
+    const r = await apiFetch(c.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: JSON.stringify(body) });
+    if (!r.ok) { const fe = await apiFail(r, '识图接口'); if (r.status === 400 || r.status === 422) fe.message += '（这个模型可能不支持看图）'; throw fe; }
     const t = String(((await r.json()).choices || [{}])[0].message.content || '').trim(); if (!t) throw new Error('没有返回内容'); return t.slice(0, 600);
 }
 function stashDesc(cid, thumb, desc) { try { const cs = getChars(), c = cs.find(x => x.id === cid); if (!c) return; for (let i = c.chatHistory.length - 1; i >= 0; i--) { const m = c.chatHistory[i]; if (m.role === 'user' && m.img === thumb) { m.desc = desc; break; } } saveChars(cs); } catch (e) {} }
@@ -2387,30 +2503,122 @@ function editCharacter(id) {
 }
 
 // ---------- 21. 设置 ----------
-on('saveApiBtn', 'click', () => {
-    const url = document.getElementById('inputApiUrl').value.trim();
-    const key = document.getElementById('inputApiKey').value.trim();
-    const model = document.getElementById('inputModel').value.trim();
-    const status = document.getElementById('apiStatus');
-    if (!key) { status.textContent = '请填写 API Key！'; status.style.color = 'red'; return; }
-    store.setItem('customApiUrl', url || "https://api.deepseek.com/chat/completions");
-    store.setItem('customApiKey', key);
-    store.setItem('customModel', model || "deepseek-chat");
-    API_URL = url || "https://api.deepseek.com/chat/completions";
-    API_KEY = key; API_MODEL = model || "deepseek-chat";
-    status.textContent = '保存成功！'; status.style.color = 'green';
-});
-on('testApiBtn', 'click', async () => {
-    const status = document.getElementById('apiStatus');
-    status.textContent = '正在测试...'; status.style.color = '#ff9800';
-    try { const reply = await askAI("你好", false); status.textContent = '连接成功！回复：' + reply; status.style.color = 'green'; }
-    catch (error) { status.textContent = '连接失败：' + error.message; status.style.color = 'red'; }
-});
-(function() {
-    const u = document.getElementById('inputApiUrl'), k = document.getElementById('inputApiKey'), m = document.getElementById('inputModel');
-    if (u) u.value = store.getItem('customApiUrl') || "";
-    if (k) k.value = store.getItem('customApiKey') || "";
-    if (m) m.value = store.getItem('customModel') || "deepseek-chat";
+(function apiSettingsUI() {
+    const $ = (id) => document.getElementById(id);
+    const urlEl = $('inputApiUrl'), keyEl = $('inputApiKey'), modelEl = $('inputModel');
+    if (!urlEl || !keyEl || !modelEl) return;
+    let modelIds = [];
+    function say(text, kind) {
+        const s = $('apiStatus'); if (!s) return;
+        s.textContent = text; s.style.whiteSpace = 'pre-wrap';
+        s.style.color = kind === 'ok' ? 'green' : kind === 'busy' ? '#ff9800' : kind === 'warn' ? '#b86e00' : 'red';
+    }
+    function hint(id, text, kind) { const h = $(id); if (!h) return; h.textContent = text || ''; h.className = 'api-hint' + (kind ? ' ' + kind : ''); }
+    function cleanModel(v) { return String(v == null ? '' : v).replace(/[​-‍﻿]/g, '').trim(); }
+    // 输入时实时提醒
+    function refreshUrlHint() {
+        const v = urlEl.value.trim();
+        if (!v) { hint('apiUrlHint', '留空 = 使用默认的 DeepSeek 地址', ''); return; }
+        const r = normalizeChatUrl(v);
+        if (r.error) hint('apiUrlHint', '✗ ' + r.error, 'err');
+        else if (r.url !== v) hint('apiUrlHint', '→ 保存时会自动补全为：' + r.url, 'ok');
+        else if (r.warn) hint('apiUrlHint', '！' + r.warn, 'warn');
+        else hint('apiUrlHint', '✓ 地址格式正确', 'ok');
+    }
+    function refreshKeyHint() {
+        const v = keyEl.value; if (!v.trim()) { hint('apiKeyHint', ''); return; }
+        const r = cleanApiKey(v);
+        if (r.error) hint('apiKeyHint', '✗ ' + r.error, 'err');
+        else if (r.notes.length) hint('apiKeyHint', '→ 保存时' + r.notes.join('；'), 'ok');
+        else hint('apiKeyHint', '');
+    }
+    // 把输入框里的内容整理好并保存
+    function applyForm() {
+        const ur = normalizeChatUrl(urlEl.value), kr = cleanApiKey(keyEl.value), model = cleanModel(modelEl.value);
+        if (ur.error) return { ok: false, msg: ur.error };
+        if (!kr.key) return { ok: false, msg: '请填写 API Key！' };
+        if (kr.error) return { ok: false, msg: kr.error };
+        const finalUrl = ur.url || API_DEFAULT_URL;
+        store.setItem('customApiUrl', finalUrl); store.setItem('customApiKey', kr.key); store.setItem('customModel', model || 'deepseek-chat');
+        API_URL = finalUrl; API_KEY = kr.key; API_MODEL = model || 'deepseek-chat';
+        urlEl.value = finalUrl; keyEl.value = kr.key; modelEl.value = model;
+        refreshUrlHint(); refreshKeyHint();
+        return { ok: true, url: finalUrl, key: kr.key, model: model, notes: ur.notes.concat(kr.notes), warn: ur.warn };
+    }
+    function needModel(res) { return !res.model && !/deepseek/i.test(res.url); }
+    // ---- 模型列表面板 ----
+    function renderModels() {
+        const box = $('modelPicker'), list = $('mpList'), meta = $('mpMeta'); if (!box || !list) return;
+        const q = ($('mpSearch').value || '').trim().toLowerCase(), onlyChat = $('mpChat').checked, cur = cleanModel(modelEl.value);
+        const shown = modelIds.filter(id => (!q || id.toLowerCase().indexOf(q) >= 0) && (!onlyChat || !NON_CHAT_RE.test(id) || id === cur));
+        meta.textContent = '共 ' + modelIds.length + ' 个，显示 ' + shown.length + ' 个';
+        list.textContent = '';
+        if (!shown.length) { const e = document.createElement('div'); e.className = 'mp-empty'; e.textContent = modelIds.length ? '没有匹配的模型（可以取消「只显示聊天模型」，或换个关键词）' : '没有模型'; list.appendChild(e); return; }
+        shown.forEach(id => {
+            const d = document.createElement('div'); d.className = 'mp-item' + (id === cur ? ' on' : ''); d.textContent = id;
+            d.addEventListener('click', () => {
+                modelEl.value = id;
+                const res = applyForm();
+                if (!res.ok) { say(res.msg, 'err'); return; }
+                say('已选择并保存：' + id + '\n可以点「测试连接」确认能不能用。', 'ok'); renderModels();
+            });
+            list.appendChild(d);
+        });
+    }
+    async function loadModels() {
+        const ur = normalizeChatUrl(urlEl.value || API_URL), kr = cleanApiKey(keyEl.value || API_KEY);
+        if (ur.error) { say(ur.error, 'err'); return; }
+        if (!kr.key) { say('请先填好 API Key，再获取模型列表。', 'err'); return; }
+        if (kr.error) { say(kr.error, 'err'); return; }
+        const btn = $('fetchModelsBtn'); btn.disabled = true; const t0 = btn.textContent; btn.textContent = '获取中…';
+        say('正在向接口获取模型列表…', 'busy');
+        try {
+            modelIds = await fetchApiModels(ur.url || API_DEFAULT_URL, kr.key);
+            $('modelPicker').classList.remove('hidden'); $('mpSearch').value = ''; renderModels();
+            say('获取到 ' + modelIds.length + ' 个模型，点一下想用的就行（会自动保存）。', 'ok');
+        } catch (e) { say((/^获取模型列表/.test(e.message) ? '' : '获取模型列表失败：') + e.message + '\n也可以直接在上面手动填写模型名。', 'err'); }
+        finally { btn.disabled = false; btn.textContent = t0; }
+    }
+    // ---- 事件 ----
+    on('saveApiBtn', 'click', () => {
+        const res = applyForm();
+        if (!res.ok) { say(res.msg, 'err'); return; }
+        let msg = '保存成功！';
+        if (res.notes.length) msg += '\n' + res.notes.join('；');
+        if (res.warn) msg += '\n' + res.warn;
+        if (needModel(res)) { msg += '\n还没有填模型名，正在帮你获取模型列表…'; say(msg, res.warn ? 'warn' : 'ok'); loadModels(); return; }
+        say(msg, res.warn ? 'warn' : 'ok');
+    });
+    on('testApiBtn', 'click', async () => {
+        const res = applyForm();
+        if (!res.ok) { say(res.msg, 'err'); return; }
+        if (needModel(res)) { say('还没有填模型名，已帮你获取模型列表，选一个之后再点测试。', 'warn'); loadModels(); return; }
+        say('正在测试…（已自动保存当前填写的内容）', 'busy');
+        try {
+            const reply = await chatCompletion([{ role: 'user', content: '请只回复「你好」两个字。' }], 0.2);
+            say('连接成功！回复：' + String(reply || '').trim().slice(0, 60), 'ok');
+        } catch (e) {
+            let m = '连接失败：' + e.message;
+            if (e.status === 404 || e.status === 400) m += '\n建议点下面的「获取模型列表」，直接选一个可用的模型。';
+            say(m, 'err');
+        }
+    });
+    on('fetchModelsBtn', 'click', loadModels);
+    on('mpSearch', 'input', renderModels);
+    on('mpChat', 'change', renderModels);
+    urlEl.addEventListener('input', refreshUrlHint);
+    urlEl.addEventListener('blur', () => { const r = normalizeChatUrl(urlEl.value); if (!r.error && r.url && r.url !== urlEl.value.trim()) { urlEl.value = r.url; say('已自动补全地址：' + r.url, 'ok'); } refreshUrlHint(); });
+    keyEl.addEventListener('input', refreshKeyHint);
+    const ex = $('apiExamples');
+    if (ex) API_EXAMPLES.forEach(p => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = p[0];
+        b.addEventListener('click', () => { urlEl.value = p[1]; refreshUrlHint(); say('已填入 ' + p[0] + ' 的地址，保存时会自动补全。别忘了填 Key，再点「获取模型列表」。', 'ok'); });
+        ex.appendChild(b);
+    });
+    urlEl.value = store.getItem('customApiUrl') || '';
+    keyEl.value = store.getItem('customApiKey') || '';
+    modelEl.value = store.getItem('customModel') || 'deepseek-chat';
+    refreshUrlHint();
 })();
 
 // ---------- 22. 主动消息 ----------
@@ -2599,9 +2807,9 @@ async function askGroup(gid, nudge) {
         m.role === 'user' ? { role: 'user', content: String(m.content) } : { role: 'assistant', content: (m.speaker || '') + '：' + m.content });
     const messages = [{ role: 'system', content: sys }].concat(hist);
     if (nudge) messages.push({ role: 'user', content: nudge });
-    const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY }, body: JSON.stringify({ model: API_MODEL, messages, stream: false }) });
-    if (!response.ok) throw new Error('请求失败: ' + response.status);
-    const data = await response.json();
+    const response = await apiFetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY }, body: JSON.stringify({ model: API_MODEL, messages, stream: false }) });
+    if (!response.ok) throw await apiFail(response);
+    const data = await apiJson(response);
     return parseGroupReply(data.choices[0].message.content, members);
 }
 function parseGroupReply(text, members) {
@@ -2893,9 +3101,9 @@ async function chatCompletion(messages, temperature) {
     if (!API_KEY) throw new Error('请先填入API Key');
     const body = { model: API_MODEL, messages, stream: false };
     if (temperature != null) body.temperature = temperature;
-    const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error('请求失败: ' + r.status);
-    return (await r.json()).choices[0].message.content;
+    const r = await apiFetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY }, body: JSON.stringify(body) });
+    if (!r.ok) throw await apiFail(r);
+    return (await apiJson(r)).choices[0].message.content;
 }
 async function callPersona(charId, task, temperature) {
     const c = charId ? getChar(charId) : null;

@@ -42,3 +42,23 @@ html.font-all .phone input, html.font-all .phone textarea, html.font-all .phone 
 /* ---- iCost 选角色 ---- */
 .ic-pick { max-height: 46vh; overflow-y: auto; }
 .ic-pk { display: flex; align-items: center; cursor: pointer; padding: 8px 2px; }
+
+/* ---- v2.8.1：API 设置（地址提示 / 示例 / 模型列表） ---- */
+.api-hint{font-size:12.5px;line-height:1.5;margin:-2px 6px 8px;color:var(--text-sub);word-break:break-all}
+.api-hint:empty{display:none}
+.api-hint.ok{color:color-mix(in srgb,var(--success) 62%,var(--theme-dark))}
+.api-hint.warn{color:color-mix(in srgb,#e08a00 70%,var(--theme-dark))}
+.api-hint.err{color:color-mix(in srgb,var(--danger) 75%,var(--theme-dark))}
+.api-examples{margin:0 4px 6px}.api-examples>span{font-size:12px;color:var(--text-sub)}
+#apiExamples{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#apiExamples button{border:.5px solid var(--border-color);background:var(--card-bg);color:var(--theme-dark);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+#apiExamples button:active{transform:scale(.96)}
+.model-picker{margin:8px 0;background:var(--card-bg);border:.5px solid var(--border-color);border-radius:16px;padding:10px}
+.model-picker .input-text{margin:0}
+.mp-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 2px 4px;font-size:12px;color:var(--text-sub)}
+.mp-meta label{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.mp-list{max-height:240px;overflow:auto;-webkit-overflow-scrolling:touch}
+.mp-item{padding:10px;border-radius:10px;font-size:14px;line-height:1.35;word-break:break-all;cursor:pointer;color:var(--theme-dark)}
+.mp-item:active{background:color-mix(in srgb,var(--theme-color) 16%,transparent)}
+.mp-item.on{background:color-mix(in srgb,var(--theme-color) 24%,transparent);font-weight:600}
+.mp-empty{padding:14px 6px;font-size:13px;color:var(--text-sub);text-align:center}
