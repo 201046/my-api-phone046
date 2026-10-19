@@ -1002,7 +1002,8 @@ function confirmRedPacket() {
 // 统一的"让AI回应某个事件"的小工具
 async function aiRespondTo(prompt, charId, opts) {
     if (!API_KEY) return;
-    return chatReply(charId, prompt, Object.assign({ silentError: true }, opts || {}));
+    // 位置 / 转账 / 红包也要遵守「发送方式」：选了「我点让TA回复才回」或「停顿几秒后一起回」时，先攒着，不立刻回
+    return userTriggerReply(charId, prompt, Object.assign({ silentError: true }, opts || {}));
 }
 
 // ===== PIECE A ENDS HERE =====

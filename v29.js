@@ -1,0 +1,83 @@
+/* v2.9：设置页的「状态栏 / 屏幕适配 / 添加到桌面」+ 注册离线缓存 */
+(function () {
+    'use strict';
+    var $ = function (i) { return document.getElementById(i); };
+    function g(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function s(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+    function apply() { try { if (window.xsjApplyView) window.xsjApplyView(); } catch (e) { } }
+
+    // ---- 设置项 ----
+    function init() {
+        var t = $('sbToggle');
+        if (t) { t.checked = g('xsj_sb') !== 'off'; t.addEventListener('change', function () { s('xsj_sb', t.checked ? 'on' : 'off'); apply(); }); }
+        var v = $('viewModeSel');
+        if (v) { v.value = g('xsj_view') || 'auto'; v.addEventListener('change', function () { s('xsj_view', v.value); apply(); }); }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+
+    // ---- 添加到桌面 ----
+    var deferred = null;
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+    window.addEventListener('appinstalled', function () { deferred = null; });
+
+    function standalone() {
+        try { return !!(navigator.standalone || window.matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; }
+    }
+    function sheet(title, html) {
+        var phone = document.querySelector('.phone'); if (!phone) return;
+        var old = phone.querySelector('.pwa-mask'); if (old) old.remove();
+        var m = document.createElement('div'); m.className = 'pwa-mask';
+        m.innerHTML = '<div class="pwa-sheet"><img class="pwa-ic" src="icons/icon-192.png" alt=""><h3>' + title + '</h3>' + html + '<button type="button">知道了</button></div>';
+        m.addEventListener('click', function (ev) { if (ev.target === m || ev.target.tagName === 'BUTTON') m.remove(); });
+        phone.appendChild(m);
+    }
+    window.xsjInstall = function () {
+        var ua = navigator.userAgent || '';
+        var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+        var inApp = /MicroMessenger|QQ\/|Weibo|DingTalk|Alipay|Line\//i.test(ua);
+        if (standalone()) { sheet('已经在桌面里打开啦', '<p>现在就是从桌面图标进来的，全屏使用中～</p>'); return; }
+        if (!/^https?:$/.test(location.protocol)) { sheet('需要用网址打开', '<p>现在是直接打开的本地文件，浏览器不允许添加到桌面。把小手机放到网页上（比如 GitHub Pages），再用手机浏览器打开那个网址，就可以添加了。</p>'); return; }
+        if (deferred) {
+            var d = deferred; deferred = null;
+            try { d.prompt(); } catch (e) { }
+            return;
+        }
+        if (inApp) { sheet('先用浏览器打开', '<p>微信 / QQ 等软件里打开的页面不能添加到桌面。</p><p>请点右上角「…」→「在浏览器打开」（iPhone 用 Safari，安卓用 Chrome / 系统浏览器），再回到这里点一次「添加到桌面」。</p>'); return; }
+        if (ios) { sheet('添加到桌面（iPhone / iPad）', '<p>1. 用 <b>Safari</b> 打开小手机（其他浏览器请点它的分享 / 菜单按钮）</p><p>2. 点底部的 <b>分享按钮</b>（方框加向上箭头）</p><p>3. 往下找到 <b>「添加到主屏幕」</b>，点右上角「添加」</p><p>之后从桌面图标打开，就是没有地址栏的全屏小手机。</p>'); return; }
+        sheet('添加到桌面（安卓）', '<p>点浏览器右上角的 <b>「⋮」菜单</b> → <b>「添加到主屏幕」</b>或<b>「安装应用」</b>。</p><p>如果菜单里没有，请换成 Chrome / Edge / 系统浏览器再试，并确认是用 https 网址打开的。</p>');
+    };
+
+    // ---- 离线兜底缓存（网络优先，不会拿到旧版本） ----
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
+    }
+})();
+
+// ---- 键盘弹出：输入框被键盘盖住 / 打字看不到 ----
+// 新版 Chrome / Edge 会自己缩小页面（index.html 里已声明）；iOS、各种内置浏览器不会，这里按"可视区域"手动对齐。
+(function () {
+    'use strict';
+    var vv = window.visualViewport, root = document.documentElement;
+    var inp = document.getElementById('userInput');
+    function hint() { var i = document.getElementById('userInput'); if (i && !i.getAttribute('enterkeyhint')) i.setAttribute('enterkeyhint', 'send'); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hint); else hint();
+    if (!vv) return;
+    var raf = 0, wasKb = false;
+    function toBottom() {
+        var app = document.getElementById('chatRoomApp'), box = document.getElementById('chatBox');
+        if (app && box && !app.classList.contains('hidden')) box.scrollTop = box.scrollHeight;
+    }
+    function fit() {
+        raf = 0;
+        var kb = root.classList.contains('xfull') && (window.innerHeight - vv.height) > 120;
+        if (kb) {
+            root.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+            root.style.setProperty('--vvt', Math.round(vv.offsetTop) + 'px');
+        }
+        if (kb !== wasKb) { wasKb = kb; root.classList.toggle('kb', kb); if (kb) { toBottom(); setTimeout(toBottom, 120); } }
+    }
+    function sched() { if (!raf) raf = requestAnimationFrame(fit); }
+    vv.addEventListener('resize', sched);
+    vv.addEventListener('scroll', sched);
+    window.addEventListener('orientationchange', function () { setTimeout(sched, 250); });
+})();

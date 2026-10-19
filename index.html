@@ -2,8 +2,24 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
     <title>我的小手机</title>
+    <!-- 添加到桌面（PWA）：安卓读 manifest，iOS 读下面这些 apple 标签 -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="凛凛机">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#f7f2f4">
+    <meta name="format-detection" content="telephone=no">
+    <!-- 屏幕适配：手机 / 已添加到桌面 → 全屏；电脑 / 平板 → 手机外框。放在最前面，避免先闪一下大黑框 -->
+    <script>(function(){var d=document.documentElement;function g(k){try{return localStorage.getItem(k)}catch(e){return null}}function mm(q){try{return matchMedia(q).matches}catch(e){return false}}
+    function apply(){var m=g('xsj_view')||'auto',full;if(m==='full')full=true;else if(m==='frame')full=false;else{var w=innerWidth,sm=Math.min(screen.width||w,screen.height||w),co=mm('(pointer:coarse)'),sa=navigator.standalone||mm('(display-mode: standalone)');full=w<=600||(co&&sm<=600)||(co&&sa);}
+    d.classList.toggle('xfull',!!full);d.classList.toggle('sb-off',g('xsj_sb')==='off');}
+    apply();var t=0;function r(){cancelAnimationFrame(t);t=requestAnimationFrame(apply)}addEventListener('resize',r);addEventListener('orientationchange',r);window.xsjApplyView=apply;})();</script>
+
     <meta http-equiv="Cache-Control" content="no-cache">
     <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}setTimeout(function(){document.documentElement.classList.add('app-ready')},30000);try{var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
     <style>
@@ -17,50 +33,52 @@
     html.app-ready #bootCover{opacity:0;pointer-events:none;visibility:hidden}
     </style>
     <!-- 提前并行下载所有脚本（原来要等本地数据读完才开始下载，慢网络下会拖很久） -->
-    <link rel="preload" as="script" href="script.js?v=20261024">
-    <link rel="preload" as="script" href="together.js?v=20261024">
-    <link rel="preload" as="script" href="games.js?v=20261024">
-    <link rel="preload" as="script" href="life.js?v=20261024">
-    <link rel="preload" as="script" href="home.js?v=20261024">
-    <link rel="preload" as="script" href="home-folder.js?v=20261024">
-    <link rel="preload" as="script" href="tts.js?v=20261024">
-    <link rel="preload" as="script" href="period.js?v=20261024">
-    <link rel="preload" as="script" href="memory.js?v=20261024">
-    <link rel="preload" as="script" href="card-import.js?v=20261024">
-    <link rel="preload" as="script" href="forum.js?v=20261024">
-    <link rel="preload" as="script" href="forum-x.js?v=20261024">
-    <link rel="preload" as="script" href="forum-hot.js?v=20261024">
-    <link rel="preload" as="script" href="map.js?v=20261024">
-    <link rel="preload" as="script" href="couple.js?v=20261024">
-    <link rel="preload" as="script" href="homeland-art.js?v=20261024">
-    <link rel="preload" as="script" href="homeland-items.js?v=20261024">
-    <link rel="preload" as="script" href="homeland-char.js?v=20261024">
-    <link rel="preload" as="script" href="homeland.js?v=20261024">
-    <link rel="preload" as="script" href="shop-extra.js?v=20261024">
-    <link rel="preload" as="script" href="phone-swap.js?v=20261024">
-    <link rel="preload" as="script" href="match.js?v=20261024">
-    <link rel="preload" as="script" href="chat-extra.js?v=20261024">
-    <link rel="preload" as="script" href="agenda.js?v=20261024">
-    <link rel="preload" as="script" href="countdown.js?v=20261024">
-    <link rel="preload" as="script" href="icost.js?v=20261024">
-    <link rel="preload" as="script" href="fanfic.js?v=20261024">
-    <link rel="preload" as="script" href="study-data.js?v=20261024">
-    <link rel="preload" as="script" href="study.js?v=20261024">
-    <link rel="preload" as="script" href="photo-stack.js?v=20261024">
-    <link rel="preload" as="script" href="backup.js?v=20261024">
+    <link rel="preload" as="script" href="script.js?v=20261026">
+    <link rel="preload" as="script" href="together.js?v=20261026">
+    <link rel="preload" as="script" href="games.js?v=20261026">
+    <link rel="preload" as="script" href="life.js?v=20261026">
+    <link rel="preload" as="script" href="home.js?v=20261026">
+    <link rel="preload" as="script" href="home-folder.js?v=20261026">
+    <link rel="preload" as="script" href="tts.js?v=20261026">
+    <link rel="preload" as="script" href="period.js?v=20261026">
+    <link rel="preload" as="script" href="memory.js?v=20261026">
+    <link rel="preload" as="script" href="card-import.js?v=20261026">
+    <link rel="preload" as="script" href="forum.js?v=20261026">
+    <link rel="preload" as="script" href="forum-x.js?v=20261026">
+    <link rel="preload" as="script" href="forum-hot.js?v=20261026">
+    <link rel="preload" as="script" href="map.js?v=20261026">
+    <link rel="preload" as="script" href="couple.js?v=20261026">
+    <link rel="preload" as="script" href="homeland-art.js?v=20261026">
+    <link rel="preload" as="script" href="homeland-items.js?v=20261026">
+    <link rel="preload" as="script" href="homeland-char.js?v=20261026">
+    <link rel="preload" as="script" href="homeland.js?v=20261026">
+    <link rel="preload" as="script" href="shop-extra.js?v=20261026">
+    <link rel="preload" as="script" href="phone-swap.js?v=20261026">
+    <link rel="preload" as="script" href="match.js?v=20261026">
+    <link rel="preload" as="script" href="chat-extra.js?v=20261026">
+    <link rel="preload" as="script" href="agenda.js?v=20261026">
+    <link rel="preload" as="script" href="countdown.js?v=20261026">
+    <link rel="preload" as="script" href="icost.js?v=20261026">
+    <link rel="preload" as="script" href="fanfic.js?v=20261026">
+    <link rel="preload" as="script" href="study-data.js?v=20261026">
+    <link rel="preload" as="script" href="study.js?v=20261026">
+    <link rel="preload" as="script" href="photo-stack.js?v=20261026">
+    <link rel="preload" as="script" href="backup.js?v=20261026">
 
-    <link rel="stylesheet" href="style.css?v=20261024">
-    <link rel="stylesheet" href="homeland.css?v=20261024">
-    <link rel="stylesheet" href="forum-x.css?v=20261024">
-    <link rel="stylesheet" href="splash.css?v=20261024">
-    <link rel="stylesheet" href="match.css?v=20261024">
-    <link rel="stylesheet" href="apps-extra.css?v=20261024">
-    <link rel="stylesheet" href="v28.css?v=20261024">
+    <link rel="stylesheet" href="style.css?v=20261026">
+    <link rel="stylesheet" href="homeland.css?v=20261026">
+    <link rel="stylesheet" href="forum-x.css?v=20261026">
+    <link rel="stylesheet" href="splash.css?v=20261026">
+    <link rel="stylesheet" href="match.css?v=20261026">
+    <link rel="stylesheet" href="apps-extra.css?v=20261026">
+    <link rel="stylesheet" href="v28.css?v=20261026">
+    <link rel="stylesheet" href="v29.css?v=20261026">
+    <script src="v29.js?v=20261026" defer></script>
 </head>
 <body>
     <div class="phone">
         <div id="bootCover" aria-hidden="true"><i></i><i></i><i></i></div>
-        <script src="splash.js?v=20261024"></script>
+        <script src="splash.js?v=20261026"></script>
         <!-- 锁屏 -->
         <div id="lockScreen" class="lock-screen">
             <div class="lock-top">
@@ -989,6 +1007,13 @@
                 <button id="testApiBtn" class="btn-secondary" style="margin-top:6px;">测试连接</button>
                 <p id="apiStatus" class="status-text"></p>
 
+                <p class="section-title">屏幕与桌面</p>
+                <div class="cell-group">
+                    <div class="cell-item" onclick="window.xsjInstall&&xsjInstall()"><span>添加到桌面（全屏像 App 一样打开）</span><span style="opacity:.5">›</span></div>
+                    <div class="cell-item"><span>显示顶部状态栏（时间 / 电量）</span><input type="checkbox" id="sbToggle" class="ios-switch" checked></div>
+                    <div class="cell-item"><span>屏幕适配</span><select id="viewModeSel" class="input-text" style="width:auto;margin:0"><option value="auto">自动（推荐）</option><option value="full">强制全屏</option><option value="frame">手机外框</option></select></div>
+                </div>
+
                 <p class="section-title">聊天设置</p>
                 <div class="cell-group">
                     <div class="cell-item"><span>流式输出（边生成边显示）</span><input type="checkbox" id="chatStreamToggle" class="ios-switch"></div>
@@ -1154,7 +1179,7 @@
     <script>
     (window.storeReady||Promise.resolve()).then(function(){
         // 每次发布改一下 B，浏览器就一定会拿最新文件；所有脚本并行下载、按顺序执行，比原来一个接一个快
-        var B='20261024', files=['script.js','together.js','games.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','album.js','backup.js','i18n-data.js','i18n-extra.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js'], left=files.length, done=false;
+        var B='20261026', files=['script.js','together.js','games.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','album.js','backup.js','i18n-data.js','i18n-extra.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js'], left=files.length, done=false;
         function finish(){
             if(done)return; done=true;
             try{ if(window.renderHome) window.renderHome(); }catch(e){}   // 后面才加载的应用（地图/广场/回忆…）在这里补进桌面，不用再切一次应用
