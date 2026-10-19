@@ -149,7 +149,7 @@
                         cv.width = Math.max(1, Math.round(img.width * sc)); cv.height = Math.max(1, Math.round(img.height * sc));
                         cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
                         const alpha = /png|webp|gif/i.test(file.type || '');
-                        let u = cv.toDataURL(alpha ? 'image/webp' : 'image/jpeg', 0.85);
+                        let u = cv.toDataURL(alpha ? 'image/webp' : 'image/jpeg', 0.92);
                         if (alpha && u.indexOf('image/webp') < 0) u = cv.toDataURL('image/png');
                         resolve(u);
                     } catch (e) { resolve(raw); }

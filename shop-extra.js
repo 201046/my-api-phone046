@@ -148,6 +148,29 @@
     //  TA 主动给你买东西
     // =====================================================================
     const taBuyOn = () => store.getItem('taBuyOn') !== '0';
+    // TA 买东西 / 点外卖的通知方式：card = 弹出卡片（不进聊天记录）；chat = 像消息一样发到聊天里
+    const buyMode = () => store.getItem('taBuyMode') === 'chat' ? 'chat' : 'card';
+    const cardQ = []; let cardShowing = false;
+    function showBuyCard(c, id, b) {
+        cardQ.push({ c: c, id: id, b: b }); if (!cardShowing) nextBuyCard();
+    }
+    function nextBuyCard() {
+        const it = cardQ.shift(); if (!it) { cardShowing = false; return; }
+        const ph = document.querySelector('.phone'); if (!ph) { cardShowing = false; return; }
+        cardShowing = true; const c = it.c, b = it.b;
+        const m = document.createElement('div'); m.className = 'ta-card-mask';
+        const isFood = b.kind === 'takeout';
+        m.innerHTML = '<div class="ta-card"><div class="tc-head"><span class="avatar-small">' + charAvatarInner(c) + '</span><div><b>' + esc(c.name) + '</b><small>' + (isFood ? '给你点了一份外卖' : '给你买了一份礼物') + '</small></div></div>'
+            + '<div class="tc-item"><div class="tc-ic">' + (isFood ? IC_FOOD : IC_BAG) + '</div><div class="tc-it"><b>' + esc((b.shop ? b.shop + '·' : '') + b.name) + '</b><small>¥' + esc(b.price) + ' · ' + (isFood ? '约 30 分钟送达' : '快递在路上') + '</small></div></div>'
+            + '<p class="tc-say">' + esc(b.say) + '</p>'
+            + '<div class="tc-btns"><button type="button" data-a="reply">去回 TA</button><button type="button" class="ok" data-a="ok">收下啦</button></div></div>';
+        const close = () => { m.remove(); setTimeout(nextBuyCard, 250); };
+        m.addEventListener('click', (ev) => {
+            const a = ev.target.closest('[data-a]'); if (a) { const act = a.getAttribute('data-a'); close(); if (act === 'reply') { try { openChatWith(it.id); } catch (e) { } } return; }
+            if (ev.target === m) close();
+        });
+        ph.appendChild(m);
+    }
     let busy = false;
     function buyState(c) { const L = lifeOf(c); L.taBuy = L.taBuy || { d: '', n: 0, last: 0 }; return L.taBuy; }
     function pickReason(c, force) {
@@ -203,15 +226,19 @@
             if (!say) { try { say = String(await callPersona(id, '你刚主动给我' + (kind === 'takeout' ? '点了外卖' : '下单买了') + '「' + name + '」。用你自己的口吻发一句话告诉我，40字内，只输出这句话本身。', 1.1) || '').trim().replace(/^["“]|["”]$/g, ''); } catch (e) {} }
             if (!say) say = '（' + c.name + '没说话，只是悄悄下了单）';
             const what = kind === 'takeout' ? '点了外卖「' + (shop ? shop + '·' : '') + name + '」¥' + price : '下单买了「' + name + '」¥' + price;
-            pushHistory(id, { role: 'assistant', content: say + '\n（' + c.name + ' 主动给你' + what + '）' });
+            const mode = buyMode();
+            if (mode === 'chat') pushHistory(id, { role: 'assistant', content: say + '\n（' + c.name + ' 主动给你' + what + '）' });
             logActivity(id, 'taBuy', '【你（' + c.name + '）→我（用户）】你主动给我' + what + '。买单的是你，收到的是我。');
             lifeUpdate(id, (L) => { L.taBuy = L.taBuy || { d: '', n: 0, last: 0 }; if (L.taBuy.d !== today) { L.taBuy.d = today; L.taBuy.n = 0; } L.taBuy.n++; L.taBuy.last = Date.now(); L.buys = L.buys || []; L.buys.unshift({ ts: Date.now(), kind: kind, name: name, shop: shop, price: price, say: say, why: reason.t }); L.buys = L.buys.slice(0, 40); });
             try { bumpMood(id, 3); } catch (e) {}
-            const viewing = chatRoomOpen() && currentChatCharId === id && !currentGroupId;
-            if (viewing) { const el = appendMessage(say + '\n（' + what + '）', 'ai-message', currentAiAvatarHTML()); if (el) el.dataset.idx = getHistory(id).length - 1; }
-            else showBanner(c, say);
+            if (mode === 'card') showBuyCard(c, id, { kind: kind, name: name, shop: shop, price: price, say: say });
+            else {
+                const viewing = chatRoomOpen() && currentChatCharId === id && !currentGroupId;
+                if (viewing) { const el = appendMessage(say + '\n（' + what + '）', 'ai-message', currentAiAvatarHTML()); if (el) el.dataset.idx = getHistory(id).length - 1; }
+                else showBanner(c, say);
+            }
             renderChatList(); renderMine();
-            if (force) uiAlert(c.name + ' 给你' + (kind === 'takeout' ? '点了外卖' : '下了单') + '～看看「TA送我的」');
+            if (force && mode === 'chat') uiAlert(c.name + ' 给你' + (kind === 'takeout' ? '点了外卖' : '下了单') + '～看看「TA送我的」');
             return true;
         } catch (e) { if (force) uiAlert('TA 这次没买成：' + e.message); return false; } finally { busy = false; }
     }

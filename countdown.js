@@ -153,7 +153,7 @@
         m.querySelectorAll('#ceEm button[data-e]').forEach(b => b.onclick = () => { sk.emoji = b.dataset.e; g('ceEmIn').value = ''; paint(); });
         g('ceEmIn').oninput = (e) => { sk.emoji = e.target.value.trim().slice(0, 4); paint(); };
         g('ceImgUp').onclick = () => g('ceFile').click();
-        g('ceFile').onchange = function () { const f = this.files && this.files[0]; if (!f) return; readImageCompressed(f, (u) => { sk.img = u; paint(); }, 700); this.value = ''; };
+        g('ceFile').onchange = function () { const f = this.files && this.files[0]; if (!f) return; readImageCompressed(f, (u) => { sk.img = u; paint(); }, 1280); this.value = ''; };
         g('ceImgClr').onclick = () => { sk.img = ''; paint(); }; g('ceDim').onclick = () => { sk.dim = !sk.dim; paint(); };
         g('ceT').oninput = paint; g('ceD').onchange = paint; setMode();
         g('ceCancel').onclick = () => m.remove();

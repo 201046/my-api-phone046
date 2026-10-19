@@ -150,6 +150,10 @@ function avatarInner(data, text) {
     return escapeHtml(text || DEFAULT_KAO);
 }
 function charAvatarInner(c) { return avatarInner(c && c.avatarData, c && c.avatar); }
+// 聊天详情里可以单独设置：备注名、TA 在这个聊天里的头像、我在这个聊天里的头像（只影响这个聊天，不动角色资料）
+function chatDispName(c) { return (c && String(c.remark || '').trim()) || (c && c.name) || ''; }
+function charChatAvatarInner(c) { return avatarInner(c && (c.chatAv || c.avatarData), c && c.avatar); }
+function myChatAvatarInner() { try { if (typeof currentChatCharId !== 'undefined' && currentChatCharId && !(typeof currentGroupId !== 'undefined' && currentGroupId)) { const c = getChar(currentChatCharId); if (c && c.myChatAv) return avatarInner(c.myChatAv, ''); } } catch (e) { } return myAvatarInner(); }
 function myAvatarInner() { try { if (window.userFor && typeof currentChatCharId !== 'undefined' && currentChatCharId && !currentGroupId) { const u = userFor(currentChatCharId); if (u && u.avatarData) return avatarInner(u.avatarData, ''); } } catch (e) { } return avatarInner(store.getItem('myAvatarData'), store.getItem('myAvatar')); }
 function previewText(content) {
     let t = String(content == null ? '' : content);
@@ -159,7 +163,7 @@ function previewText(content) {
     return t.length > 20 ? t.slice(0, 20) + '...' : t;
 }
 function readImageCompressed(file, cb, maxSize) {
-    maxSize = maxSize || 240;
+    maxSize = maxSize || 512; // 默认 512：头像在高分屏上也清晰（以前 240 会糊）
     const reader = new FileReader();
     reader.onload = (e) => {
         const raw = e.target.result;
@@ -170,9 +174,10 @@ function readImageCompressed(file, cb, maxSize) {
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.max(1, Math.round(img.width * scale));
                 canvas.height = Math.max(1, Math.round(img.height * scale));
-                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                if (/png|webp|gif/i.test(file.type || '')) { let u = canvas.toDataURL('image/webp', 0.88); if (u.indexOf('image/webp') < 0) u = canvas.toDataURL('image/png'); cb(u); } // 透明图片保留透明，不再变成黑底
-                else cb(canvas.toDataURL('image/jpeg', 0.85));
+                const cx = canvas.getContext('2d'); try { cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; } catch (_) { }
+                cx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                if (/png|webp|gif/i.test(file.type || '')) { let u = canvas.toDataURL('image/webp', 0.92); if (u.indexOf('image/webp') < 0) u = canvas.toDataURL('image/png'); cb(u); } // 透明图片保留透明，不再变成黑底
+                else cb(canvas.toDataURL('image/jpeg', 0.92));
             } catch (err) { cb(raw); }
         };
         img.onerror = () => cb(raw);
@@ -534,7 +539,7 @@ function renderUIControls() {
         readImageCompressed(file, (data) => {
             const u = getUI(); u.wallpaper = 'custom'; u.wallpaperData = data;
             saveUI(u); applyUI(); renderUIControls();
-        }, 900);
+        }, 1600);
         e.target.value = '';
     });
     on('uiResetBtn', 'click', async () => {
@@ -799,7 +804,7 @@ const readText = (r) => r ? '已读' : '未读';
 function appendMessage(text, className, customAvatar, isHtml, senderName, ts, read) {
     const chatBox = document.getElementById('chatBox');
     if (!chatBox) return null;
-    let avatarHTML = className === 'ai-message' ? (customAvatar || escapeHtml(AI_KAO)) : (customAvatar || myAvatarInner());
+    let avatarHTML = className === 'ai-message' ? (customAvatar || escapeHtml(AI_KAO)) : (customAvatar || myChatAvatarInner());
     const now = ts ? new Date(ts) : new Date();
     const timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
     if (read === undefined) read = className === 'ai-message';
@@ -824,7 +829,7 @@ function appendSystemMessage(text) {
     return div;
 }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-function currentAiAvatarHTML() { return charAvatarInner(getChar(currentChatCharId)); }
+function currentAiAvatarHTML() { return charChatAvatarInner(getChar(currentChatCharId)); }
 
 // ---- 发送方式：live=发一条回一条；idle=停顿几秒后一起回；manual=我点「让TA回复」才回 ----
 const PEND = {};
@@ -898,7 +903,7 @@ on('proactiveBtn', 'click', async () => {
 function appendCardMessage(className, cardHtml, isUser, ts, avatarOverride, read) {
     const chatBox = document.getElementById('chatBox');
     if (!chatBox) return null;
-    const avatarHTML = isUser ? myAvatarInner() : (avatarOverride || currentAiAvatarHTML());
+    const avatarHTML = isUser ? myChatAvatarInner() : (avatarOverride || currentAiAvatarHTML());
     const now = ts ? new Date(ts) : new Date();
     const timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
     if (read === undefined) read = !isUser;
@@ -1148,10 +1153,16 @@ function splitSegments(text, split) {
 }
 function setSendBusy(b) { const btn = document.getElementById('sendBtn'); if (btn) btn.textContent = b ? '停止' : '发送'; }
 
+// ---- 回复节奏：TA 一次回好几条时，每条之间停多久（fast=一次全出来；其余按字数估算打字时间） ----
+function replyPace() { const v = String(store.getItem('replyPace') || 'natural'); return v === 'fast' || v === 'slow' || v === 'slower' ? v : 'natural'; }
+function replyPaceMs(seg) {
+    const P = { natural: [700, 55, 3200], slow: [1400, 100, 6000], slower: [2400, 150, 9000] }[replyPace()]; if (!P) return 0;
+    return Math.round(Math.min(P[2], (P[0] + String(seg || '').length * P[1]) * (0.85 + Math.random() * 0.3)));
+}
 // 让角色回复：流式 + 分段 + 写入历史
 async function chatReply(charId, prompt, opts) {
     opts = opts || {};
-    const split = getBool('chatSplit', true) && !isOffline(getChar(charId)), stream = getBool('chatStream', true);
+    const split = getBool('chatSplit', true) && !isOffline(getChar(charId)), stream = getBool('chatStream', true), paced = replyPace() !== 'fast';
     const here = () => charId === currentChatCharId && !currentGroupId;
     // 线上聊天：去掉括号/星号动作描写；[语音:...] 单独成行
     const segsOf = (t) => {
@@ -1195,11 +1206,36 @@ async function chatReply(charId, prompt, opts) {
         bubbles.slice(segs.length).forEach(el => el.remove());
         if (needRender && here()) renderChatMessages();
     };
+    // 有节奏的显示：先把所有分段存进历史，再一条一条（中间显示「正在输入…」）露出来；点停止或离开聊天就直接显示剩下的
+    const finishPaced = async (segs) => {
+        const idxs = segs.map(seg => {
+            if (isRecall(seg)) { if (ChatX.recallLastAi(charId)) needRender = true; return -1; }
+            pushHistory(charId, histMsg(seg)); return getHistory(charId).length - 1;
+        });
+        if (here()) {
+            let shown = 0;
+            for (let i = 0; i < segs.length; i++) {
+                if (idxs[i] < 0) continue;
+                if (controller.signal.aborted || !here()) { needRender = true; break; }
+                if (shown > 0) {
+                    if (!bubbles[i] || !bubbles[i].isConnected) bubbles[i] = appendMessage('正在输入...', 'ai-message', currentAiAvatarHTML());
+                    const cb = document.getElementById('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
+                    await sleep(replyPaceMs(segs[i]));
+                    if (controller.signal.aborted || !here()) { needRender = true; break; }
+                }
+                const el = ensureBubble(i, segs[i]); setText(el, segs[i]); el.dataset.idx = idxs[i]; shown++;
+                const cb2 = document.getElementById('chatBox'); if (cb2) cb2.scrollTop = cb2.scrollHeight;
+            }
+            bubbles.forEach(el => { if (el && el.isConnected && el.dataset.idx === undefined) el.remove(); });
+            if (needRender || controller.signal.aborted) { if (here()) renderChatMessages(); }
+        }
+    };
     let ok = false;
     try {
         if (stream) {
             await askAIStream(prompt, true, charId, aiOpts, (d) => {
                 full += d;
+                if (paced) return; // 要有节奏地显示：先攒着，等回复完整了再一条一条出来
                 if (!here() || (bubbles[0] && !bubbles[0].isConnected)) return;
                 const segs = segsOf(full);
                 if (!segs.length) return;
@@ -1208,13 +1244,14 @@ async function chatReply(charId, prompt, opts) {
             });
             const segs = segsOf(full);
             if (!segs.length) throw new Error('没有收到回复');
-            finish(segs); ok = true;
+            if (paced) await finishPaced(segs); else finish(segs);
+            ok = true;
         } else {
             const reply = await askAI(prompt, true, charId, aiOpts);
             const segs = segsOf(reply);
             if (!segs.length) throw new Error('没有收到回复');
             for (let i = 0; i < segs.length; i++) {
-                if (i > 0) await sleep(450 + Math.min(1200, segs[i].length * 30));
+                if (i > 0) await sleep(paced ? replyPaceMs(segs[i]) : 450 + Math.min(1200, segs[i].length * 30));
                 if (isRecall(segs[i])) { if (ChatX.recallLastAi(charId)) needRender = true; continue; }
                 pushHistory(charId, histMsg(segs[i]));
                 const idx = getHistory(charId).length - 1;
@@ -1290,7 +1327,7 @@ function renderChatMessages() {
         });
     } else if (currentChatCharId) {
         const c = getChar(currentChatCharId); if (!c) return;
-        const av = charAvatarInner(c);
+        const av = charChatAvatarInner(c);
         (c.chatHistory || []).forEach((m, i) => {
             if (m.role !== 'user' && m.role !== 'assistant') return;
             const el = renderHistMsg(m, av, null);
@@ -1340,8 +1377,8 @@ function sendImageMessage(file, kind) {
                     }).catch(err => { if (wait) wait.remove(); uiAlert('识图失败：' + err.message + '。可以在 聊天设置 → 识图 里检查接口', 4200); userTriggerReply(cid, '（我发了一张' + what + '，但你这次没看清，可以问问我是什么。）', { silentError: true }); });
                 }
             }
-        }, isEmoji ? 140 : 180);
-    }, isEmoji ? 300 : 640);
+        }, isEmoji ? 320 : 480); // 气泡里显示的小图：以前 140/180 太糊
+    }, isEmoji ? 512 : 1280);   // 给识图用的大图
     closeAttachPanel();
 }
 
@@ -1465,6 +1502,7 @@ on('memClearBtn', 'click', () => {
     ['visionUrl', 'visionKey', 'visionModel'].forEach(k => { const el = g(k); if (el) { el.value = store.getItem(k) || ''; el.onchange = () => sv(k, el.value.trim()); } });
     if (sm) { sm.value = sendMode(); const u = () => { sr.style.display = sm.value === 'idle' ? '' : 'none'; }; u(); sm.onchange = () => { sv('sendMode', sm.value); u(); refreshPend(); }; }
     if (si) { si.value = idleSecs(); siv.textContent = si.value; si.oninput = () => { siv.textContent = si.value; sv('sendIdle', si.value); }; }
+    const rp = g('replyPaceSel'); if (rp) { rp.value = replyPace(); rp.onchange = () => sv('replyPace', rp.value); }
 })();
 (function () {
     const t = document.getElementById('chatTempRange'), tv = document.getElementById('chatTempVal'), b = document.getElementById('liveEditBtn');
@@ -1519,7 +1557,7 @@ function renderChatList() {
     characters.forEach(c => {
         const h = c.chatHistory || [];
         const last = h.length ? h[h.length - 1] : null;
-        items.push({ attr: 'data-open', id: c.id, name: c.name, unread: unreadCount(c.chatHistory), mute: !!c.mute, blocked: !!c.blocked, pinned: !!c.pinned, ts: last ? (last.ts || 0) : 0, preview: last ? previewText(last.content) : '暂无消息', avatar: '<div class="avatar-small">' + charAvatarInner(c) + '</div>' });
+        items.push({ attr: 'data-open', id: c.id, name: chatDispName(c), unread: unreadCount(c.chatHistory), mute: !!c.mute, blocked: !!c.blocked, pinned: !!c.pinned, ts: last ? (last.ts || 0) : 0, preview: last ? previewText(last.content) : '暂无消息', avatar: '<div class="avatar-small">' + charChatAvatarInner(c) + '</div>' });
     });
     groups.forEach(g => {
         const h = g.chatHistory || [];
@@ -1572,6 +1610,10 @@ on('addContactBtn', 'click', async () => {
 
 async function deleteCharacter(id) {
     if (!(await uiConfirm('确定要删除这个角色吗？'))) return;
+    // TA 发过的朋友圈：问一下要不要一起删（以前角色删了，这些动态就成了删不掉的无主动态）
+    let dropMoments = false;
+    try { const n = getMoments().filter(m => m.author === id).length; if (n) dropMoments = await uiConfirm('TA 发过 ' + n + ' 条朋友圈动态，要一起删掉吗？', { ok: '一起删除', cancel: '保留' }); } catch (e) { }
+    if (dropMoments) { try { saveMoments(getMoments().filter(m => m.author !== id)); } catch (e) { } }
     const characters = getChars().filter(c => c.id !== id);
     saveChars(characters);
     removeCharFromGroups(id);
@@ -1581,6 +1623,7 @@ async function deleteCharacter(id) {
     refreshAllCharViews();
     loadCharacterCard();
     refreshCharAvatarDisplay();
+    try { renderMomentsFeed(); } catch (e) { }
 }
 
 // 进入聊天后滚到最底部（页面刚显示时高度还没算好，所以要多补几次）
@@ -1595,9 +1638,9 @@ function openChatWith(charId) {
     currentGroupId = null;
     if (window.ChatX) ChatX.clearQuote();
     setActiveCharId(charId);
-    document.getElementById('chatTitle').textContent = char.name;
+    document.getElementById('chatTitle').textContent = chatDispName(char);
     const chatAvatarBox = document.getElementById('chatAvatar');
-    if (chatAvatarBox) { chatAvatarBox.className = 'avatar-small'; chatAvatarBox.innerHTML = charAvatarInner(char); }
+    if (chatAvatarBox) { chatAvatarBox.className = 'avatar-small'; chatAvatarBox.innerHTML = charChatAvatarInner(char); }
     const notice = document.getElementById('groupNotice');
     if (notice) notice.classList.add('hidden');
     const pb = document.getElementById('proactiveBtn');
@@ -1618,8 +1661,52 @@ function openChatDetail() {
     const mu = document.getElementById('muteSingle'); if (mu) mu.checked = !!(c && c.mute);
     const bl = document.getElementById('blockCellText'); if (bl) bl.textContent = (c && c.blocked) ? '移出黑名单' : '加入黑名单';
     const memEl = document.getElementById('memText'); if (memEl) memEl.value = (c && c.memory && c.memory.text) || '';
+    const rm = document.getElementById('cdRemark'); if (rm) { rm.value = (c && c.remark) || ''; rm.placeholder = c ? c.name : '备注名'; }
+    const lk = document.getElementById('cdLook'); if (lk) lk.value = (c && c.look) || '';
+    paintChatDetailAv();
     openApp('chatDetail');
 }
+function paintChatDetailAv() {
+    const c = getChar(currentChatCharId); if (!c) return;
+    const rp = document.getElementById('cdRefPrev'); if (rp) rp.innerHTML = c.lookRef ? avatarInner(c.lookRef, '') : '<span style="font-size:11px;opacity:.5">无</span>';
+    const a = document.getElementById('cdTaAvPrev'), b = document.getElementById('cdMeAvPrev');
+    if (a) a.innerHTML = charChatAvatarInner(c);
+    if (b) { const sv = currentChatCharId; b.innerHTML = c.myChatAv ? avatarInner(c.myChatAv, '') : myAvatarInner(); }
+}
+function refreshChatIdentity() { // 备注 / 头像改了以后，把标题、头像、气泡、聊天列表都刷新一下
+    const c = getChar(currentChatCharId); if (!c) return;
+    const t = document.getElementById('chatTitle'); if (t && !currentGroupId) t.textContent = chatDispName(c);
+    const av = document.getElementById('chatAvatar'); if (av && !currentGroupId) av.innerHTML = charChatAvatarInner(c);
+    try { renderChatMessages(); } catch (e) { } try { renderChatList(); } catch (e) { } paintChatDetailAv();
+}
+on('cdRemark', 'change', (e) => {
+    const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return;
+    const v = e.target.value.trim().slice(0, 20); if (v) c.remark = v; else delete c.remark;
+    if (saveChars(cs)) refreshChatIdentity();
+});
+function pickChatAvatar(field) { // field: 'chatAv'（TA）或 'myChatAv'（我）
+    const cs0 = getChars(), c0 = cs0.find(x => x.id === currentChatCharId); if (!c0) return;
+    const pick = () => homePickImage((d) => {
+        const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return;
+        c[field] = d; if (saveChars(cs)) refreshChatIdentity();
+    }, 512);
+    if (!c0[field]) { pick(); return; }
+    uiChoose('这个聊天里的头像', [{ label: '换一张图片', v: 'pick', primary: true }, { label: '恢复默认头像', v: 'reset' }, { label: '取消', v: null }]).then((v) => {
+        if (v === 'pick') pick();
+        else if (v === 'reset') { const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return; delete c[field]; if (saveChars(cs)) refreshChatIdentity(); }
+    });
+}
+on('cdLook', 'change', (e) => { const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return; const v = e.target.value.trim().slice(0, 400); if (v) c.look = v; else delete c.look; saveChars(cs); });
+on('cdRefRow', 'click', () => {
+    const c0 = getChar(currentChatCharId); if (!c0) return;
+    const pick = () => homePickImage((d) => { const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return; c.lookRef = d; if (saveChars(cs)) paintChatDetailAv(); }, 1024);
+    if (!c0.lookRef) { pick(); return; }
+    uiChoose('参考图（锁脸）', [{ label: '换一张图片', v: 'pick', primary: true }, { label: '清除参考图', v: 'clear' }, { label: '取消', v: null }]).then((v) => {
+        if (v === 'pick') pick(); else if (v === 'clear') { const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return; delete c.lookRef; if (saveChars(cs)) paintChatDetailAv(); }
+    });
+});
+on('cdTaAv', 'click', () => pickChatAvatar('chatAv'));
+on('cdMeAv', 'click', () => pickChatAvatar('myChatAv'));
 on('pinSingle', 'change', (e) => {
     const chars = getChars();
     const c = chars.find(x => x.id === currentChatCharId);
@@ -1645,7 +1732,7 @@ on('uploadPostImgBtn', 'click', () => document.getElementById('postImageInput').
 on('postImageInput', 'change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    readImageCompressed(file, (data) => { postImageData = data; document.getElementById('postImgName').textContent = '已选择图片'; }, 800);
+    readImageCompressed(file, (data) => { postImageData = data; document.getElementById('postImgName').textContent = '已选择图片'; }, 1280);
 });
 
 on('postBtn', 'click', async () => {
@@ -1686,7 +1773,7 @@ on('uploadCharPostImgBtn', 'click', () => document.getElementById('charPostImage
 on('charPostImageInput', 'change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    readImageCompressed(file, (data) => { charPostImageData = data; document.getElementById('charPostImgName').textContent = '已选择图片'; }, 800);
+    readImageCompressed(file, (data) => { charPostImageData = data; document.getElementById('charPostImgName').textContent = '已选择图片'; }, 1280);
 });
 on('charPostBtn', 'click', () => {
     const content = document.getElementById('charPostContent').value.trim();
@@ -1730,9 +1817,12 @@ function renderMomentsFeed() {
     const box = document.getElementById('momentsFeed');
     if (!box) return;
     const blockedIds = getChars().filter(c => c.blocked).map(c => c.id);
-    const moments = getMoments().filter(m => blockedIds.indexOf(m.author) < 0);
-    if (!moments.length) { box.innerHTML = '<p class="empty-tip">还没有朋友圈动态，发一条试试 (｡･ω･｡)ﾉ</p>'; return; }
-    box.innerHTML = moments.map(m => {
+    const charIds = getChars().map(c => c.id), allMoments = getMoments();
+    const moments = allMoments.filter(m => blockedIds.indexOf(m.author) < 0);
+    const orphans = allMoments.filter(m => m.author !== 'user' && charIds.indexOf(m.author) < 0).length;
+    const orphanTip = orphans ? '<div class="moment-orphan"><span>有 ' + orphans + ' 条动态来自已删除的角色</span><button class="btn-small" data-mclean="1">一键清理</button></div>' : '';
+    if (!moments.length) { box.innerHTML = orphanTip + '<p class="empty-tip">还没有朋友圈动态，发一条试试 (｡･ω･｡)ﾉ</p>'; return; }
+    box.innerHTML = orphanTip + moments.map(m => {
         const imgHTML = m.image ? '<img src="' + m.image + '" style="width:100%;border-radius:10px;margin-top:8px;">' : '';
         const avatar = m.authorAvatar ? '<img src="' + m.authorAvatar + '" style="width:100%;height:100%;object-fit:cover;">' : escapeHtml(DEFAULT_KAO);
         const timeAgo = agoText(m.ts);
@@ -1742,7 +1832,7 @@ function renderMomentsFeed() {
         return '<div class="moment-item" data-mid="' + m.id + '">' +
             '<div class="moment-header"><span class="avatar-small" style="margin-right:8px;">' + avatar + '</span><span class="moment-author">' + escapeHtml(m.authorName) + '</span><span class="moment-time">' + timeAgo + '</span></div>' + (visLabel(m) ? '<div class="moment-vis">' + escapeHtml(visLabel(m)) + '</div>' : '') +
             '<div class="moment-content">' + escapeHtml(m.text) + imgHTML + '</div>' +
-            '<div class="moment-actions"><button class="moment-act-btn' + (isLiked ? ' liked' : '') + '" data-like="' + m.id + '">♡ ' + (m.likes.length || '') + '</button><button class="moment-act-btn" data-comment="' + m.id + '">评论</button></div>' +
+            '<div class="moment-actions"><button class="moment-act-btn' + (isLiked ? ' liked' : '') + '" data-like="' + m.id + '">♡ ' + (m.likes.length || '') + '</button><button class="moment-act-btn" data-comment="' + m.id + '">评论</button><button class="moment-act-btn" data-mdel="' + m.id + '">删除</button></div>' +
             likeHTML +
             '<div class="moment-comments">' + commentsHTML + '</div>' +
             '<div class="moment-comment-input" style="display:none;" data-cinput="' + m.id + '"><input type="text" placeholder="写评论..."><button>发送</button></div>' +
@@ -1751,6 +1841,23 @@ function renderMomentsFeed() {
 }
 
 on('momentsFeed', 'click', async (e) => {
+    const delBtn = e.target.closest('[data-mdel]');
+    if (delBtn) {
+        const mid = delBtn.getAttribute('data-mdel');
+        if (!(await uiConfirm('删除这条动态吗？'))) return;
+        saveMoments(getMoments().filter(x => x.id !== mid));
+        renderMomentsFeed();
+        return;
+    }
+    const cleanBtn = e.target.closest('[data-mclean]');
+    if (cleanBtn) {
+        const ids = getChars().map(c => c.id);
+        const n = getMoments().filter(m => m.author !== 'user' && ids.indexOf(m.author) < 0).length;
+        if (!n || !(await uiConfirm('清理 ' + n + ' 条已删除角色的动态吗？'))) return;
+        saveMoments(getMoments().filter(m => m.author === 'user' || ids.indexOf(m.author) >= 0));
+        renderMomentsFeed();
+        return;
+    }
     const likeBtn = e.target.closest('[data-like]');
     if (likeBtn) {
         const mid = likeBtn.getAttribute('data-like');
@@ -2481,7 +2588,7 @@ on('saveCharacterBtn', 'click', () => {
     if (!store.getItem('activeCharId')) setActiveCharId(savedId);
     const st = document.getElementById('characterStatus');
     if (st) { st.textContent = '角色卡已保存！'; setTimeout(() => st.textContent = '', 3000); }
-    if (currentChatCharId === savedId) { const t = document.getElementById('chatTitle'); const c = characters.find(x => x.id === savedId); if (t && c) t.textContent = c.name; }
+    if (currentChatCharId === savedId) { const t = document.getElementById('chatTitle'); const c = characters.find(x => x.id === savedId); if (t && c) t.textContent = chatDispName(c); }
     fillCardForm(null);
     refreshCharAvatarDisplay();
     refreshAllCharViews();
@@ -4803,6 +4910,8 @@ function renderHome() {
 }
 function folderHtml(f, h) {
     const minis = (f.apps || []).map(appBy).filter(Boolean).slice(0, 9).map(a => { const c = h.icons[a.id] || {}; if (c.img) return '<i class="fo-mini custom-img" style="background-image:url(\'' + c.img + '\')"></i>'; const col = homeStyleOf('icon') === 'color'; return '<i class="fo-mini ' + (col ? a.cls : 'fo-plain') + '">' + (col ? '' : glyphSvg(a.id)) + '</i>'; }).join('');
+    const fc = h.icons[f.id] || {};
+    if (fc.img) return '<div class="app-icon" data-fo="' + f.id + '"><div class="icon-bg custom-img" style="background-image:url(\'' + fc.img + '\')"></div><span>' + escapeHtml(f.name || '文件夹') + '</span></div>';
     return '<div class="app-icon" data-fo="' + f.id + '"><div class="icon-bg fo-bg"><div class="fo-g">' + minis + '</div></div><span>' + escapeHtml(f.name || '文件夹') + '</span></div>';
 }
 function homeClick(e) {
@@ -4838,6 +4947,12 @@ function renderHomeEdit() {
     $('heWidgetSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === homeStyleOf('widget')));
     box.innerHTML = h.items.map((it, i) => {
         let name, prev;
+        if (it.t === 'f') { // 文件夹：以前整行被跳过，导致文件夹和里面的应用都改不了图标
+            const fc = h.icons[it.id] || {}, fprev = '<span class="he-prev he-w' + (fc.img ? ' custom-img' : '') + '"' + (fc.img ? ' style="background-image:url(\'' + fc.img + '\')"' : '') + '>' + (fc.img ? '' : '📁') + '</span>';
+            const frow = '<div class="he-row">' + fprev + '<div class="he-name">📁 ' + escapeHtml(it.name || '文件夹') + '</div><div class="he-ctl"><button data-ico="' + it.id + '">改图标</button><button data-he="up" data-i="' + i + '">↑</button><button data-he="down" data-i="' + i + '">↓</button></div></div>';
+            const inner = (it.apps || []).map(appBy).filter(Boolean).map(a => { const c = h.icons[a.id] || {}; return '<div class="he-row" style="margin-left:22px"><span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + c.img + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span><div class="he-name">' + escapeHtml(c.name || a.name) + '<small style="opacity:.5"> · 在文件夹里</small></div><div class="he-ctl"><button data-ico="' + a.id + '">改图标</button></div></div>'; }).join('');
+            return frow + inner;
+        }
         if (it.t === 'w') { name = '▦ ' + HOME_WIDGETS[it.kind]; prev = '<span class="he-prev he-w">▦</span>'; }
         else { const a = appBy(it.id); if (!a) return ''; const c = h.icons[a.id] || {}; name = c.name || a.name; prev = '<span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + c.img + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span>'; }
         const ctl = it.t === 'w'
@@ -4847,7 +4962,7 @@ function renderHomeEdit() {
     }).join('');
     $('homeAddWidgets').innerHTML = Object.keys(HOME_WIDGETS).map(k => '<button data-addw="' + k + '">＋ ' + HOME_WIDGETS[k] + '</button>').join('');
 }
-function homePickImage(cb, size) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { const f = inp.files[0]; if (f) readImageCompressed(f, cb, size || 220); }; inp.click(); }
+function homePickImage(cb, size) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { const f = inp.files[0]; if (f) readImageCompressed(f, cb, size || 512); }; inp.click(); }
 on('homeEditList', 'click', async (e) => {
     const b = e.target.closest('button[data-he]'); if (!b) return; const h = getHome(), i = +b.dataset.i, it = h.items[i], act = b.dataset.he; if (!it) return;
     if (act === 'up' && i > 0) { h.items.splice(i - 1, 0, h.items.splice(i, 1)[0]); }
@@ -4856,31 +4971,34 @@ on('homeEditList', 'click', async (e) => {
     else if (act === 'size') { const Z = ['s', 'half', 'wide']; it.size = Z[(Z.indexOf(it.size) + 1) % 3]; }
     else if (act === 'vis') { const k = h.hidden.indexOf(it.id); if (k >= 0) h.hidden.splice(k, 1); else h.hidden.push(it.id); }
     else if (act === 'dock') { const k = h.dock.indexOf(it.id); if (k >= 0) h.dock.splice(k, 1); else if (h.dock.length >= 4) { uiAlert('Dock 最多放 4 个'); return; } else h.dock.push(it.id); }
-    else if (act === 'photo') { homePickImage((d) => { it.data.img = d; saveHome(h); renderHomeEdit(); renderHome(); }, 400); return; }
+    else if (act === 'photo') { homePickImage((d) => { it.data.img = d; saveHome(h); renderHomeEdit(); renderHome(); }, 1000); return; }
     else if (act === 'note') { const v = await uiPrompt('便签内容：', it.data.text || ''); if (v === null) return; it.data.text = v; }
     else if (act === 'icon') { openIconEdit(it.id); return; }
     else if (act === 'stack') { if (window.PSTACK) window.PSTACK.edit(it.id); return; }
     saveHome(h); renderHomeEdit(); renderHome();
 });
+on('homeEditList', 'click', (e) => { const b = e.target.closest('button[data-ico]'); if (b) openIconEdit(b.dataset.ico); });
 on('homeAddWidgets', 'click', (e) => { const b = e.target.closest('[data-addw]'); if (!b) return; const h = getHome(), k = b.dataset.addw; h.items.unshift({ t: 'w', id: 'w_' + k + Date.now().toString(36), kind: k, size: (k === 'clock' || k === 'photo' || k === 'cal') ? 'wide' : 'half', data: {} }); saveHome(h); renderHomeEdit(); renderHome(); uiAlert('已添加到桌面最前面，可以用 ↑↓ 调整位置'); });
 on('homeResetBtn', 'click', async () => { if (!(await uiConfirm('恢复默认的主屏幕布局和图标吗？'))) return; store.removeItem('homeLayout'); renderHomeEdit(); renderHome(); });
 // 图标编辑
 let _iconEditId = null, _iconDraft = null;
+function iconMeta(id) { const a = appBy(id); if (a) return a; const f = getHome().items.find(x => x.t === 'f' && x.id === id); return f ? { name: f.name || '文件夹', cls: 'fo-bg', face: '📁', _folder: true } : null; }
 function openIconEdit(id) {
-    const h = getHome(), a = appBy(id); _iconEditId = id; _iconDraft = Object.assign({}, h.icons[id] || {});
+    const h = getHome(), a = iconMeta(id); if (!a) return; _iconEditId = id; _iconDraft = Object.assign({}, h.icons[id] || {});
     $('iconEditName').value = _iconDraft.name || a.name; $('iconEditText').value = _iconDraft.text || ''; $('iconEditText').placeholder = a.face; renderIconPrev(); $('iconEditModal').classList.remove('hidden');
 }
 function renderIconPrev() {
-    const a = appBy(_iconEditId), p = $('iconEditPrev'); p.className = 'icon-bg ' + (_iconDraft.img ? 'custom-img' : a.cls); p.style.backgroundImage = _iconDraft.img ? 'url("' + _iconDraft.img + '")' : ''; p.textContent = _iconDraft.img ? '' : (_iconDraft.text || a.face);
+    const a = iconMeta(_iconEditId) || {},  p = $('iconEditPrev'); p.className = 'icon-bg ' + (_iconDraft.img ? 'custom-img' : a.cls); p.style.backgroundImage = _iconDraft.img ? 'url("' + _iconDraft.img + '")' : ''; p.textContent = _iconDraft.img ? '' : (_iconDraft.text || a.face);
 }
 on('iconEditText', 'input', (e) => { _iconDraft.text = e.target.value; renderIconPrev(); });
-on('iconEditImgBtn', 'click', () => homePickImage((d) => { _iconDraft.img = d; renderIconPrev(); }, 180));
+on('iconEditImgBtn', 'click', () => homePickImage((d) => { _iconDraft.img = d; renderIconPrev(); }, 256));
 on('iconEditClearImg', 'click', () => { delete _iconDraft.img; renderIconPrev(); });
 on('iconEditCancel', 'click', () => $('iconEditModal').classList.add('hidden'));
 on('iconEditReset', 'click', () => { const h = getHome(); delete h.icons[_iconEditId]; saveHome(h); $('iconEditModal').classList.add('hidden'); renderHomeEdit(); renderHome(); });
 on('iconEditSave', 'click', () => {
-    const h = getHome(), a = appBy(_iconEditId), nm = $('iconEditName').value.trim();
-    const c = { img: _iconDraft.img, text: (_iconDraft.text || '').trim() || undefined, name: (nm && nm !== a.name) ? nm : undefined };
+    const h = getHome(), a = iconMeta(_iconEditId), nm = $('iconEditName').value.trim(); if (!a) { $('iconEditModal').classList.add('hidden'); return; }
+    if (a._folder) { const f = h.items.find(x => x.t === 'f' && x.id === _iconEditId); if (f && nm) f.name = nm.slice(0, 8); }
+    const c = { img: _iconDraft.img, text: a._folder ? undefined : ((_iconDraft.text || '').trim() || undefined), name: (!a._folder && nm && nm !== a.name) ? nm : undefined };
     Object.keys(c).forEach(k => c[k] === undefined && delete c[k]); if (Object.keys(c).length) h.icons[_iconEditId] = c; else delete h.icons[_iconEditId];
     saveHome(h); $('iconEditModal').classList.add('hidden'); renderHomeEdit(); renderHome();
 });
@@ -4939,7 +5057,7 @@ function setChatBg(v) {
     applyChatBg(); renderChatBgModal();
 }
 on('cbSwatches', 'click', (e) => { const sw = e.target.closest('.cb-sw'); if (!sw || sw.dataset.v === 'keep') return; if (sw.dataset.v === '' && _bgScope === 'one') { const id = currentGroupId || currentChatCharId; /* 清除本聊天背景 → 回退到全局 */ } setChatBg(sw.dataset.v); });
-on('cbUploadBtn', 'click', () => homePickImage((d) => setChatBg(d), 900));
+on('cbUploadBtn', 'click', () => homePickImage((d) => setChatBg(d), 1600));
 on('cbStyleSeg', 'click', (e) => { const b = e.target.closest('button[data-s]'); if (!b) return; store.setItem('chatStyle', b.dataset.s); applyChatBg(); renderChatBgModal(); });
 on('cbScopeSeg', 'click', (e) => { const b = e.target.closest('button[data-sc]'); if (!b) return; _bgScope = b.dataset.sc; renderChatBgModal(); });
 on('cbDim', 'input', (e) => { store.setItem('chatBgDim', e.target.value); applyChatBg(); });
@@ -4968,7 +5086,7 @@ function readStickerFile(file, cb) {
         const raw = e.target.result;
         if (/gif/i.test(file.type) && raw.length < 600000) return cb(raw);
         const img = new Image();
-        img.onload = () => { try { const sc = Math.min(1, 220 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.width * sc)); cv.height = Math.max(1, Math.round(img.height * sc)); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); let d = cv.toDataURL('image/webp', 0.9); if (d.indexOf('image/webp') < 0) d = cv.toDataURL('image/png'); cb(d); } catch (err) { cb(raw); } };
+        img.onload = () => { try { const sc = Math.min(1, 360 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.width * sc)); cv.height = Math.max(1, Math.round(img.height * sc)); const sx = cv.getContext('2d'); try { sx.imageSmoothingQuality = 'high'; } catch (_) { } sx.drawImage(img, 0, 0, cv.width, cv.height); let d = cv.toDataURL('image/webp', 0.92); if (d.indexOf('image/webp') < 0) d = cv.toDataURL('image/png'); cb(d); } catch (err) { cb(raw); } };
         img.onerror = () => cb(raw); img.src = raw;
     };
     r.readAsDataURL(file);
@@ -4989,6 +5107,66 @@ on('stkAddBtn', 'click', () => { const inp = document.createElement('input'); in
         if (nm === null) continue; const name = nm.trim().slice(0, 10); if (!name) continue;
         const u = JSON.parse(store.getItem('stickers') || '[]').filter(x => x.name !== name); u.push({ id: 'u_' + Date.now() + Math.random().toString(36).slice(2, 5), name: name, data: data }); saveUserStickers(u);
     } renderStickerPanel(); }; inp.click(); });
+// ---- 表情包：按链接批量添加（每行「描述：链接」）----
+function parseStickerLines(text) {
+    const out = [], seen = {};
+    String(text || '').split(/\r?\n/).forEach((raw, idx) => {
+        const line = raw.trim(); if (!line) return;
+        const m = /https?:\/\/[^\s"'<>，。]+/i.exec(line); if (!m) return;
+        let url = m[0].replace(/[)\]）】,;，；]+$/, '');
+        let name = (line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length)).replace(/^[\s\-–—=|:：,，、·.\[\]【】「」()（）]+|[\s\-–—=|:：,，、·.\[\]【】「」()（）]+$/g, '').slice(0, 10);
+        if (!name) name = '表情' + (out.length + 1);
+        if (seen[name]) return; seen[name] = 1; out.push({ name: name, url: url });
+    });
+    return out;
+}
+function loadStickerUrl(url) { // 尽量转成本地数据（以后链接失效也不会没），拿不到（跨域限制）就直接保存链接
+    return new Promise(async (resolve) => {
+        const viaImg = (src, cors) => new Promise(r => { const im = new Image(); if (cors) im.crossOrigin = 'anonymous'; im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+        try {
+            const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
+            const res = await fetch(url, { mode: 'cors', signal: ctl.signal }); clearTimeout(tm);
+            if (res.ok) {
+                const blob = await res.blob();
+                const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(blob); });
+                if (raw && /^data:image\//i.test(raw)) {
+                    if (/gif/i.test(blob.type) && raw.length < 900000) return resolve({ data: raw });
+                    const im = await viaImg(raw, false);
+                    if (im) { try { const sc = Math.min(1, 360 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc)); const x = cv.getContext('2d'); try { x.imageSmoothingQuality = 'high'; } catch (_) { } x.drawImage(im, 0, 0, cv.width, cv.height); let d = cv.toDataURL('image/webp', 0.92); if (d.indexOf('image/webp') < 0) d = cv.toDataURL('image/png'); return resolve({ data: d }); } catch (_) { return resolve({ data: raw }); } }
+                }
+            }
+        } catch (_) { }
+        const ok = await viaImg(url, false); // 能显示就行：直接用链接
+        resolve(ok ? { data: url, remote: true } : null);
+    });
+}
+function openStickerUrlDialog() {
+    let m = document.getElementById('stkUrlMask'); if (m) m.remove();
+    m = document.createElement('div'); m.id = 'stkUrlMask'; m.className = 'modal-mask'; m.style.zIndex = 9999;
+    m.innerHTML = '<div class="modal-sheet"><div class="stk-head"><b>用链接添加表情包</b><span><button class="btn-small" id="stkUrlX">取消</button></span></div>'
+        + '<p class="hint-line">每行一个，格式：描述：链接。描述就是 TA 理解和回你表情时用的名字（最多 10 个字）。</p>'
+        + '<textarea id="stkUrlTa" class="input-text" style="width:100%;min-height:150px;box-sizing:border-box;font-size:13px" placeholder="委屈巴巴：https://example.com/a.png&#10;开心转圈：https://example.com/b.gif"></textarea>'
+        + '<p class="hint-line" id="stkUrlSt"></p><button class="btn-secondary" id="stkUrlGo" style="margin:6px 0 0">开始添加</button></div>';
+    ((document.getElementById('stickerModal') || {}).parentNode || document.body).appendChild(m); const ta = m.querySelector('#stkUrlTa'), st = m.querySelector('#stkUrlSt'), go = m.querySelector('#stkUrlGo');
+    m.querySelector('#stkUrlX').onclick = () => m.remove();
+    m.addEventListener('click', (e) => { if (e.target === m && !go.disabled) m.remove(); });
+    go.onclick = async () => {
+        const items = parseStickerLines(ta.value); if (!items.length) { st.textContent = '没找到链接，请检查格式（每行：描述：https://…）'; return; }
+        if (items.length > 60) { st.textContent = '一次最多 60 个，请分批添加'; return; }
+        go.disabled = true; let okN = 0, bad = [], u = []; try { u = JSON.parse(store.getItem('stickers') || '[]'); } catch (_) { }
+        for (let i = 0; i < items.length; i++) {
+            st.textContent = '正在添加 ' + (i + 1) + ' / ' + items.length + '：' + items[i].name;
+            const r = await loadStickerUrl(items[i].url);
+            if (!r) { bad.push(items[i].name); continue; }
+            u = u.filter(x => x.name !== items[i].name); u.push({ id: 'u_' + Date.now() + Math.random().toString(36).slice(2, 5), name: items[i].name, data: r.data }); okN++;
+        }
+        if (okN) { try { store.setItem('stickers', JSON.stringify(u)); } catch (e) { uiAlert('保存失败：存储空间不足'); go.disabled = false; return; } }
+        renderStickerPanel(); go.disabled = false;
+        if (!bad.length) { m.remove(); uiAlert('已添加 ' + okN + ' 个表情包'); }
+        else { st.textContent = '已添加 ' + okN + ' 个；这些打不开，没有添加：' + bad.join('、') + '（链接可能失效或不是图片）'; ta.value = items.filter(x => bad.indexOf(x.name) >= 0).map(x => x.name + '：' + x.url).join('\n'); }
+    };
+}
+on('stkUrlBtn', 'click', openStickerUrlDialog);
 on('stickerGrid', 'click', async (e) => {
     const el = e.target.closest('.stk'); if (!el) return; const st = getStickers().find(x => x.id === el.dataset.sid); if (!st) return;
     if (stickerManage) { if (st.builtin) { uiAlert('内置表情包不能删除'); return; } if (!(await uiConfirm('删除表情包「' + st.name + '」吗？'))) return; saveUserStickers(JSON.parse(store.getItem('stickers') || '[]').filter(x => x.id !== st.id)); renderStickerPanel(); return; }

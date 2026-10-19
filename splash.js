@@ -32,7 +32,7 @@
     // ---------- 设置 ----------
     function fileToImg(file, cb) {
         var r = new FileReader(); r.onerror = function () { cb(null); };
-        r.onload = function () { var im = new Image(); im.onerror = function () { cb(null); }; im.onload = function () { try { var m = 900, s = Math.min(1, m / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); var x = cv.getContext('2d'); x.drawImage(im, 0, 0, cv.width, cv.height); var p = x.getImageData(2, 2, 1, 1).data, hex = '#' + [p[0], p[1], p[2]].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); cb({ img: cv.toDataURL('image/jpeg', .85), bg: hex }); } catch (e) { cb(null); } }; im.src = r.result; };
+        r.onload = function () { var im = new Image(); im.onerror = function () { cb(null); }; im.onload = function () { try { var m = 1280, s = Math.min(1, m / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); var x = cv.getContext('2d'); x.drawImage(im, 0, 0, cv.width, cv.height); var p = x.getImageData(2, 2, 1, 1).data, hex = '#' + [p[0], p[1], p[2]].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); cb({ img: cv.toDataURL('image/jpeg', .88), bg: hex }); } catch (e) { cb(null); } }; im.src = r.result; };
         r.readAsDataURL(file);
     }
     function injectSettings() {

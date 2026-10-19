@@ -215,30 +215,60 @@
     function compress(b64, cb) {
         var img = new Image();
         img.onload = function () {
-            try { var sc = Math.min(1, 420 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); var d = cv.toDataURL('image/webp', 0.82); if (d.indexOf('webp') < 0) d = cv.toDataURL('image/jpeg', 0.8); cb(d); } catch (e) { cb(b64); }
+            try { var sc = Math.min(1, 768 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); var cx = cv.getContext('2d'); try { cx.imageSmoothingQuality = 'high'; } catch (_) { } cx.drawImage(img, 0, 0, cv.width, cv.height); var d = cv.toDataURL('image/webp', 0.9); if (d.indexOf('webp') < 0) d = cv.toDataURL('image/jpeg', 0.88); cb(d); } catch (e) { cb(b64); }
         };
         img.onerror = function () { cb(b64); }; img.src = b64;
     }
+    // 提示词 = 画面描述 + 角色外貌 + 固定画风 + 避免项；有参考图时再加一句「保持人物一致」
+    function buildPrompt(charId, m, hasRef) {
+        var c = (typeof getChar === 'function' && getChar(charId)) || {}, look = String(c.look || '').trim(),
+            sty = String(sget('imgGenSuf', '') || '').trim(), neg = String(sget('imgGenNeg', '') || '').trim(), p = String(m.gen || '');
+        if (look) p += '。如果画面里有人物，人物的外貌是：' + look;
+        if (hasRef) p += '。如果画面里有人物，请让人物的脸和整体外貌与参考图中的人物保持一致';
+        p += sty ? '，' + sty : '，高清，柔和自然光，细节丰富';
+        if (neg) p += '。避免出现：' + neg;
+        return p;
+    }
+    function dataUrlToBlob(u) {
+        var m = /^data:([^;,]+)?(;base64)?,(.*)$/.exec(u || ''); if (!m) return null;
+        var bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], { type: m[1] || 'image/png' });
+    }
+    function handleGenJson(charId, m, j) {
+        var d = j && j.data && j.data[0]; if (!d) throw new Error('empty');
+        if (d.b64_json) compress('data:image/png;base64,' + d.b64_json, function (u) { updateMsg(charId, m.ts, function (x) { x.img = u; }); });
+        else if (d.url) updateMsg(charId, m.ts, function (x) { x.imgUrl = d.url; });
+        else throw new Error('empty');
+    }
     function job(charId, m) {
         var key = charId + ':' + m.ts; if (busy[key]) return; busy[key] = 1;
-        var mode = sget('imgGenMode', 'card'), prompt = m.gen + '，高清，柔和自然光，细节丰富';
+        var mode = sget('imgGenMode', 'card'), c = (typeof getChar === 'function' && getChar(charId)) || {}, ref = (mode === 'api' && c.lookRef) || '', refMode = sget('imgGenRef', 'edits');
+        if (refMode === 'off') ref = '';
+        var prompt = buildPrompt(charId, m, !!ref);
         if (mode === 'free') {
-            var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=512&height=512&nologo=true&seed=' + (m.ts % 99999);
+            var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=768&height=768&nologo=true&seed=' + (m.ts % 99999);
             updateMsg(charId, m.ts, function (x) { x.imgUrl = url; });
             return;
         }
         var base = String(sget('imgGenUrl', '') || '').trim().replace(/\/+$/, ''), key2 = sget('imgGenKey', '') || (typeof API_KEY !== 'undefined' ? API_KEY : '');
         if (!base) { updateMsg(charId, m.ts, function (x) { x.genFail = true; }); return; }
-        if (!/\/images\/generations$/.test(base)) base += '/images/generations';
-        fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key2 }, body: JSON.stringify({ model: sget('imgGenModel', '') || 'dall-e-3', prompt: prompt, n: 1, size: '1024x1024', response_format: 'b64_json' }) })
-            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-            .then(function (j) {
-                var d = j.data && j.data[0]; if (!d) throw new Error('empty');
-                if (d.b64_json) compress('data:image/png;base64,' + d.b64_json, function (u) { updateMsg(charId, m.ts, function (x) { x.img = u; }); });
-                else if (d.url) updateMsg(charId, m.ts, function (x) { x.imgUrl = d.url; });
-                else throw new Error('empty');
-            })
-            .catch(function () { updateMsg(charId, m.ts, function (x) { x.genFail = true; }); });
+        var root = base.replace(/\/images\/(generations|edits)$/, ''), model = sget('imgGenModel', '') || 'dall-e-3';
+        var fail = function () { updateMsg(charId, m.ts, function (x) { x.genFail = true; }); };
+        var plain = function (withImageField) {
+            var body = { model: model, prompt: prompt, n: 1, size: '1024x1024', response_format: 'b64_json' };
+            if (withImageField && ref) body.image = ref;
+            return fetch(root + '/images/generations', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key2 }, body: JSON.stringify(body) })
+                .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+        };
+        var viaEdits = function () { // 参考图当作「待编辑的图」上传（gpt-image-1 等支持）
+            var blob = dataUrlToBlob(ref); if (!blob) return Promise.reject(new Error('ref'));
+            var fd = new FormData(); fd.append('model', model); fd.append('prompt', prompt); fd.append('n', '1'); fd.append('size', '1024x1024');
+            fd.append('image', blob, 'ref.' + (/png/.test(blob.type) ? 'png' : /webp/.test(blob.type) ? 'webp' : 'jpg'));
+            return fetch(root + '/images/edits', { method: 'POST', headers: { 'Authorization': 'Bearer ' + key2 }, body: fd })
+                .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+        };
+        var run = ref ? (refMode === 'field' ? plain(true).catch(function () { return plain(false); }) : viaEdits().catch(function () { return plain(false); })) : plain(false);
+        run.then(function (j) { handleGenJson(charId, m, j); }).catch(fail);
     }
     function afterReply(charId) {
         if (sget('imgGenMode', 'card') === 'card') return;
@@ -255,7 +285,8 @@
         show();
         mode.addEventListener('change', function () { sset('imgGenMode', mode.value); show(); });
         auto.addEventListener('change', function () { sset('imgGenAuto', auto.checked ? '1' : '0'); });
-        [['imgGenUrl', 'imgGenUrl'], ['imgGenKey', 'imgGenKey'], ['imgGenModel', 'imgGenModel']].forEach(function (p) {
+        var rf = document.getElementById('imgGenRef'); if (rf) { rf.value = sget('imgGenRef', 'edits'); rf.addEventListener('change', function () { sset('imgGenRef', rf.value); }); }
+        [['imgGenUrl', 'imgGenUrl'], ['imgGenKey', 'imgGenKey'], ['imgGenModel', 'imgGenModel'], ['imgGenSuf', 'imgGenSuf'], ['imgGenNeg', 'imgGenNeg']].forEach(function (p) {
             var el = document.getElementById(p[0]); if (!el) return;
             el.value = sget(p[1], ''); el.addEventListener('change', function () { sset(p[1], el.value.trim()); });
         });

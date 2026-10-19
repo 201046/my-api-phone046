@@ -118,9 +118,55 @@
                 const data = await gen(k); if (page !== k) return; html = taHtml(k, data);
                 if (k !== 'health') html += '<div class="stg-btns"><button class="ghost" id="swRef">换一批内容</button></div>';
             } else html = meHtml(k);
-            pg.innerHTML = html; bindPage(k);
+            pg.innerHTML = html; bindPage(k); try { trAttach(pg); } catch (e) { }
             if (mode === 'ta' && !secret && thread == null) knowReact(k);
         } catch (e) { pg.innerHTML = '<div class="stg-empty">' + esc(e.message || '出错了') + '</div>'; }
+    }
+    // ---------- 查手机里的翻译：页面标题右边一个小「译」，点一下在原文下面补小字译文，再点收起 ----------
+    const TR_SEL = '.sw-b,.sw-note b,.sw-note p,.sw-row p,.sw-line b,.sw-order b,.sw-log b,.sw-log p,.mp-note';
+    let trOn = false, trTok = 0, trCache = null;
+    function trLoad() { if (trCache) return trCache; try { trCache = JSON.parse(store.getItem('swTrCache') || '{}') || {}; } catch (e) { trCache = {}; } return trCache; }
+    function trSave() { try { const k = Object.keys(trCache); if (k.length > 400) k.slice(0, k.length - 400).forEach(x => delete trCache[x]); store.setItem('swTrCache', JSON.stringify(trCache)); } catch (e) { } }
+    function trWorth(t, tgt) {
+        if (!/[A-Za-z぀-ヿ一-鿿가-힯]/.test(t)) return false; // 纯数字、时间之类不用翻
+        const cjk = (t.match(/[一-鿿]/g) || []).length;
+        if (/^zh/.test(tgt) && cjk >= t.length * 0.3) return false; // 已经是中文
+        if (tgt === 'en' && cjk === 0) return false;                   // 已经是英文
+        return true;
+    }
+    // 译成什么语言：聊天设置里指定了就按指定的；「自动」就看这一页的内容——是外语就译成中文，是中文就译成英文（或你设的非中文界面语言）
+    function trTarget(texts) {
+        let c = {}; try { c = JSON.parse(store.getItem('trCfg') || '{}') || {}; } catch (e) { }
+        const names = (window.XTrans && XTrans.names) || {}; if (c.target && c.target !== 'auto' && names[c.target]) return c.target;
+        const all = texts.join(''), cjk = (all.match(/[\u4e00-\u9fff]/g) || []).length, ui = (window.XLang && XLang.get && XLang.get()) || 'zh-CN';
+        if (all.length && cjk < all.length * 0.25) return /^zh/.test(ui) && names[ui] ? ui : 'zh-CN';
+        const t = XTrans.target(); return /^zh/.test(t) ? 'en' : t;
+    }
+    function trAttach(pg) {
+        const head = pg.querySelector('.sw-ph'); if (!head || !window.XTrans) return;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-trb' + (trOn ? ' on' : ''); b.textContent = '译'; b.title = '翻译本页';
+        b.onclick = () => { trOn = !trOn; b.classList.toggle('on', trOn); trApply(pg, b); };
+        head.appendChild(b); if (trOn) trApply(pg, b);
+    }
+    async function trApply(pg, btn) {
+        const tok = ++trTok; pg.querySelectorAll('.sw-tr').forEach(n => n.remove()); btn.classList.remove('busy'); if (!trOn) return;
+        const cache = trLoad(), cand = Array.from(pg.querySelectorAll(TR_SEL)).map(el => ({ el: el, t: el.textContent.trim() })).filter(o => o.t && /[A-Za-z\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(o.t));
+        const tgt = trTarget(cand.map(o => o.t)), els = cand.filter(o => trWorth(o.t, tgt));
+        if (!els.length) { uiAlert('这一页没有需要翻译的内容', 1600); return; }
+        const need = Array.from(new Set(els.map(o => o.t).filter(t => !cache[tgt + '\n' + t])));
+        if (need.length) {
+            btn.classList.add('busy');
+            try {
+                for (let i = 0; i < need.length; i += 20) {
+                    const part = need.slice(i, i + 20), r = await XTrans.translateList(part, tgt);
+                    part.forEach((t, j) => { if (r[j]) cache[tgt + '\n' + t] = r[j]; });
+                    if (tok !== trTok) return;
+                }
+                trSave();
+            } catch (e) { if (tok === trTok) { trOn = false; btn.classList.remove('on', 'busy'); uiAlert('翻译失败：' + (e && e.message || e), 2800); } return; }
+        }
+        if (tok !== trTok || !pg.isConnected) return; btn.classList.remove('busy');
+        els.forEach(o => { const t = cache[tgt + '\n' + o.t]; if (!t || t === o.t || !o.el.isConnected) return; const d = document.createElement('span'); d.className = 'sw-tr'; d.textContent = t; o.el.appendChild(d); });
     }
     function bindPage(k) {
         const pg = $('swPg'); if (!pg) return;

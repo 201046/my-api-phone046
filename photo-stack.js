@@ -88,7 +88,7 @@
     }
     function readImg(file, max, png, cb) {
         const r = new FileReader(); r.onerror = () => cb(null);
-        r.onload = () => { const im = new Image(); im.onerror = () => cb(null); im.onload = () => { try { const s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.84)); } catch (e) { cb(r.result); } }; im.src = r.result; };
+        r.onload = () => { const im = new Image(); im.onerror = () => cb(null); im.onload = () => { try { const s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92)); } catch (e) { cb(r.result); } }; im.src = r.result; };
         r.readAsDataURL(file);
     }
     function pickFiles(multiple, cb) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = !!multiple; inp.style.display = 'none'; document.body.appendChild(inp); inp.onchange = () => { const fs = Array.from(inp.files || []); inp.remove(); if (fs.length) cb(fs); }; inp.click(); }
@@ -145,7 +145,7 @@
             const B = $('psBody');
             B.querySelectorAll('.xa-chips[data-k]').forEach(row => row.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = row.dataset.k; if (k === 'deco') d.deco[b.dataset.v] = !d.deco[b.dataset.v]; else d[k] = b.dataset.v; persist(); paint(); });
             B.querySelectorAll('.ps-th').forEach(t => t.onclick = (e) => { const x = e.target.closest('[data-x]'); const i = +t.dataset.i; if (x) { d.imgs.splice(+x.dataset.x, 1); } else if (i > 0) { d.imgs.unshift(d.imgs.splice(i, 1)[0]); } else return; persist(); paint(); });
-            const add = $('psAdd'); if (add) add.onclick = () => pickFiles(true, (fs) => { let left = Math.min(fs.length, 6 - d.imgs.length), got = []; if (left <= 0) return; fs.slice(0, left).forEach(f => readImg(f, 560, false, (u) => { if (u) got.push(u); if (--left === 0) { d.imgs = d.imgs.concat(got).slice(0, 6); persist(); paint(); } })); });
+            const add = $('psAdd'); if (add) add.onclick = () => pickFiles(true, (fs) => { let left = Math.min(fs.length, 6 - d.imgs.length), got = []; if (left <= 0) return; fs.slice(0, left).forEach(f => readImg(f, 900, false, (u) => { if (u) got.push(u); if (--left === 0) { d.imgs = d.imgs.concat(got).slice(0, 6); persist(); paint(); } })); });
             B.querySelectorAll('.ps-th[data-stk]').forEach(t => t.onclick = (e) => { const x = e.target.closest('[data-sx]'); if (x) { d.stk.splice(+x.dataset.sx, 1); sel = 0; } else sel = +t.dataset.stk; persist(); paint(); });
             const sa = $('psStkAdd'); if (sa) sa.onclick = async () => { if (!window.Doodle) { uiAlert('装饰模块还没加载好'); return; } const r = await Doodle.choose({}); if (!r) return; d.stk.push({ src: r.src, x: 50, y: 50, s: 22, r: 0 }); sel = d.stk.length - 1; persist(); paint(); };
             const ss = $('psStkS'); if (ss) ss.oninput = () => { d.stk[sel].s = +ss.value; persist(); const im = $('psPrev').querySelector('[data-stk="' + sel + '"]'); if (im) im.style.width = ss.value + '%'; };
@@ -155,9 +155,9 @@
             const mu = $('psMaskUp'); if (mu) mu.onclick = () => pickFiles(false, (fs) => readImg(fs[0], 500, true, (u) => { if (!u) { uiAlert('这张图片读取失败'); return; } d.bgMaskImg = u; persist(); paint(); }));
             [['psPhS', 'phS'], ['psBgW', 'bgW'], ['psBgH', 'bgH'], ['psBgRot', 'bgRot'], ['psBgOp', 'bgOp'], ['psBgR', 'bgR']].forEach(p => { const el = $(p[0]); if (el) el.oninput = () => { d[p[1]] = +el.value; const sp = el.parentNode.firstChild; sp.textContent = sp.textContent.replace(/-?\d+(?=[%°]?$)/, el.value); persist(); refreshPrev(); }; });
             const bs = $('psBgSh'); if (bs) bs.onchange = () => { d.bgShadow = bs.checked; persist(); refreshPrev(); };
-            const fr = $('psFr'); if (fr) fr.onclick = () => pickFiles(false, (fs) => readImg(fs[0], 700, true, (u) => { if (!u) { uiAlert('这张图片读取失败'); return; } d.frameImg = u; persist(); paint(); }));
+            const fr = $('psFr'); if (fr) fr.onclick = () => pickFiles(false, (fs) => readImg(fs[0], 1000, true, (u) => { if (!u) { uiAlert('这张图片读取失败'); return; } d.frameImg = u; persist(); paint(); }));
             const frx = $('psFrX'); if (frx) frx.onclick = () => { d.frameImg = ''; persist(); paint(); };
-            const bi = $('psBgI'); if (bi) bi.onclick = () => pickFiles(false, (fs) => readImg(fs[0], 700, false, (u) => { if (!u) { uiAlert('这张图片读取失败'); return; } d.bgImg = u; persist(); paint(); }));
+            const bi = $('psBgI'); if (bi) bi.onclick = () => pickFiles(false, (fs) => readImg(fs[0], 1280, false, (u) => { if (!u) { uiAlert('这张图片读取失败'); return; } d.bgImg = u; persist(); paint(); }));
             const bc = $('psBgC'); if (bc) bc.oninput = (e) => { d.bgColor = e.target.value; persist(); const p = $('psPrev').querySelector('.bgk-color'); if (p) p.style.background = d.bgColor; };
             const cp = $('psCap'); if (cp) cp.oninput = () => { d.cap = cp.value; persist(); const pv = $('psPrev'); const w = findItem(getHome(), id) || it0; pv.innerHTML = html({ id: 'prev', size: w.size || 'half', kind: 'stack', data: d }); pv.firstChild.classList.add('ps-nopt'); bindPrev(); };
         }

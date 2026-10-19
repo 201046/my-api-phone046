@@ -81,3 +81,35 @@
     vv.addEventListener('scroll', sched);
     window.addEventListener('orientationchange', function () { setTimeout(sched, 250); });
 })();
+
+// ---- 世界书导入：选不到文件时的备用办法 ----
+(function () {
+    'use strict';
+    var $ = function (i) { return document.getElementById(i); };
+    function init() {
+        var f = $('wbImportFile'), any = $('wbImportAnyBtn'), pb = $('wbPasteBtn'), box = $('wbPasteBox'), go = $('wbPasteGo');
+        if (any && f) any.addEventListener('click', function () {
+            // 部分手机（如 ColorOS）在「只选文档」时选择器异常；临时放开成任意类型再弹出选择器
+            var old = f.getAttribute('accept'); f.setAttribute('accept', '*/*'); f.click(); f.setAttribute('accept', old);
+        });
+        if (pb && box) pb.addEventListener('click', function () { box.classList.toggle('hidden'); });
+        if (go) go.addEventListener('click', async function () {
+            var text = $('wbPasteText'), nm = $('wbPasteName');
+            var t = (text.value || '').trim(); if (!t) { uiAlert('先把文字粘贴进来'); return; }
+            var name = (nm.value || '').trim() || '粘贴的世界书';
+            go.disabled = true;
+            try {
+                var books = await parseWorldFile(new File([t], name.replace(/[\\/:*?"<>|]/g, '_') + '.txt', { type: 'text/plain' }));
+                if (!books.length) return;
+                var ws = getWorlds(), last = null;
+                books.forEach(function (b) { last = { id: 'world_' + Date.now() + Math.random().toString(36).slice(2, 5), name: String(b.name || name).slice(0, 20), data: b.data }; ws.push(last); });
+                if (!saveWorlds(ws)) return;
+                renderWBList(); text.value = ''; nm.value = ''; box.classList.add('hidden');
+                if (books.length === 1) openWorldEdit(last.id);
+                uiAlert('已导入 ' + books.length + ' 本世界书' + (books.length === 1 ? '，共 ' + ((last.data.entries || []).length) + ' 条词条，可以检查后再绑定角色。' : '。'));
+            } catch (err) { uiAlert('导入失败：' + (err && err.message || err)); }
+            finally { go.disabled = false; }
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
