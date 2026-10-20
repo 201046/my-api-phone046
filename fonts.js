@@ -5,6 +5,17 @@
     const G = (fam) => 'https://fonts.googleapis.com/css2?family=' + fam.replace(/ /g, '+') + '&display=swap';
     // [id, 显示名, family, css 地址, 备注]
     const GROUPS = [
+        // 手机系统自带的字体：不用联网，点了马上生效（iPhone / iPad / Mac 上有；安卓或电脑上没有的会自动用默认字体）
+        ['系统自带（不用联网）', [
+            ['sys-kai', '楷体', 'Kaiti SC", "STKaiti", "KaiTi', '', '系统楷体'],
+            ['sys-song', '宋体', 'Songti SC", "STSong", "SimSun', '', '系统宋体'],
+            ['sys-yuan', '圆体', 'Yuanti SC", "Hiragino Maru Gothic ProN', '', '系统圆体'],
+            ['sys-xing', '行楷', 'Xingkai SC", "STXingkai', '', '系统行楷'],
+            ['sys-wawa', '娃娃体', 'Wawati SC', '', '系统娃娃体'],
+            ['sys-hanna', '手札体', 'Hannotate SC', '', '系统手札体'],
+            ['sys-yuppy', '雅痞', 'Yuppy SC', '', '系统雅痞'],
+            ['sys-libian', '隶变', 'Libian SC', '', '系统隶变'],
+            ['sys-weibei', '魏碑', 'Weibei SC', '', '系统魏碑']]],
         ['简约', [
             ['noto-sans', '思源黑体', 'Noto Sans SC', G('Noto Sans SC'), '干净百搭'],
             ['noto-serif', '思源宋体', 'Noto Serif SC', G('Noto Serif SC'), '文艺书卷气'],
@@ -60,15 +71,34 @@
     const dbDel = (k) => openDB().then(db => new Promise((res) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').delete(k); t.oncomplete = res; t.onerror = res; }));
 
     const loaded = {};
-    function linkCss(url) {
+    function linkCss(url, ms) {
         return new Promise((res) => {
             if (loaded[url]) { res(true); return; }
             const ex = Array.prototype.find.call(document.querySelectorAll('link[data-xfont]'), (x) => x.getAttribute('href') === url); if (ex) { loaded[url] = 1; res(true); return; }
             const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = url; l.setAttribute('data-xfont', '1');
             l.onload = () => { loaded[url] = 1; res(true); }; l.onerror = () => { l.remove(); res(false); };
-            document.head.appendChild(l); setTimeout(() => res(!!loaded[url]), 9000);
+            document.head.appendChild(l); setTimeout(() => { if (!loaded[url]) { try { l.remove(); } catch (e) { } } res(!!loaded[url]); }, ms || 9000);
         });
     }
+    // 字体样式表的候选来源：Google Fonts 在国内经常打不开，所以同时准备 jsDelivr / unpkg 上的 fontsource 镜像（同一个字体名，内容一样），一个不行换下一个
+    const SLUG = { 'LXGW WenKai TC': 'lxgw-wen-kai-tc' };
+    function sources(f) {
+        if (!f.css) return [];
+        const out = [], m = /fonts\.googleapis\.com\/css2?\?family=([^&:]+)/.exec(f.css);
+        if (m) {
+            const fam = decodeURIComponent(m[1]).replace(/\+/g, ' '), slug = SLUG[fam] || fam.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            ['cdn.jsdelivr.net', 'fastly.jsdelivr.net', 'gcore.jsdelivr.net'].forEach((h) => out.push('https://' + h + '/npm/@fontsource/' + slug + '/index.css'));
+            out.push('https://unpkg.com/@fontsource/' + slug + '/index.css');
+            out.push(f.css); out.push(f.css.replace('fonts.googleapis.com', 'fonts.loli.net'));
+        } else {
+            out.push(f.css);
+            const j = /^https:\/\/cdn\.jsdelivr\.net(\/.*)$/.exec(f.css); if (j) { out.push('https://fastly.jsdelivr.net' + j[1]); out.push('https://gcore.jsdelivr.net' + j[1]); }
+        }
+        let first = null; try { first = localStorage.getItem('xsj_fontsrc'); } catch (e) { }   // 上次哪个域名能用，就先试哪个
+        if (first) out.sort((a, b) => (a.indexOf(first) >= 0 ? 0 : 1) - (b.indexOf(first) >= 0 ? 0 : 1));
+        return out;
+    }
+    function rememberSrc(url) { try { const h = /^https:\/\/([^/]+)/.exec(url); if (h) localStorage.setItem('xsj_fontsrc', h[1]); } catch (e) { } }
     async function loadFont(f) {
         // f: {family, css?, type?, id?, url?}
         try {
@@ -78,7 +108,18 @@
                 const face = new FontFace(f.family, rec.buf); await face.load(); document.fonts.add(face); f.__face = 1; return true;
             }
             if (f.type === 'font') { const face = new FontFace(f.family, 'url(' + f.url + ')'); await face.load(); document.fonts.add(face); return true; }
-            if (f.css) { const ok = await linkCss(f.css); if (!ok) return false; try { await Promise.race([document.fonts.load('16px "' + f.family + '"', '你好あア한A'), new Promise(r => setTimeout(r, 6000))]); } catch (e) { } return true; }
+            if (f.css) {
+                const t0 = Date.now(), list = sources(f); if (f.__okcss) list.unshift(f.__okcss);
+                for (const url of list) {
+                    if (Date.now() - t0 > 36000) break;
+                    if (!(await linkCss(url, 7000))) continue;
+                    let got = [];
+                    try { got = await Promise.race([document.fonts.load('16px "' + f.family + '"', 'Aa你好あ한'), new Promise(r => setTimeout(() => r(null), 8000))]); } catch (e) { got = null; }
+                    if (got && got.length) { f.__okcss = url; rememberSrc(url); return true; }   // 字体文件真的下载到了才算成功（只拿到样式表、字体文件被墙的不算）
+                    document.querySelectorAll('link[data-xfont]').forEach((l) => { if (l.getAttribute('href') === url) { delete loaded[url]; l.remove(); } });
+                }
+                return false;
+            }
             return true;
         } catch (e) { return false; }
     }
@@ -94,9 +135,9 @@
         root.style.setProperty('--app-font', '"' + f.family + '", ' + SYS);
         root.classList.add(c.scope === 'chat' ? 'font-chat' : 'font-all');
         try { localStorage.setItem('xsj_font', JSON.stringify({ family: f.family, css: f.css || '', scope: c.scope, sys: SYS })); } catch (e) { }
-        const okf = await loadFont(f); setTimeout(() => { try { localStorage.removeItem('xsj_fontpend'); } catch (e) { } }, 3000); return okf;
+        const okf = await loadFont(f); if (okf && f.__okcss) { try { localStorage.setItem('xsj_font', JSON.stringify({ family: f.family, css: f.__okcss, scope: c.scope, sys: SYS })); } catch (e) { } } setTimeout(() => { try { localStorage.removeItem('xsj_fontpend'); } catch (e) { } }, 3000); return okf;
     }
-    window.XFonts = { apply: apply, list: () => ALL.concat(customs()) };
+    window.XFonts = { apply: apply, list: () => ALL.concat(customs()), sources: sources };
 
     // ---------- 面板 ----------
     const SAMPLE = '你好呀，今天也要开心～ ご機嫌いかが？ 안녕하세요 Hello 0123';
@@ -107,13 +148,13 @@
         const c = cfg(), cu = customs(), box = document.createElement('div'); box.id = 'fontPanel';
         const chip = (f, custom) => '<button type="button" class="xf-chip' + (c.id === f.id ? ' on' : '') + '" data-f="' + esc(f.id) + '" title="' + esc(f.note || '') + '">' + esc(f.name) + (custom ? '<i data-del="' + esc(f.id) + '">×</i>' : '') + '</button>';
         box.innerHTML = '<p class="section-title">字体</p><div class="xf-card">'
-            + '<div class="xf-prev" id="xfPrev">' + SAMPLE + '</div>'
+            + '<div class="xf-prev" id="xfPrev">' + SAMPLE + '</div><p class="hint-line" id="xfMsg" style="min-height:18px;margin:6px 2px 4px"></p>'
             + '<div class="xf-grp"><b>默认</b><div class="xf-chips"><button type="button" class="xf-chip' + (c.id === 'sys' ? ' on' : '') + '" data-f="sys">系统默认</button></div></div>'
             + GROUPS.map(g => '<div class="xf-grp"><b>' + g[0] + '</b><div class="xf-chips">' + g[1].map(f => chip({ id: f[0], name: f[1], note: f[4] })).join('') + '</div></div>').join('')
             + '<div class="xf-grp"><b>我导入的字体</b><div class="xf-chips" id="xfCustom">' + (cu.length ? cu.map(f => chip(f, true)).join('') : '<span class="hint-line" style="margin:0">还没有，点下面导入</span>') + '</div></div>'
             + '<div class="xf-btns"><button type="button" class="btn-small" id="xfFile">导入字体文件</button><button type="button" class="btn-small" id="xfUrl">导入字体链接</button><input type="file" id="xfFileIn" accept=".ttf,.otf,.woff,.woff2,font/*" style="display:none"></div>'
             + '<div class="cell-item" style="padding:10px 0"><span>只用在聊天页面</span><input type="checkbox" id="xfScope" class="ios-switch"></div>'
-            + '<p class="hint-line" id="xfMsg">内置字体需要联网加载（第一次选用时下载，之后浏览器会缓存）。日系 / 韩系字体对简体字覆盖不全，缺的字会自动用系统字体补上。导入的字体文件只保存在本机浏览器里，不在备份文件里。</p></div>';
+            + '<p class="hint-line">内置字体需要联网加载（第一次选用时下载，之后浏览器会缓存）。日系 / 韩系字体对简体字覆盖不全，缺的字会自动用系统字体补上。导入的字体文件只保存在本机浏览器里，不在备份文件里。</p></div>';
         const first = area.querySelector('p.section-title'); if (first && first.parentNode) first.parentNode.insertBefore(box, first); else area.appendChild(box);
         msgEl = box.querySelector('#xfMsg'); $('xfScope').checked = c.scope === 'chat';
         const prev = $('xfPrev');
@@ -130,9 +171,14 @@
         async function doPick(id) {
             const old = cfg(); store.setItem('appFont', JSON.stringify({ id: id, scope: $('xfScope').checked ? 'chat' : 'all' })); mark();
             if (id === 'sys') { await apply(); showPrev(); say('已恢复系统默认字体'); return; }
-            say('字体加载中…');
+            const f0 = findFont(id), local = f0 && !f0.css && f0.type !== 'file' && f0.type !== 'font';
+            say(local ? '正在应用…' : '字体加载中…（第一次要联网下载，慢的话最多等 40 秒）');
             const ok = await apply(); showPrev();
-            if (!ok) { store.setItem('appFont', JSON.stringify(old)); await apply(); mark(); showPrev(); say('加载失败了（可能没联网，或这个字体暂时打不开），已退回原来的字体'); }
+            if (!ok) {
+                store.setItem('appFont', JSON.stringify(old)); await apply(); mark(); showPrev();
+                const tip = '这个字体没能加载出来：多半是当前网络连不上字体服务器（在国内很常见）。可以试试：① 换成 Wi-Fi / 开关一下代理再点一次；② 选最上面「系统自带（不用联网）」里的字体；③ 用「导入字体文件」，选手机里下载好的 .ttf / .otf / .woff2 文件。已退回原来的字体。';
+                say('加载失败，已退回原来的字体（原因和解决办法见弹窗）'); try { uiAlert(tip, 9000); } catch (e) { }
+            }
             else say('已应用：' + (findFont(id) || {}).name);
         }
         box.addEventListener('click', async (e) => {

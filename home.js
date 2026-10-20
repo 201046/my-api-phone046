@@ -46,15 +46,18 @@
     }
     // 左右滑动切页（非编辑模式）：手指跟着走，松手后超过一定距离就翻页
     (function () {
-        let sx = 0, sy = 0, on = false, lock = 0; const g = () => $('desktopGrid');
-        const begin = (x, y, tgt) => { if (editing || (tgt && tgt.closest && tgt.closest('#hmFolder,#hmBar,.dock'))) return; sx = x; sy = y; on = true; lock = 0; };
+        // 编辑模式下也能左右滑动翻页：手指快速滑 = 翻页；按住约 0.25 秒再动 = 拖动图标（拖动时不翻页）
+        let sx = 0, sy = 0, on = false, lock = 0, blocked = false; const g = () => $('desktopGrid');
+        const begin = (x, y, tgt) => { if (tgt && tgt.closest && tgt.closest('#hmFolder,#hmBar,.dock,.hm-x,.hm-sz')) return; sx = x; sy = y; on = true; lock = 0; blocked = false; };
         const move = (x, y) => {
-            if (!on) return; const dx = x - sx, dy = y - sy;
+            if (!on) return; if (dr && dr.held) { blocked = true; on = false; g().style.transition = 'transform .2s ease'; g().style.transform = ''; return; }
+            const dx = x - sx, dy = y - sy;
             if (!lock && Math.hypot(dx, dy) > 10) lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 1 : 2;
             if (lock === 1) { const h = getHome(), p = window.homePage || 0, edge = (dx > 0 && p === 0) || (dx < 0 && p >= h.pages - 1); g().style.transition = 'none'; g().style.transform = 'translateX(' + (dx * (edge ? .18 : .55)) + 'px)'; }
         };
         const end = (x, y) => {
             if (!on) return; on = false; const dx = x - sx, dy = y - sy; g().style.transition = 'transform .2s ease'; g().style.transform = '';
+            if (blocked || (dr && dr.on)) return;
             if (lock === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) go((window.homePage || 0) + (dx < 0 ? 1 : -1));
         };
         desk.addEventListener('touchstart', (e) => { const p = e.touches[0]; begin(p.clientX, p.clientY, e.target); }, { passive: true });
@@ -64,7 +67,7 @@
         desk.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') begin(e.clientX, e.clientY, e.target); });
         desk.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && on) move(e.clientX, e.clientY); });
         desk.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') end(e.clientX, e.clientY); });
-        desk.addEventListener('wheel', (e) => { if (editing || Math.abs(e.deltaX) < 30) return; go((window.homePage || 0) + (e.deltaX > 0 ? 1 : -1)); }, { passive: true });
+        desk.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) < 30) return; go((window.homePage || 0) + (e.deltaX > 0 ? 1 : -1)); }, { passive: true });
     })();
     // ---------- 状态栏：信号 / Wi-Fi / 电量 ----------
     (function () {
@@ -97,9 +100,11 @@
         $('desktopGrid').querySelectorAll('.app-icon').forEach(el => el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="hide">−</button>'));
         $('desktopDock').querySelectorAll('.dock-icon').forEach(el => el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="undock">−</button>'));
     }
+    let dragEndAt = 0;   // 刚拖完松手的时间：这一下松手会被浏览器当成「点击」，文件夹会因此弹出整理面板
     desk.addEventListener('click', (e) => {
         if (!editing || e.target.closest('#hmBar,#hmDots,#hmFolder')) return;
         e.stopPropagation(); e.preventDefault();
+        if (Date.now() - dragEndAt < 450) return;
         const fo0 = e.target.closest('[data-fo]');
         if (fo0 && !e.target.closest('.hm-x')) { if (window.HOMEFOLDER) HOMEFOLDER.open(fo0.dataset.fo, true); return; }
         const b = e.target.closest('.hm-x,.hm-sz'); if (!b) return;
@@ -157,7 +162,7 @@
         clearTimeout(edgeT); edgeDir = 0;
         if (!dr) return; const d = dr, t = d.on ? aim(e) : null; mark(null); clearTimeout(d.t); d.el.classList.remove('hm-hold');
         if (!d.on) { dr = null; return; }
-        d.el.classList.remove('hm-drag'); d.el.style.transform = ''; dr = null; commit(d, t);
+        d.el.classList.remove('hm-drag'); d.el.style.transform = ''; dr = null; dragEndAt = Date.now(); commit(d, t);
     }
     desk.addEventListener('pointerup', finish); desk.addEventListener('touchmove', (e) => { if (dr && dr.held && e.cancelable) e.preventDefault(); }, { passive: false });
     desk.addEventListener('pointercancel', () => { if (dr) { clearTimeout(dr.t); dr.el.classList.remove('hm-hold'); dr.el.classList.remove('hm-drag'); dr.el.style.transform = ''; dr = null; mark(null); } });
@@ -180,13 +185,13 @@
         if (t && t.merge && t.el && d.app) { mergeInto(h, d, t); return; }
         if (t && t.dot != null) { const it = h.items.find(x => x.id === d.id); if (it) { it.page = t.dot; if (d.dock) h.dock = h.dock.filter(x => x !== d.id); } window.homePage = t.dot; }
         else if (t && t.el) {
-            const tid = t.el.dataset.app || t.el.dataset.w, tDock = !!t.el.closest('#desktopDock');
+            const tid = t.el.dataset.app || t.el.dataset.w || t.el.dataset.fo, tDock = !!t.el.closest('#desktopDock');
             if (d.dock && tDock) { const f = h.dock.indexOf(d.id); h.dock.splice(f, 1); h.dock.splice(h.dock.indexOf(tid), 0, d.id); }
-            else if (!d.dock && tDock) { if (!d.app) uiAlert('组件不能放进 Dock'); else if (!inDock(d.id)) { if (h.dock.length >= 4) uiAlert('Dock 最多放 4 个'); else h.dock.splice(h.dock.indexOf(tid), 0, d.id); } }
+            else if (!d.dock && tDock) { if (!d.app) uiAlert(d.fo ? '文件夹不能放进 Dock' : '组件不能放进 Dock'); else if (!inDock(d.id)) { if (h.dock.length >= 4) uiAlert('Dock 最多放 4 个'); else h.dock.splice(h.dock.indexOf(tid), 0, d.id); } }
             else if (d.dock && !tDock) { h.dock = h.dock.filter(x => x !== d.id); moveItem(tid); }
             else moveItem(tid);
             const cur = h.items.find(x => x.id === d.id); if (cur) cur.page = window.homePage || 0;
-        } else if (t && t.dock && !d.dock) { if (!d.app) uiAlert('组件不能放进 Dock'); else if (h.dock.length >= 4) uiAlert('Dock 最多放 4 个'); else h.dock.push(d.id); }
+        } else if (t && t.dock && !d.dock) { if (!d.app) uiAlert(d.fo ? '文件夹不能放进 Dock' : '组件不能放进 Dock'); else if (h.dock.length >= 4) uiAlert('Dock 最多放 4 个'); else h.dock.push(d.id); }
         else if (t && t.grid && d.dock) h.dock = h.dock.filter(x => x !== d.id);
         saveHome(h); window.renderHome();
     }

@@ -64,7 +64,10 @@
         f_happy: FACE + '<path d="M8 11q1.5-2 3 0M13 11q1.5-2 3 0M9 14.5c1.2 1.6 4.8 1.6 6 0"/>',
         f_love: FACE + '<path d="M12 17s-3.3-2-3.3-4.5a1.9 1.9 0 0 1 3.3-1.2 1.9 1.9 0 0 1 3.3 1.2C15.3 15 12 17 12 17z" transform="translate(0 -2)"/><path d="M9 14.5c1.2 1.6 4.8 1.6 6 0" transform="translate(0 1.5)"/>'
     };
-    window.LI = function (name, size) { size = size || 20; return '<svg class="li" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.star) + '</svg>'; };
+    // 这张表里没有的图标（转账 / 红包 / 位置 / 麦克风 / 外卖 / 礼物…）以前会统一变成一颗星星：改成回退到 lineicons.js 里的线条图标
+    // （默认头像用的 user 保持原样，不改变现在的外观）
+    const LN0 = window.LI, LN_NAMES0 = window.LI_NAMES || [];
+    window.LI = function (name, size) { if (!P[name] && name !== 'user' && typeof LN0 === 'function' && LN_NAMES0.indexOf(name) >= 0) return LN0(name, size && typeof size === 'string' ? size : undefined); size = size || 20; return '<svg class="li" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.star) + '</svg>'; };
     window.LI_NAMES = Object.keys(P);
     window.wxIconName = function (code) { return code === 0 ? 'sun' : (code === 1 || code === 2) ? 'partly' : code === 3 ? 'cloud' : (code === 45 || code === 48) ? 'fog' : (code >= 71 && code <= 77) ? 'snow' : (code >= 95) ? 'storm' : (code >= 51) ? 'rain' : 'cloud'; };
 

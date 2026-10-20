@@ -232,7 +232,13 @@ function saveChars(arr) {
     try { store.setItem('characters', JSON.stringify(arr)); return true; }
     catch (e) { uiAlert('保存失败：存储空间不足'); return false; }
 }
-function getChar(id) { return getChars().find(c => c.id === id) || null; }
+// getChar 是「只读」取角色：同一份存储内容只解析一次（以前每调一次就把所有角色连同全部聊天记录重新解析一遍，聊天一长就卡）
+let _gcRaw = null, _gcArr = [];
+function getChar(id) {
+    const raw = store.getItem('characters');
+    if (raw !== _gcRaw) { _gcRaw = raw; try { _gcArr = JSON.parse(raw || '[]'); } catch (e) { _gcArr = []; } }
+    return _gcArr.find(c => c.id === id) || null;
+}
 function getActiveCharId() {
     const chars = getChars();
     let id = store.getItem('activeCharId');
@@ -939,11 +945,12 @@ async function sendVoiceMessage() {
     const secs = Math.max(1, Math.min(60, Math.round(txt.length / 3)));
     const wave = '<span class="voice-wave"><i></i><i></i><i></i><i></i></span>';
     const html = '<div class="bubble card-voice" data-text="' + escapeHtml(txt) + '" onclick="toggleVoiceText(this)">' + wave + ' ' + secs + '"</div>';
-    appendCardMessage('user-message', html, true);
+    const vEl = appendCardMessage('user-message', html, true);
     closeAttachPanel();
-    if (currentGroupId) { pushGroupHistory(currentGroupId, { role: 'user', content: '[语音]' + txt }); groupReply(currentGroupId, null); }
+    if (currentGroupId) { pushGroupHistory(currentGroupId, { role: 'user', content: '[语音]' + txt }); if (vEl) vEl.dataset.idx = ((getGroup(currentGroupId) || {}).chatHistory || []).length - 1; groupReply(currentGroupId, null); }
     else {
         pushHistory(currentChatCharId, { role: 'user', content: '[语音消息]' + txt });
+        if (vEl) vEl.dataset.idx = getHistory(currentChatCharId).length - 1;
         onUserChatted(currentChatCharId, txt);
         userTriggerReply(currentChatCharId, '（我给你发了一条语音说：' + txt + '）请自然回应。', { silentError: true });
     }
@@ -1231,14 +1238,19 @@ async function chatReply(charId, prompt, opts) {
         });
         if (here()) {
             let shown = 0;
+            // 回复途中你点了「返回」又进来：页面已经按历史把整段回复重画过了，这里不能再追加一遍（以前会重复，再返回一次又消失）
+            const drawn = (k) => !!document.querySelector('#chatBox [data-idx="' + k + '"]');
+            const dropTyping = (i) => { const b = bubbles[i]; if (b && b.isConnected && b.dataset.idx === undefined) b.remove(); };
             for (let i = 0; i < segs.length; i++) {
                 if (idxs[i] < 0) continue;
                 if (controller.signal.aborted || !here()) { needRender = true; break; }
+                if (drawn(idxs[i])) { dropTyping(i); shown++; continue; }
                 if (shown > 0) {
                     if (!bubbles[i] || !bubbles[i].isConnected) bubbles[i] = typingBubble();
                     const cb = document.getElementById('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
                     await sleep(replyPaceMs(segs[i]));
                     if (controller.signal.aborted || !here()) { needRender = true; break; }
+                    if (drawn(idxs[i])) { dropTyping(i); continue; }
                 }
                 const el = ensureBubble(i, segs[i]); setText(el, segs[i]); el.dataset.idx = idxs[i]; shown++;
                 const cb2 = document.getElementById('chatBox'); if (cb2) cb2.scrollTop = cb2.scrollHeight;
@@ -1331,13 +1343,28 @@ function renderHistMsg(m, avatarHtml, speaker) {
     if (el && m.thought && !isUser && window.XThought) XThought.decorate(el, m.thought);
     return el;
 }
+// 聊天很长时只画最近 N 条（几千个气泡一次性塞进页面，是打开聊天卡顿的主要原因）；更早的点「查看更早的消息」再展开
+function chatMoreBtn(box, hidden, onMore) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chat-more';
+    b.textContent = '查看更早的 ' + Math.min(hidden, 150) + ' 条消息（还有 ' + hidden + ' 条没显示）';
+    b.onclick = () => { const h0 = box.scrollHeight; onMore(); box.scrollTop = box.scrollHeight - h0; };
+    box.appendChild(b);
+}
+function chatRenderStart(len) {
+    const key = String(currentGroupId || currentChatCharId || '');
+    if (window.__chatLimitKey !== key) { window.__chatLimitKey = key; window.__chatLimit = 150; }
+    return Math.max(0, len - (window.__chatLimit || 150));
+}
 function renderChatMessages() {
     const box = document.getElementById('chatBox'); if (!box) return;
     box.innerHTML = ''; box._lastTs = 0;
     if (currentGroupId) {
         const g = getGroup(currentGroupId); if (!g) return;
         const byId = {}; groupMembersOf(g).forEach(m => { byId[m.id] = m; });
+        const gStart = chatRenderStart((g.chatHistory || []).length);
+        if (gStart > 0) chatMoreBtn(box, gStart, () => { window.__chatLimit += 150; renderChatMessages(); });
         (g.chatHistory || []).forEach((m, i) => {
+            if (i < gStart) return;
             if (m.role === 'system') { appendSystemMessage(m.content); return; }
             const mem = byId[m.speakerId];
             const el = renderHistMsg(m, mem ? charAvatarInner(mem) : DEFAV(), m.speaker);
@@ -1346,7 +1373,10 @@ function renderChatMessages() {
     } else if (currentChatCharId) {
         const c = getChar(currentChatCharId); if (!c) return;
         const av = charChatAvatarInner(c);
+        const cStart = chatRenderStart((c.chatHistory || []).length);
+        if (cStart > 0) chatMoreBtn(box, cStart, () => { window.__chatLimit += 150; renderChatMessages(); });
         (c.chatHistory || []).forEach((m, i) => {
+            if (i < cStart) return;
             if (m.role !== 'user' && m.role !== 'assistant') return;
             const el = renderHistMsg(m, av, null);
             if (el) el.dataset.idx = i;
@@ -2760,30 +2790,38 @@ if (proactiveToggle) {
     if (proactiveInterval) proactiveInterval.addEventListener('change', () => { store.setItem('proactiveInterval', proactiveInterval.value); if (proactiveToggle.checked) { stopProactiveTimer(); startProactiveTimer(); } });
     if (proactiveRandom) proactiveRandom.addEventListener('change', () => { store.setItem('proactiveRandom', proactiveRandom.checked); if (proactiveToggle.checked) { stopProactiveTimer(); startProactiveTimer(); } });
 }
+// 主动消息：走和正常聊天同一条流水线（分气泡 / 去动作描写 / 正在输入 / 心声），并且只在「用户真的在看、没在打字、TA 没在回别的」时才发。
+// 以前它直接调 AI 再整段塞进一个气泡，页面放在后台一阵子再切回来，定时器会马上补发一条，和你刚发的话撞车，就像 TA 自顾自说了一大段。
+let proactiveResumeAt = 0;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) proactiveResumeAt = Date.now(); });
+function proactiveDelay() {
+    const base = (parseInt((proactiveInterval && proactiveInterval.value) || '3') || 3) * 60000;
+    return (proactiveRandom && proactiveRandom.checked) ? base * 0.5 + Math.random() * base : base;
+}
+async function proactiveTick() {
+    if (document.hidden || Date.now() - proactiveResumeAt < 45000) return;   // 在后台 / 刚切回来：先让你说
+    if (currentAbort || !API_KEY) return;
+    const charId = currentChatCharId || getActiveCharId();
+    if (!charId) return;
+    const pc = getChar(charId); if (!pc || pc.blocked || isOffline(pc)) return;
+    if (PEND[charId]) return;                                                   // 你发了话、TA 还没回
+    const ui = document.getElementById('userInput'); if (ui && ui.value.trim()) return;   // 你正在打字
+    const h = getHistory(charId), last = h[h.length - 1];
+    if (last && last.role === 'user') return;                                   // 最后一条是你说的：TA 该回你，而不是另起话头
+    if (last && Date.now() - (last.ts || 0) < 90000) return;                    // 刚聊完不久
+    await chatReply(charId, '（你有一阵子没说话了，现在想主动给我发一条消息。如果上面聊到一半就顺着接，别突然换话题；像平时发微信那样，一两句短消息，直接输出内容。）', { silentError: true });
+    if (!(chatRoomOpen() && currentChatCharId === charId && !currentGroupId)) {
+        const hh = getHistory(charId), la = hh[hh.length - 1];
+        const lockNotify = document.getElementById('lockNotification'), lockText = document.getElementById('lockNotifyText');
+        if (la && la.role === 'assistant' && lockNotify && lockText && !pc.mute) { lockText.textContent = pc.name + '：' + String(la.content).replace(/^\[语音消息\]/, '[语音] ').slice(0, 60); lockNotify.classList.remove('hidden'); }
+    }
+}
 function startProactiveTimer() {
     if (proactiveTimer) return;
-    const base = (parseInt((proactiveInterval && proactiveInterval.value) || '3') || 3) * 60000;
-    let interval = base;
-    if (proactiveRandom && proactiveRandom.checked) interval = base * 0.5 + Math.random() * base;
-    proactiveTimer = setInterval(async () => {
-        const charId = currentChatCharId || getActiveCharId();
-        if (!charId) return;
-        { const pc = getChar(charId); if (pc && pc.blocked) return; }
-        try {
-            const reply = await askAI("请你主动给我发一条消息。内容简短自然。直接输出。", true, charId);
-            pushHistory(charId, { role: "assistant", content: reply });
-            const roomEl = document.getElementById('chatRoomApp');
-            if (roomEl && !roomEl.classList.contains('hidden') && currentChatCharId === charId) {
-                appendMessage(reply, 'ai-message', currentAiAvatarHTML());
-            } else {
-                const lockNotify = document.getElementById('lockNotification');
-                const lockText = document.getElementById('lockNotifyText');
-                if (lockNotify && lockText && !(getChar(charId) || {}).mute) { const c = getChar(charId); lockText.textContent = (c ? c.name + '：' : '') + reply; lockNotify.classList.remove('hidden'); }
-            }
-        } catch (error) { console.log('主动消息出错:', error.message); }
-    }, interval);
+    const loop = () => { proactiveTimer = setTimeout(async () => { try { await proactiveTick(); } catch (error) { console.log('主动消息出错:', error.message); } if (proactiveTimer) loop(); }, proactiveDelay()); };
+    loop();
 }
-function stopProactiveTimer() { if (proactiveTimer) { clearInterval(proactiveTimer); proactiveTimer = null; } }
+function stopProactiveTimer() { if (proactiveTimer) { clearTimeout(proactiveTimer); proactiveTimer = null; } }
 if (store.getItem('proactiveEnabled') === 'true') startProactiveTimer();
 
 // ---------- 23. 聊天附件（表情包） ----------
@@ -2845,7 +2883,9 @@ on('chatSearchList', 'click', (e) => {
     const idx = h.getAttribute('data-i');
     openApp('chatRoom');
     setTimeout(() => {
-        const el = document.querySelector('#chatBox [data-idx="' + idx + '"]'); if (!el) return;
+        let el = document.querySelector('#chatBox [data-idx="' + idx + '"]');
+        if (!el) { window.__chatLimit = Math.max(window.__chatLimit || 150, curHistory().length - Number(idx) + 30); renderChatMessages(); el = document.querySelector('#chatBox [data-idx="' + idx + '"]'); }
+        if (!el) return;
         el.scrollIntoView({ block: 'center' }); el.classList.add('flash-hit'); setTimeout(() => el.classList.remove('flash-hit'), 1800);
     }, 60);
 });
