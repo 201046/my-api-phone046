@@ -88,7 +88,7 @@
         if (!c || !API_KEY) return { c: c, text: fb };
         try { const t = await callPersona(id, task + '\n（只输出你想对我说的话，口语，60字以内，符合你的人设，不要用emoji，不要加引号。）', 1.0); return { c: c, text: oneLine(t) || fb }; } catch (e) { return { c: c, text: fb }; }
     }
-    function bubble(txt) { const c = ta(); return '<div class="st-ta"><span class="avatar-small">' + (c ? charAvatarInner(c) : '(๑•̀ㅂ•́)') + '</span><div><b>' + esc(taName()) + '</b><p>' + esc(txt) + '</p></div></div>'; }
+    function bubble(txt) { const c = ta(); return '<div class="st-ta"><span class="avatar-small">' + (c ? charAvatarInner(c) : LI('user')) + '</span><div><b>' + esc(taName()) + '</b><p>' + esc(txt) + '</p></div></div>'; }
     function setTaLine(t) { D.taLine = t; save(); renderComp(); }
     const needReadFmt = () => L().rd;
 
@@ -113,14 +113,14 @@
     function renderComp() {
         const box = $('stComp'); if (!box) return; const c = ta(), s = streak();
         const line = FT.on ? '专注中 ' + fmtT(FT.left) + ' · ' + taName() + ' 在陪你' : (D.taLine || (c ? '今天也一起加油吧，我在这儿陪你。' : '先去通讯录创建一个角色，TA 就能陪你学习啦'));
-        box.innerHTML = '<div class="st-comp" id="stCompCard"><span class="avatar-small">' + (c ? charAvatarInner(c) : '(๑•̀ㅂ•́)') + '</span><div class="st-cl"><b>' + esc(taName()) + ' 陪你学习 <i class="st-swap" id="stSwap">换人 ⇄</i></b><p>' + esc(line) + '</p></div><div class="st-cs"><b>' + s + '</b><small>连续天数</small></div><div class="st-cs"><b>' + todayMin() + '</b><small>今日分钟</small></div></div>';
+        box.innerHTML = '<div class="st-comp" id="stCompCard"><span class="avatar-small">' + (c ? charAvatarInner(c) : LI('user')) + '</span><div class="st-cl"><b>' + esc(taName()) + ' 陪你学习 <i class="st-swap" id="stSwap">换人 ⇄</i></b><p>' + esc(line) + '</p></div><div class="st-cs"><b>' + s + '</b><small>连续天数</small></div><div class="st-cs"><b>' + todayMin() + '</b><small>今日分钟</small></div></div>';
         $('stSwap').onclick = (e) => { e.stopPropagation(); pickPartner(); };
         $('stCompCard').onclick = async () => { if (busy) return; busy = true; const r = await taSay('我正在学习，随便说一句鼓励/陪伴我的话（可以撒点娇或调侃，贴合我们现在的关系）。', pick(FALL.cheer)); busy = false; setTaLine(r.text); };
     }
     function pickPartner() {
         const chars = getChars(); if (!chars.length) { uiAlert('先去通讯录创建一个角色'); return; }
         const cur = D.cfg.partner || '';
-        const m = sheet('<h3>选谁陪你学习</h3><div class="st-pl"><div class="st-po' + (cur ? '' : ' on') + '" data-c=""><span class="avatar-small">(๑•̀ㅂ•́)</span><div><b>跟随当前聊天的角色</b><small>现在是 ' + esc((function () { const x = getActiveCharId() && getChar(getActiveCharId()); return x ? x.name : '未选择'; })()) + '</small></div></div>'
+        const m = sheet('<h3>选谁陪你学习</h3><div class="st-pl"><div class="st-po' + (cur ? '' : ' on') + '" data-c=""><span class="avatar-small">'+LI('user')+'</span><div><b>跟随当前聊天的角色</b><small>现在是 ' + esc((function () { const x = getActiveCharId() && getChar(getActiveCharId()); return x ? x.name : '未选择'; })()) + '</small></div></div>'
             + chars.map(c => '<div class="st-po' + (cur === c.id ? ' on' : '') + '" data-c="' + esc(c.id) + '"><span class="avatar-small">' + charAvatarInner(c) + '</span><div><b>' + esc(c.name) + '</b><small>' + esc(String((c.card && c.card.Role) || '').slice(0, 20) || '点一下选 TA') + '</small></div></div>').join('') + '</div><p style="font-size:12px;color:var(--text-sub);line-height:1.6;margin:8px 4px 0">选定后，朗读、对话陪练、点评、一起阅读时的感想都由 TA 来说，不会影响你在微信里正在聊的角色。每个搭档的对话陪练记录是分开的。</p>');
         m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { D.cfg.partner = b.dataset.c; D.taLine = ''; save(); m.remove(); shell(); uiAlert(b.dataset.c ? '现在由 ' + ((getChar(b.dataset.c) || {}).name || 'TA') + ' 陪你学习' : '已改为跟随当前聊天的角色'); });
     }

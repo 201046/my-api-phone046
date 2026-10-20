@@ -8,8 +8,8 @@
 .mt-tabs button.on{color:var(--accent-text);font-weight:700}
 .mt-tabs i{position:absolute;top:2px;right:22%;min-width:16px;height:16px;border-radius:8px;background:#ff5f7e;color:#fff;font-style:normal;font-size:10px;line-height:16px;text-align:center;padding:0 4px}
 .mt-av{width:46px;height:46px;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
-.mt-av span{font-size:11px;white-space:nowrap;color:#4a3a34}
-.mt-av.sm{width:36px;height:36px}.mt-av.sm span{font-size:9px}.mt-av.xs{width:30px;height:30px}.mt-av.xs span{font-size:8px}.mt-av.lg{width:62px;height:62px}.mt-av.lg span{font-size:14px}
+.mt-av .ln{width:56%;height:56%;color:#4a3a34;stroke-width:1.6}.mt-av img{width:100%;height:100%;object-fit:cover;display:block}
+.mt-av.sm{width:36px;height:36px}.mt-av.xs{width:30px;height:30px}.mt-av.lg{width:62px;height:62px}
 .mt-hero{text-align:center;background:linear-gradient(160deg,color-mix(in srgb,var(--theme-color) 25%,var(--card-bg)),var(--card-bg));border-radius:22px;padding:22px 16px 18px;border:.5px solid var(--border-color)}
 .mt-hero h2{margin:10px 0 6px;font-size:18px}.mt-hero p{margin:0 0 14px;font-size:12.5px;color:var(--text-sub);line-height:1.7}
 .mt-radar{position:relative;width:96px;height:96px;margin:0 auto;display:flex;align-items:center;justify-content:center}
@@ -22,7 +22,9 @@
 .mt-btns button,.mt-sf button,.mt-in button,.mt-link{border:1px solid var(--border-color);background:var(--card-bg);color:var(--theme-dark);border-radius:999px;padding:10px 18px;font-size:14px}
 .mt-pri{background:var(--theme-color)!important;color:var(--on-accent)!important;border-color:transparent!important;font-weight:600}
 .mt-link{border:none;background:none;color:var(--accent-text);font-size:13px;margin-top:8px}
-.mt-card{background:var(--card-bg);border:.5px solid var(--border-color);border-radius:18px;padding:14px;margin-top:12px}
+.mtc{display:block;background:var(--card-bg);border:.5px solid var(--border-color);border-radius:18px;padding:14px;margin-top:12px}
+.mtc.mt-id0{display:flex;gap:12px;align-items:flex-start;margin-top:0}.mtc.mt-id0>div{min-width:0}
+.mtc.mt-id0 input{display:block;margin-top:6px}
 .mt-cap{font-size:12px;color:var(--text-sub);margin-bottom:6px}
 .mt-topic{display:block;font-size:15px;margin-bottom:10px}
 .mt-in{display:flex;gap:8px}.mt-in input{flex:1;min-width:0;border:1px solid var(--border-color);border-radius:12px;padding:9px 12px;background:var(--bg-color);color:inherit;font-size:14px}
@@ -98,3 +100,6 @@
 .mt-bds{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.mt-bds div{padding:9px 11px;border-radius:12px;border:.5px solid var(--border-color);background:var(--card-bg);opacity:.5}.mt-bds div.got{opacity:1;border-color:var(--theme-color)}.mt-bds b{font-size:13px;display:block}.mt-bds small{font-size:11px;color:var(--text-sub)}
 .mt-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mt-stats div{background:var(--card-bg);border:.5px solid var(--border-color);border-radius:12px;padding:9px 0;text-align:center}.mt-stats b{display:block;font-size:18px;color:var(--accent-text)}.mt-stats small{font-size:11px;color:var(--text-sub)}
 .mt-chat{width:100%}
+
+.mt-gic button{width:42px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;font-size:19px}
+.mt-gic button .ln{width:1em;height:1em}

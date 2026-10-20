@@ -71,7 +71,7 @@
         let ps = d.posts.filter(p => vis({ showAt: p.showAt })).slice().sort((a, b) => b.ts - a.ts);
         if (tab === 'follow') { const f = new Set(d.follows.concat(getChars().filter(c => c.forum).map(c => 'char:' + c.id))); ps = ps.filter(p => f.has(key(p.by)) || p.by.t === 'me'); }
         if (tab === 'find' && fcat !== '推荐' && window.__fmHot) ps = ps.filter(p => __fmHot.inCat(p, fcat));
-        let h = tab === 'find' ? (window.__fmHot ? __fmHot.chipsHtml(fcat) : '') + '<div class="stg-btns" style="margin:4px 0 12px"><button class="ghost" id="fmRef">' + (fcat === '推荐' ? '刷新，看看新帖子' : '刷新「' + fcat + '」新帖') + '</button><button class="ghost" id="fmHot">热点库</button><button class="ghost" id="fmRec">让 ' + esc(cname()) + ' 推荐一个</button></div><div class="stg-btns" style="margin:-6px 0 12px"><button class="ghost" id="fmCP">让 ' + esc(cname()) + ' 现在发一条</button></div>' : '';
+        let h = tab === 'find' ? (window.__fmHot ? __fmHot.chipsHtml(fcat) : '') + '<div class="fm-acts"><button id="fmRef">' + (fcat === '推荐' ? '刷新帖子' : '刷新' + fcat) + '</button><button id="fmHot">热点库</button><button id="fmRec">让TA推荐一个</button><button id="fmCP">让TA现在发一条</button></div>' : '';
         h += ps.length ? '<div class="fm-grid">' + ps.map(card(d)).join('') + '</div>' : '<div class="stg-empty">' + (tab === 'follow' ? '还没有关注动态。去「发现」里关注喜欢的人，或让 TA 开个账号发帖吧。' : fcat !== '推荐' ? '「' + fcat + '」分类还没有帖子，点上面的「刷新」生成一些吧' : '这里还空空的') + '</div>';
         body.innerHTML = h;
         body.querySelectorAll('.fm-card').forEach(e => e.onclick = () => openPost(e.dataset.id));
@@ -248,7 +248,7 @@
         const c = getChar(cid()); if (!c) { uiAlert('先创建并选择一个角色'); return; } if (needKey()) return; if (!(await ensureAcct(c.id))) return;
         const btn = $('fmRec'); if (btn) { btn.disabled = true; btn.textContent = c.name + ' 在翻帖子…'; }
         const d = D(), ps = d.posts.filter(p => p.by.t !== 'me').slice(0, 14); const t = await callPersona(c.id, '你在论坛上刷帖子，想推荐一条给我。可选帖子：\n' + ps.map((p, i) => i + '. 《' + (p.title || p.text.slice(0, 12)) + '》' + p.text.slice(0, 40)).join('\n') + '\n选一条你觉得我会喜欢、或者让你想起我的，并以你的口吻对我说一两句话。只输出 JSON：{"i":序号,"say":"你对我说的话（口语，不超过50字）"}', 1.0).catch(() => '');
-        const o = parseJSONLoose(t), p = o && ps[+o.i]; if (btn) { btn.disabled = false; btn.textContent = '让 ' + c.name + ' 推荐一个'; } if (!p) { uiAlert('这次没推荐成，再试一次'); return; }
+        const o = parseJSONLoose(t), p = o && ps[+o.i]; if (btn) { btn.disabled = false; btn.textContent = '让TA推荐一个'; } if (!p) { uiAlert('这次没推荐成，再试一次'); return; }
         sendPostToChat(c.id, p, oneLine(o.say || ''), 'ta'); uiAlert(c.name + ' 把帖子发到聊天里啦，去微信看看～'); openPost(p.id);
     }
     function sendPostToChat(charId, p, say, from) {
@@ -259,7 +259,7 @@
         const c = getChar(cid()); if (!c) { uiAlert('先创建并选择一个角色'); return; } const d = D(), p = d.posts.find(x => x.id === postId); if (!p) return;
         sendPostToChat(c.id, p, '', 'me'); uiAlert('已经分享给 ' + c.name + ' 啦');
         if (!API_KEY) return;
-        try { const r = oneLine(await callPersona(c.id, '我在论坛上给你分享了一条帖子：《' + (p.title || '') + '》' + p.text.slice(0, 120) + '（作者 ' + acct(p.by).nick + '）。请你以角色本人的口吻自然地回应我，聊聊你对这条帖子的看法或联想，口语、有感情，不超过60字。只输出回应。', 1.0)); if (r) { pushHistory(c.id, { role: 'assistant', content: r }); showBanner(c, r); addIntimacy(c.id, 1); } } catch (e) {}
+        try { const r = oneLine(await callPersona(c.id, '我在论坛上给你分享了一条帖子：《' + (p.title || '') + '》' + p.text.slice(0, 120) + '（作者 ' + acct(p.by).nick + '）。请你以角色本人的口吻自然地回应我，聊聊你对这条帖子的看法或联想，口语、有感情，不超过60字。只输出回应。', 1.0)); if (r) { pushReact(c.id, { role: 'assistant', content: r }); showBanner(c, r); addIntimacy(c.id, 1); } } catch (e) {}
     }
 
     // =====================================================================

@@ -213,7 +213,7 @@
         const save = () => { bsave(C); };
         const bakeSel = (i) => { const d = S().items[i]; if (!d) return; later(async () => { const u = await bake(d); if (u && S().items[i] === d) { d.b = u; save(); drawPrev(); } }, 120); };
         function drawPrev() {
-            prev.innerHTML = '<div class="message ai-message"><div class="bubble-wrapper"><div class="bubble">这是 TA 的气泡 (´･ᴗ･)</div></div></div><div class="message user-message"><div class="bubble-wrapper"><div class="bubble">这是我的气泡~</div></div></div>';
+            prev.innerHTML = '<div class="message ai-message"><div class="bubble-wrapper"><div class="bubble">这是 TA 的气泡</div></div></div><div class="message user-message"><div class="bubble-wrapper"><div class="bubble">这是我的气泡~</div></div></div>';
             prev.querySelectorAll('.message').forEach(x => { x.style.display = 'flex'; });
             const bub = prev.querySelector(side === 'me' ? '.user-message .bubble' : '.ai-message .bubble'); if (!bub) return;
             S().items.forEach((d, i) => {

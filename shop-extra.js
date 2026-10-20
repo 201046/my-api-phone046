@@ -8,7 +8,7 @@
     const ld = (k) => { try { return JSON.parse(store.getItem(k) || '[]') || []; } catch (e) { return []; } };
     const sv = (k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch (e) { uiAlert('保存失败：存储空间不足'); } };
     const uid = () => Date.now() % 1e9 + Math.floor(Math.random() * 1000);
-    const KAO = ['(´･ᴗ･)', '(｡•ᴗ•)', '(✿˘ᴗ˘)', '(＾▽＾)', '(ﾉ´ヮ`)', '(๑˃ᴗ˂)', '(｡･ω･｡)', '(◍•ᴗ•◍)'];
+    const KAO = [LI('gift'), LI('bag'), LI('heart'), LI('cup'), LI('book'), LI('sun')];
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
     // ---------- 样式 ----------
@@ -83,7 +83,7 @@
             { k: 'cat', label: '放在哪个栏目', type: 'select', value: p ? p.cat : 'rec', options: [['rec', '推荐（我自己买）'], ['gift', '给TA挑礼物']] },
             { k: 'tag', label: '标签（可不填）', value: p ? p.tag : '', ph: '例如：新品 / 手工 / 限量' },
             { k: 'sales', label: '已售（可不填）', value: p ? p.sales : '', ph: '例如：999+' },
-            { k: 'img', label: '图标颜文字（可不填）', value: p ? p.img : '', ph: '例如：(´･ᴗ･)' }
+            { k: 'img', label: '图标颜文字（可不填）', value: p ? p.img : '', ph: '留空则用默认线条图标' }
         ]);
         if (!v) return false;
         if (!v.title.trim()) { uiAlert('商品名不能为空'); return false; }

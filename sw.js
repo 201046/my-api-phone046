@@ -1,6 +1,6 @@
 /* 小手机 Service Worker：网络优先（始终先拿最新文件，不会出现"改了代码却还是旧版"），断网时才用缓存兜底。
    只处理同源的 GET 请求；API 请求（跨域 / POST）完全不经过这里。 */
-const CACHE = 'xsj-v29';
+const CACHE = 'xsj-v34';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
@@ -29,5 +29,15 @@ self.addEventListener('fetch', e => {
       if (req.mode === 'navigate') { const idx = await caches.match('./index.html', { ignoreSearch: true }); if (idx) return idx; }
       throw err;
     }
+  })());
+});
+
+// 点通知：回到小手机
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) { try { await c.focus(); return; } catch (_) { } }
+    try { await self.clients.openWindow('./'); } catch (_) { }
   })());
 });

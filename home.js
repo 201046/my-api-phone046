@@ -17,7 +17,7 @@
     };
     function hello() {
         const h = new Date().getHours();
-        return h < 5 ? '夜深啦，早点睡觉 (￣ρ￣)..zzZ' : h < 11 ? '早安，今天也要元气满满 (๑•̀ㅂ•́)و✧' : h < 14 ? '午安～记得好好吃饭 (｡･ω･｡)' : h < 18 ? '下午好，来杯热茶吧 (˘▾˘)' : h < 23 ? '晚上好，今天辛苦啦 (੭ˊᵕˋ)੭' : '该睡觉啦，晚安 (ᴗ_ᴗ)';
+        return h < 5 ? '夜深啦，早点睡觉' : h < 11 ? '早安，今天也要元气满满' : h < 14 ? '午安～记得好好吃饭' : h < 18 ? '下午好，来杯热茶吧' : h < 23 ? '晚上好，今天辛苦啦' : '该睡觉啦，晚安';
     }
     function doodle(kind, style) { return '<svg class="cr-doodle" viewBox="0 0 24 24" style="' + style + '"><path d="' + D[kind] + '"/></svg>'; }
     function cream() { desk.querySelectorAll('.cr-hello,.cr-doodle').forEach(n => n.remove()); }
@@ -82,7 +82,7 @@
         let b = $('hmBar');
         if (!b) {
             b = document.createElement('div'); b.id = 'hmBar'; b.className = 'hm-bar hidden';
-            b.innerHTML = '<span>拖动排列 · 叠到另一个图标上合并成文件夹 · 拖到屏幕边缘换页</span><button id="hmDelPg">删本页</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
+            b.innerHTML = '<span>长按图标后拖动排列 · 叠到图标上合并成文件夹 · 拖到边缘换页</span><button id="hmDelPg">删本页</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
             desk.appendChild(b); $('hmDone').onclick = exit; $('hmDelPg').onclick = delPage; $('hmMore').onclick = () => { exit(); origOpenEdit(); };
         }
         return b;
@@ -117,7 +117,9 @@
     desk.addEventListener('pointerdown', (e) => {
         if (!editing || e.target.closest('.hm-x,.hm-sz,#hmBar,#hmFolder')) return;
         const el = e.target.closest('[data-app],[data-w],[data-fo]'); if (!el) return;
-        dr = { el, id: el.dataset.app || el.dataset.w || el.dataset.fo, app: !!el.dataset.app, fo: !!el.dataset.fo, dock: !!el.closest('#desktopDock'), sx: e.clientX, sy: e.clientY, on: false, pid: e.pointerId };
+        dr = { el, id: el.dataset.app || el.dataset.w || el.dataset.fo, app: !!el.dataset.app, fo: !!el.dataset.fo, dock: !!el.closest('#desktopDock'), sx: e.clientX, sy: e.clientY, on: false, pid: e.pointerId, held: e.pointerType === 'mouse' };
+        // 手指：按住约 0.25 秒才开始拖动；一按下就滑动 = 正常滚动页面（所以编辑时也能上下滑）
+        if (!dr.held) { const d0 = dr; d0.t = setTimeout(() => { if (dr === d0) { d0.held = true; el.classList.add('hm-hold'); try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} } }, 250); }
         try { el.setPointerCapture(e.pointerId); } catch (_) {}
     });
     function aim(e) {
@@ -131,7 +133,8 @@
     function mark(t) { desk.querySelectorAll('.hm-over,.hm-merge').forEach(x => x.classList.remove('hm-over', 'hm-merge')); if (!t) return; if (t.el) t.el.classList.add(t.merge ? 'hm-merge' : 'hm-over'); else if (t.dot != null) { const d = desk.querySelector('.hm-dot[data-pg="' + t.dot + '"]'); if (d) d.classList.add('hm-over'); } else if (t.dock) $('desktopDock').classList.add('hm-over'); }
     desk.addEventListener('pointermove', (e) => {
         if (!dr) return; const dx = e.clientX - dr.sx, dy = e.clientY - dr.sy;
-        if (!dr.on) { if (Math.hypot(dx, dy) < 8) return; dr.on = true; dr.el.classList.add('hm-drag'); }
+        if (!dr.held) { if (Math.hypot(dx, dy) > 8) { clearTimeout(dr.t); dr = null; } return; }
+        if (!dr.on) { if (Math.hypot(dx, dy) < 8) return; dr.on = true; dr.el.classList.remove('hm-hold'); dr.el.classList.add('hm-drag'); }
         dr.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.07)'; last = aim(e); mark(last); edge(e);
     });
     // 拖到屏幕左右边缘停一下，就翻到上一页 / 下一页，手里的图标跟着过去
@@ -146,17 +149,18 @@
         const it = h.items.find(x => x.id === dr.id); if (!it) return; it.page = np; if (dr.dock) h.dock = h.dock.filter(x => x !== dr.id); saveHome(h); window.homePage = np;
         const keep = dr; dr = null; window.renderHome();
         const el = desk.querySelector('[data-app="' + keep.id + '"],[data-w="' + keep.id + '"],[data-fo="' + keep.id + '"]'); if (!el) return;
-        const rc = el.getBoundingClientRect(); dr = { el, id: keep.id, app: keep.app, fo: keep.fo, dock: false, sx: rc.left + rc.width / 2, sy: rc.top + rc.height / 2, on: true, pid: keep.pid };
+        const rc = el.getBoundingClientRect(); dr = { el, id: keep.id, app: keep.app, fo: keep.fo, dock: false, sx: rc.left + rc.width / 2, sy: rc.top + rc.height / 2, on: true, held: true, pid: keep.pid };
         el.classList.add('hm-drag'); el.style.transform = 'translate(' + (e.clientX - dr.sx) + 'px,' + (e.clientY - dr.sy) + 'px) scale(1.07)'; try { el.setPointerCapture(keep.pid); } catch (_) {}
         edgeDir = 0; uiAlert('第 ' + (np + 1) + ' 页', 700);
     }
     function finish(e) {
         clearTimeout(edgeT); edgeDir = 0;
-        if (!dr) return; const d = dr, t = d.on ? aim(e) : null; mark(null);
+        if (!dr) return; const d = dr, t = d.on ? aim(e) : null; mark(null); clearTimeout(d.t); d.el.classList.remove('hm-hold');
         if (!d.on) { dr = null; return; }
         d.el.classList.remove('hm-drag'); d.el.style.transform = ''; dr = null; commit(d, t);
     }
-    desk.addEventListener('pointerup', finish); desk.addEventListener('pointercancel', () => { if (dr) { dr.el.classList.remove('hm-drag'); dr.el.style.transform = ''; dr = null; mark(null); } });
+    desk.addEventListener('pointerup', finish); desk.addEventListener('touchmove', (e) => { if (dr && dr.held && e.cancelable) e.preventDefault(); }, { passive: false });
+    desk.addEventListener('pointercancel', () => { if (dr) { clearTimeout(dr.t); dr.el.classList.remove('hm-hold'); dr.el.classList.remove('hm-drag'); dr.el.style.transform = ''; dr = null; mark(null); } });
     function mergeInto(h, d, t) {
         const tid = t.el.dataset.app || t.el.dataset.fo, isFo = !!t.el.dataset.fo, pg = window.homePage || 0;
         h.items = h.items.filter(x => !(x.t === 'a' && x.id === d.id)); h.dock = h.dock.filter(x => x !== d.id); h.hidden = h.hidden.filter(x => x !== d.id);

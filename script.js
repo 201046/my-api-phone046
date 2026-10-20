@@ -133,7 +133,9 @@ let groupPickMode = 'create';
 let groupPickTargetId = null;
 let removeMode = false;
 
-const DEFAULT_KAO = '(´･ᴗ･)';
+const DEFAULT_KAO = '(´･ᴗ･)'; /* 仅作为旧数据的占位值保留；显示时一律换成线条头像 */
+const DEFAV = () => (window.LI ? LI('user') : '');
+const isDefKao = (t) => !t || t === DEFAULT_KAO || t === '(✿˘ᴗ˘)';
 const AI_KAO = '(✿˘ᴗ˘)';
 
 // ---------- 2. 工具函数 ----------
@@ -147,7 +149,7 @@ function escapeHtml(s) {
 }
 function avatarInner(data, text) {
     if (data) return '<img src="' + data + '" alt="" style="width:100%;height:100%;object-fit:cover;">';
-    return escapeHtml(text || DEFAULT_KAO);
+    return isDefKao(text) ? DEFAV() : escapeHtml(text);
 }
 function charAvatarInner(c) { return avatarInner(c && c.avatarData, c && c.avatar); }
 // 聊天详情里可以单独设置：备注名、TA 在这个聊天里的头像、我在这个聊天里的头像（只影响这个聊天，不动角色资料）
@@ -238,6 +240,9 @@ function getActiveCharId() {
     return id;
 }
 function setActiveCharId(id) { if (id) store.setItem('activeCharId', id); }
+// 查手机 / 互动里 TA 的「反应」：默认只留在当前这个 APP 里；打开「同步到聊天记录」后才会写进微信
+function syncReactOn() { return store.getItem('syncReact') === '1'; }
+function pushReact(charId, msg) { if (syncReactOn()) pushHistory(charId, msg); }
 function getHistory(charId) { const c = getChar(charId); return (c && c.chatHistory) || []; }
 function pushHistory(charId, msg) {
     const chars = getChars();
@@ -245,6 +250,7 @@ function pushHistory(charId, msg) {
     if (!c) return;
     c.chatHistory = c.chatHistory || [];
     msg.ts = msg.ts || Date.now();
+    if ((msg.role === 'user' || msg.role === 'assistant') && msg.off === undefined && c.offline) msg.off = true; // 记下这条是线下模式说的，线上 / 线下的历史互不混用
     if (msg.read === undefined && (msg.role === 'user' || msg.role === 'assistant')) msg.read = msg.role === 'user' ? false : (charId === currentChatCharId && !currentGroupId && chatRoomOpen());
     c.chatHistory.push(msg);
     saveChars(chars);
@@ -416,7 +422,7 @@ function _relLum(c) { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.
 function _contrast(a, b) { const x = _relLum(a), y = _relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 function _mix(a, b, p) { return [0, 1, 2].map(i => a[i] * (1 - p) + b[i] * p); }
 function _chatBgColor() {
-    const o = chatOwner && chatOwner(), v = (o && o.bg) || store.getItem('chatBgAll') || '', dim = (parseInt(store.getItem('chatBgDim') || '0', 10) || 0) / 100;
+    const o = chatOwner && chatOwner(), v = effBg(o), dim = (parseInt(store.getItem('chatBgDim') || '0', 10) || 0) / 100;
     let c = null;
     if (v) {
         const pr = CHAT_BG_PRESETS.find(x => x[0] === v);
@@ -804,7 +810,7 @@ const readText = (r) => r ? '已读' : '未读';
 function appendMessage(text, className, customAvatar, isHtml, senderName, ts, read) {
     const chatBox = document.getElementById('chatBox');
     if (!chatBox) return null;
-    let avatarHTML = className === 'ai-message' ? (customAvatar || escapeHtml(AI_KAO)) : (customAvatar || myChatAvatarInner());
+    let avatarHTML = className === 'ai-message' ? (customAvatar || DEFAV()) : (customAvatar || myChatAvatarInner());
     const now = ts ? new Date(ts) : new Date();
     const timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
     if (read === undefined) read = className === 'ai-message';
@@ -818,6 +824,7 @@ function appendMessage(text, className, customAvatar, isHtml, senderName, ts, re
     chatBox.scrollTop = chatBox.scrollHeight;
     return msgDiv;
 }
+function typingBubble() { const el = appendMessage('正在输入...', 'ai-message', currentAiAvatarHTML()); if (el) el.classList.add('typing-ph'); return el; } // 占位气泡：不显示时间和「已读」
 function appendSystemMessage(text) {
     const chatBox = document.getElementById('chatBox');
     if (!chatBox) return null;
@@ -947,7 +954,7 @@ async function sendLocation() {
     if (!ensureChatTarget()) return;
     const place = await uiPrompt('发送你所在的位置：', '星光广场 3 号街');
     if (!place) return;
-    const html = '<div class="msg-card card-location"><span class="mc-ic">(・∀・)</span><div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">' + escapeHtml(place) + '</div></div></div>';
+    const html = '<div class="msg-card card-location"><span class="mc-ic">' + LI('pin') + '</span><div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">' + escapeHtml(place) + '</div></div></div>';
     appendCardMessage('user-message', html, true);
     closeAttachPanel();
     if (currentGroupId) { pushGroupHistory(currentGroupId, { role: 'user', content: '[位置]' + place }); groupReply(currentGroupId, null); }
@@ -985,7 +992,7 @@ function confirmTransfer() {
     const note = document.getElementById('transferNote').value.trim();
     const charId = currentChatCharId;
     closeMoney();
-    const html = '<div class="msg-card card-transfer"><span class="mc-ic">(¥ᴗ¥)</span><div class="mc-body"><div class="mc-t1">¥' + amt.toFixed(2) + '</div><div class="mc-t2">' + (note ? escapeHtml(note) : '转账') + '</div></div></div>';
+    const html = '<div class="msg-card card-transfer"><span class="mc-ic">' + LI('transfer') + '</span><div class="mc-body"><div class="mc-t1">¥' + amt.toFixed(2) + '</div><div class="mc-t2">' + (note ? escapeHtml(note) : '转账') + '</div></div></div>';
     appendCardMessage('user-message', html, true);
     pushHistory(charId, { role: 'user', content: '[转账]¥' + amt.toFixed(2) + (note ? ' 说明：' + note : '') });
     bumpMood(charId, 6);
@@ -997,7 +1004,7 @@ function confirmRedPacket() {
     const note = document.getElementById('redPacketNote').value.trim() || '恭喜发财，大吉大利';
     const charId = currentChatCharId;
     closeMoney();
-    const html = '<div class="msg-card card-redpacket"><span class="mc-ic">(ﾉ´ヮ`)</span><div class="mc-body"><div class="mc-t1">' + escapeHtml(note) + '</div><div class="mc-t2">领取红包</div></div></div>';
+    const html = '<div class="msg-card card-redpacket"><span class="mc-ic">' + LI('redpacket') + '</span><div class="mc-body"><div class="mc-t1">' + escapeHtml(note) + '</div><div class="mc-t2">领取红包</div></div></div>';
     appendCardMessage('user-message', html, true);
     pushHistory(charId, { role: 'user', content: '[红包]' + note + ' ¥' + amt.toFixed(2) });
     bumpMood(charId, 8);
@@ -1072,6 +1079,8 @@ function stampHistory(hist) {
         return { role: m.role, content: content };
     });
 }
+// 带多少条原话给 TA：至少 30 条；还没被整理进长期记忆的更早几条也一起带上（最多 70 条），这样「摘要」和「原话」之间不会有一段被漏掉
+function memWindow(c, len) { const up = Math.min((c && c.memory && c.memory.upTo) || 0, (c && c.chatHistory || []).length), un = (c && c.chatHistory || []).length - up + 4; return Math.max(30, Math.min(70, un)); }
 function buildChatMessages(userMessage, useHistory, charId, opts) {
     opts = opts || {};
     const id = charId || getActiveCharId();
@@ -1085,13 +1094,20 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (off) systemContent += OFFLINE_RULES;
     else if (opts.chat && getBool('chatSplit', true)) systemContent += SPLIT_HINT;
     if (!off) systemContent += ONLINE_RULES + personaTail(char);
+    if (!off && opts.chat && window.XThought && XThought.on()) systemContent += XThought.rule();
+    if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】只发微信式的短消息，不要写场景、动作、神态描写，不要沿用之前线下叙述的文风。';
     if (char) { systemContent += (trustOn() ? TRUST_RULES : '') + timeTail(); try { if (window.langRule) systemContent += window.langRule(); } catch (e) { } }
     let msgs = [];
     if (useHistory && char) {
-        let hist = (char.chatHistory || []).filter(m => m.role === 'user' || m.role === 'assistant');
+        const allH = (char.chatHistory || []).filter(m => m.role === 'user' || m.role === 'assistant');
+        // 线上 / 线下的历史分开带：否则长叙述会带偏线上聊天，短消息又会让线下写成「发信息」。旧消息没有标记，按长度推断
+        const modeOf = (m) => m.off !== undefined ? !!m.off : ((String(m.content || '').length > 110 || (String(m.content || '').length > 55 && /[「」]/.test(String(m.content || '')))) && !/^\[(?:语音|图片|表情包)/.test(String(m.content || '')));
+        let hist = allH.filter(m => modeOf(m) === off);
+        const other = allH.filter(m => modeOf(m) !== off).slice(-4);
+        if (other.length) systemContent += '\n\n【另一种模式里刚发生的事（只当背景，不要模仿它的文体）】' + other.map(m => (m.role === 'user' ? '我' : '你') + '：' + String(m.content).replace(/\s+/g, ' ').slice(0, 90)).join(' / ');
         const last = hist[hist.length - 1];
         if (last && last.role === 'user' && last.content === userMessage && !last.recalled) hist = hist.slice(0, -1);
-        msgs = stampHistory(hist.slice(-30));
+        msgs = stampHistory(hist.slice(-memWindow(char, hist.length)));
     }
     if (opts.image) msgs.push({ role: 'user', content: [{ type: 'text', text: userMessage }, { type: 'image_url', image_url: { url: opts.image } }] });
     else msgs.push({ role: 'user', content: (opts.quote ? '（引用' + (opts.quote.w === 'me' ? '我' : '你') + '之前说的「' + opts.quote.t + '」）' : '') + userMessage });
@@ -1166,6 +1182,7 @@ async function chatReply(charId, prompt, opts) {
     const here = () => charId === currentChatCharId && !currentGroupId;
     // 线上聊天：去掉括号/星号动作描写；[语音:...] 单独成行
     const segsOf = (t) => {
+        if (window.XThought) t = XThought.strip(t); // 心声标签不当正文显示
         if (isOffline(getChar(charId))) return splitSegments(t, split);
         let x = String(t == null ? '' : t).replace(/([\[［【]\s*(?:语音|voice)\s*[:：][^\]］】\n]*[\]］】])/gi, '\n$1\n');
         if (window.ChatX) x = ChatX.stripActions(x);
@@ -1176,9 +1193,9 @@ async function chatReply(charId, prompt, opts) {
     const aiOpts = { chat: true, signal: controller.signal, image: opts.image || null, quote: opts.quote || null };
     const bubbles = [];
     setTimeout(() => markUserRead(charId, false), 700);
-    if (here()) bubbles.push(appendMessage('正在输入...', 'ai-message', currentAiAvatarHTML()));
+    if (here()) bubbles.push(typingBubble());
     let full = '';
-    const setText = (el, t) => { const b = el.querySelector('.bubble'); if (!b) return; if (window.ChatX) t = ChatX.live(t); const st = stickerOf(t); if (st) { b.className = 'bubble ' + (st.face ? 'sticker-face' : 'sticker-img'); b.innerHTML = st.face ? escapeHtml(st.face) : '<img src="' + st.data + '">'; } else b.innerHTML = escapeHtml(t).replace(/\n/g, '<br>'); };
+    const setText = (el, t) => { const b = el.querySelector('.bubble'); if (!b) return; el.classList.remove('typing-ph'); if (window.ChatX) t = ChatX.live(t); const st = stickerOf(t); if (st) { b.className = 'bubble ' + (st.face ? 'sticker-face' : 'sticker-img'); b.innerHTML = st.face ? escapeHtml(st.face) : '<img src="' + st.data + '">'; } else b.innerHTML = escapeHtml(t).replace(/\n/g, '<br>'); };
     let needRender = false;
     const histMsg = (seg) => {
         const X = window.ChatX, qm = X ? X.splitQuote(seg, charId) : null, body = qm ? qm.text : seg, gm = X ? X.imgTag(body) : null;
@@ -1218,7 +1235,7 @@ async function chatReply(charId, prompt, opts) {
                 if (idxs[i] < 0) continue;
                 if (controller.signal.aborted || !here()) { needRender = true; break; }
                 if (shown > 0) {
-                    if (!bubbles[i] || !bubbles[i].isConnected) bubbles[i] = appendMessage('正在输入...', 'ai-message', currentAiAvatarHTML());
+                    if (!bubbles[i] || !bubbles[i].isConnected) bubbles[i] = typingBubble();
                     const cb = document.getElementById('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
                     await sleep(replyPaceMs(segs[i]));
                     if (controller.signal.aborted || !here()) { needRender = true; break; }
@@ -1245,7 +1262,7 @@ async function chatReply(charId, prompt, opts) {
             const segs = segsOf(full);
             if (!segs.length) throw new Error('没有收到回复');
             if (paced) await finishPaced(segs); else finish(segs);
-            ok = true;
+            ok = true; if (window.XThought) XThought.attach(charId, full);
         } else {
             const reply = await askAI(prompt, true, charId, aiOpts);
             const segs = segsOf(reply);
@@ -1258,7 +1275,7 @@ async function chatReply(charId, prompt, opts) {
                 if (here()) { const el = ensureBubble(i, segs[i]); setText(el, segs[i]); el.dataset.idx = idx; }
             }
             if (needRender && here()) renderChatMessages();
-            ok = true;
+            ok = true; if (window.XThought) XThought.attach(charId, reply);
         }
     } catch (error) {
         const partial = segsOf(full);
@@ -1281,9 +1298,9 @@ function histCardHtml(m) {
     if (m.gen && window.ChatX) return ChatX.genHtml(m);
     if (/^\[表情包:/.test(c) && (m.face || m.img)) return stickerBubbleHtml(m.face ? { face: m.face } : { data: m.img });
     if (m.img && /^\[(图片|表情包)\]/.test(c)) return '<div class="bubble"><img src="' + m.img + '" style="max-width:' + (c.indexOf('表情') > 0 ? 120 : 150) + 'px;border-radius:8px;display:block;"></div>';
-    if ((r = /^\[转账\]¥([\d.]+)(?: 说明：([\s\S]*))?$/.exec(c))) return '<div class="msg-card card-transfer"><span class="mc-ic">(¥ᴗ¥)</span><div class="mc-body"><div class="mc-t1">¥' + escapeHtml(r[1]) + '</div><div class="mc-t2">' + (r[2] ? escapeHtml(r[2]) : '转账') + '</div></div></div>';
-    if ((r = /^\[红包\]([\s\S]*) ¥([\d.]+)$/.exec(c))) return '<div class="msg-card card-redpacket"><span class="mc-ic">(ﾉ´ヮ`)</span><div class="mc-body"><div class="mc-t1">' + escapeHtml(r[1]) + '</div><div class="mc-t2">领取红包</div></div></div>';
-    if ((r = /^\[(?:位置分享|位置)\]([\s\S]*)$/.exec(c))) return '<div class="msg-card card-location"><span class="mc-ic">(・∀・)</span><div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">' + escapeHtml(r[1]) + '</div></div></div>';
+    if ((r = /^\[转账\]¥([\d.]+)(?: 说明：([\s\S]*))?$/.exec(c))) return '<div class="msg-card card-transfer"><span class="mc-ic">' + LI('transfer') + '</span><div class="mc-body"><div class="mc-t1">¥' + escapeHtml(r[1]) + '</div><div class="mc-t2">' + (r[2] ? escapeHtml(r[2]) : '转账') + '</div></div></div>';
+    if ((r = /^\[红包\]([\s\S]*) ¥([\d.]+)$/.exec(c))) return '<div class="msg-card card-redpacket"><span class="mc-ic">' + LI('redpacket') + '</span><div class="mc-body"><div class="mc-t1">' + escapeHtml(r[1]) + '</div><div class="mc-t2">领取红包</div></div></div>';
+    if ((r = /^\[(?:位置分享|位置)\]([\s\S]*)$/.exec(c))) return '<div class="msg-card card-location"><span class="mc-ic">' + LI('pin') + '</span><div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">' + escapeHtml(r[1]) + '</div></div></div>';
     if ((r = /^\[(?:语音消息|语音)\]([\s\S]*)$/.exec(c))) {
         const secs = Math.max(1, Math.min(60, Math.round(r[1].length / 3)));
         return '<div class="bubble card-voice" data-text="' + escapeHtml(r[1]) + '" onclick="toggleVoiceText(this)"><span class="voice-wave"><i></i><i></i><i></i><i></i></span> ' + secs + '"</div>';
@@ -1311,6 +1328,7 @@ function renderHistMsg(m, avatarHtml, speaker) {
     else { const isImg = /<\s*img/i.test(content); el = appendMessage(content, cls, isUser ? null : avatarHtml, isImg, speaker || null, m.ts, rd); }
     if (m.quote && el && window.ChatX) ChatX.addQuote(el, m.quote);
     if (el && window.XTrans) XTrans.decorate(el, m);
+    if (el && m.thought && !isUser && window.XThought) XThought.decorate(el, m.thought);
     return el;
 }
 function renderChatMessages() {
@@ -1322,7 +1340,7 @@ function renderChatMessages() {
         (g.chatHistory || []).forEach((m, i) => {
             if (m.role === 'system') { appendSystemMessage(m.content); return; }
             const mem = byId[m.speakerId];
-            const el = renderHistMsg(m, mem ? charAvatarInner(mem) : escapeHtml(AI_KAO), m.speaker);
+            const el = renderHistMsg(m, mem ? charAvatarInner(mem) : DEFAV(), m.speaker);
             if (el) el.dataset.idx = i;
         });
     } else if (currentChatCharId) {
@@ -1464,7 +1482,7 @@ async function maybeSummarize(charId) {
     const hist = c.chatHistory || [], len = hist.length;
     const mem = c.memory || { text: '', upTo: 0 };
     const upTo = Math.min(mem.upTo || 0, len), target = len - 30;
-    if (target - upTo < 20) return;
+    if (target - upTo < 10) return;
     summarizing[charId] = true;
     try {
         const chunk = hist.slice(upTo, target).filter(m => m.role === 'user' || m.role === 'assistant').map(m => (m.role === 'user' ? '我' : c.name) + '：' + String(m.content)).join('\n');
@@ -1524,7 +1542,7 @@ function renderContacts() {
     if (!list) return;
     const characters = getChars();
     const groups = getGroups();
-    if (!characters.length && !groups.length) { list.innerHTML = '<p style="color:#999;padding:14px;">还没有角色，点下方按钮添加 (｡･ω･｡)ﾉ</p>'; return; }
+    if (!characters.length && !groups.length) { list.innerHTML = '<p style="color:#999;padding:14px;">还没有角色，点下方按钮添加</p>'; return; }
     let html = '';
     if (groups.length) {
         html += '<div class="list-title">群聊 (' + groups.length + ')</div>';
@@ -1552,7 +1570,7 @@ function renderChatList() {
     if (!list) return;
     const characters = getChars();
     const groups = getGroups();
-    if (!characters.length && !groups.length) { list.innerHTML = '<p style="padding:20px;color:#999;">还没有角色，去通讯录添加一个吧 (｡･ω･｡)ﾉ</p>'; return; }
+    if (!characters.length && !groups.length) { list.innerHTML = '<p style="padding:20px;color:#999;">还没有角色，去通讯录添加一个吧</p>'; return; }
     const items = [];
     characters.forEach(c => {
         const h = c.chatHistory || [];
@@ -1810,7 +1828,7 @@ on('autoCharPostBtn', 'click', async () => {
         saveMoments(moments);
         renderMomentsFeed();
     } catch (error) { uiAlert('出错了：' + error.message); }
-    btn.textContent = '让TA自己发一条动态 (๑•̀ㅂ•́)ﻭ';
+    btn.textContent = '让TA自己发一条动态';
 });
 
 function renderMomentsFeed() {
@@ -1821,10 +1839,10 @@ function renderMomentsFeed() {
     const moments = allMoments.filter(m => blockedIds.indexOf(m.author) < 0);
     const orphans = allMoments.filter(m => m.author !== 'user' && charIds.indexOf(m.author) < 0).length;
     const orphanTip = orphans ? '<div class="moment-orphan"><span>有 ' + orphans + ' 条动态来自已删除的角色</span><button class="btn-small" data-mclean="1">一键清理</button></div>' : '';
-    if (!moments.length) { box.innerHTML = orphanTip + '<p class="empty-tip">还没有朋友圈动态，发一条试试 (｡･ω･｡)ﾉ</p>'; return; }
+    if (!moments.length) { box.innerHTML = orphanTip + '<p class="empty-tip">还没有朋友圈动态，发一条试试</p>'; return; }
     box.innerHTML = orphanTip + moments.map(m => {
         const imgHTML = m.image ? '<img src="' + m.image + '" style="width:100%;border-radius:10px;margin-top:8px;">' : '';
-        const avatar = m.authorAvatar ? '<img src="' + m.authorAvatar + '" style="width:100%;height:100%;object-fit:cover;">' : escapeHtml(DEFAULT_KAO);
+        const avatar = m.authorAvatar ? '<img src="' + m.authorAvatar + '" style="width:100%;height:100%;object-fit:cover;">' : DEFAV();
         const timeAgo = agoText(m.ts);
         const likeHTML = m.likes.length ? '<div class="moment-likes">♡ ' + m.likes.map(n => escapeHtml(n)).join('、') + '</div>' : '';
         const commentsHTML = m.comments.map(c => '<div class="moment-comment"><b>' + escapeHtml(c.authorName) + '</b>：' + escapeHtml(c.text) + '</div>').join('');
@@ -2019,22 +2037,22 @@ on('charAvatarFileInput', 'change', (e) => {
 
 // ---------- 16. 外卖 ----------
 const merchants = [
-    { cat: '美食', name: '小杨生煎', desc: '多人评价分量足', price: '6.9', img: '(｡•ᴗ•)' },
-    { cat: '美食', name: '临榆琵琶腿', desc: '好评率100%', price: '12.99', img: '(´ ∀ `)' },
-    { cat: '团购', name: '龍歌自助小火锅', desc: '秋日造物 4.9折', price: '28.8', img: '(✿˘ᴗ˘)' },
-    { cat: '美食', name: '肯德基', desc: '疯狂星期四', price: '9.9', img: '(´･ᴗ･)' },
-    { cat: '美食', name: '麦当劳', desc: '随心配 1+1', price: '13.9', img: '(｡•̀ᴗ-)' },
-    { cat: '美食', name: '喜茶', desc: '真茶真果真味道', price: '15', img: '(ﾉ´ヮ`)' },
+    { cat: '美食', name: '小杨生煎', desc: '多人评价分量足', price: '6.9', img: LI('utensils') },
+    { cat: '美食', name: '临榆琵琶腿', desc: '好评率100%', price: '12.99', img: LI('utensils') },
+    { cat: '团购', name: '龍歌自助小火锅', desc: '秋日造物 4.9折', price: '28.8', img: LI('utensils') },
+    { cat: '美食', name: '肯德基', desc: '疯狂星期四', price: '9.9', img: LI('utensils') },
+    { cat: '美食', name: '麦当劳', desc: '随心配 1+1', price: '13.9', img: LI('utensils') },
+    { cat: '美食', name: '喜茶', desc: '真茶真果真味道', price: '15', img: LI('cup') },
     { cat: '美食', name: '蜜雪冰城', desc: '你爱我我爱你', price: '4', img: '(＾▽＾)' },
-    { cat: '美食', name: '杨国福麻辣烫', desc: '骨汤麻辣烫', price: '20', img: '(ง˘ω˘)' },
-    { cat: '团购', name: '双人电影套餐', desc: '2张票+爆米花+可乐', price: '59', img: '(◍•ᴗ•◍)' },
-    { cat: '团购', name: '周末火锅双人餐', desc: '锅底+肥牛+蔬菜拼盘', price: '88', img: '(´▽`)' },
-    { cat: '闪购', name: '便利蜂', desc: '零食饮料 30分钟达', price: '3', img: '(｡･ω･｡)' },
+    { cat: '美食', name: '杨国福麻辣烫', desc: '骨汤麻辣烫', price: '20', img: LI('utensils') },
+    { cat: '团购', name: '双人电影套餐', desc: '2张票+爆米花+可乐', price: '59', img: LI('video') },
+    { cat: '团购', name: '周末火锅双人餐', desc: '锅底+肥牛+蔬菜拼盘', price: '88', img: LI('utensils') },
+    { cat: '闪购', name: '便利蜂', desc: '零食饮料 30分钟达', price: '3', img: LI('bag') },
     { cat: '闪购', name: '鲜花小铺', desc: '一束花，送给TA', price: '39', img: '(✿◠‿◠)' },
-    { cat: '买药', name: '大参林药房', desc: '感冒发烧常备药', price: '9.9', img: '(｡•́︿•̀｡)' },
-    { cat: '买药', name: '暖心药房', desc: '维生素 暖宝宝 退热贴', price: '6', img: '(｡•ᴗ•｡)' }
+    { cat: '买药', name: '大参林药房', desc: '感冒发烧常备药', price: '9.9', img: LI('pill') },
+    { cat: '买药', name: '暖心药房', desc: '维生素 暖宝宝 退热贴', price: '6', img: LI('pill') }
 ];
-const FOOD_KAO = ['(´ ∀ `)','(｡•ᴗ•)','(✿˘ᴗ˘)','(´･ᴗ･)'];
+const FOOD_KAO = [LI('utensils'), LI('cup'), LI('utensils'), LI('bag')];
 function dish(name, price, sales, i) { return { name, price, sales, img: FOOD_KAO[i % FOOD_KAO.length] }; }
 function dishes(arr) { return arr.map((d, i) => dish(d[0], d[1], d[2], i)); }
 const menuData = {
@@ -2118,20 +2136,20 @@ async function placeOrder(item, price) {
 
 // ---------- 17. 淘宝 ----------
 const products = [
-    { id: 1, title: '2025新款冬季加厚羽绒服', price: 169.2, sales: '300+', img: '(✿˘ᴗ˘)', tag: '补贴' },
-    { id: 2, title: '卡通冬季可反戴贝雷帽', price: 36.7, sales: '200+', img: '(´･ᴗ･)', tag: '热销' },
-    { id: 3, title: '日系复古格纹围巾', price: 29.9, sales: '500+', img: '(｡•ᴗ•)', tag: '新品' },
+    { id: 1, title: '2025新款冬季加厚羽绒服', price: 169.2, sales: '300+', img: LI('bag'), tag: '补贴' },
+    { id: 2, title: '卡通冬季可反戴贝雷帽', price: 36.7, sales: '200+', img: LI('bag'), tag: '热销' },
+    { id: 3, title: '日系复古格纹围巾', price: 29.9, sales: '500+', img: LI('bag'), tag: '新品' },
     { id: 4, title: '韩版宽松加绒卫衣', price: 89.0, sales: '1.2万+', img: '(＾▽＾)', tag: '包邮' },
-    { id: 5, title: '高腰显瘦直筒牛仔裤', price: 119.0, sales: '8000+', img: '(´ ∀ `)', tag: '热卖' },
-    { id: 6, title: '可爱毛绒小熊斜挎包', price: 45.0, sales: '3000+', img: '(ﾉ´ヮ`)', tag: '热销' }
+    { id: 5, title: '高腰显瘦直筒牛仔裤', price: 119.0, sales: '8000+', img: LI('bag'), tag: '热卖' },
+    { id: 6, title: '可爱毛绒小熊斜挎包', price: 45.0, sales: '3000+', img: LI('bag'), tag: '热销' }
 ];
 const gifts = [
     { id: 101, title: '浪漫玫瑰花束（11朵）', price: 99, sales: '520+', img: '(づ￣ ³￣)づ', tag: '浪漫' },
-    { id: 102, title: '情侣手链一对', price: 128, sales: '1314+', img: '(✿˘ᴗ˘)', tag: '情侣' },
-    { id: 103, title: '星空投影灯', price: 79, sales: '2000+', img: '(｡•̀ᴗ-)', tag: '氛围' },
-    { id: 104, title: '定制相册书', price: 59, sales: '800+', img: '(´･ᴗ･)', tag: '回忆' },
+    { id: 102, title: '情侣手链一对', price: 128, sales: '1314+', img: LI('heart'), tag: '情侣' },
+    { id: 103, title: '星空投影灯', price: 79, sales: '2000+', img: LI('sun'), tag: '氛围' },
+    { id: 104, title: '定制相册书', price: 59, sales: '800+', img: LI('book'), tag: '回忆' },
     { id: 105, title: '毛绒小熊玩偶', price: 69, sales: '3000+', img: '(＾▽＾)', tag: '抱抱' },
-    { id: 106, title: '香薰蜡烛礼盒', price: 49, sales: '1500+', img: '(´ ∀ `)', tag: '温柔' }
+    { id: 106, title: '香薰蜡烛礼盒', price: 49, sales: '1500+', img: LI('gift'), tag: '温柔' }
 ];
 function backToShopping() {
     document.getElementById('productDetail').classList.add('hidden');
@@ -2166,7 +2184,7 @@ function showProductDetail(id, source) {
     const isGift = source === 'giftList';
     const p = (isGift ? gifts : products).find(item => item.id === id);
     if (!p) return;
-    detail.innerHTML = '<div class="product-detail-img">' + p.img + '</div><div class="product-detail-title">' + p.title + '</div><div class="product-detail-price">¥' + p.price + '</div><div class="product-detail-desc"><div><span class="product-tag">' + p.tag + '</span> 已售 ' + p.sales + '</div><br><div>' + (isGift ? '送给TA一定会很开心 (๑´ᵕ`๑)' : '面料舒适，做工精细') + '</div></div><button class="product-detail-btn" id="buyNowBtn">' + (isGift ? '买下送给TA (๑´ᵕ`๑)' : '立即购买') + '</button>';
+    detail.innerHTML = '<div class="product-detail-img">' + p.img + '</div><div class="product-detail-title">' + p.title + '</div><div class="product-detail-price">¥' + p.price + '</div><div class="product-detail-desc"><div><span class="product-tag">' + p.tag + '</span> 已售 ' + p.sales + '</div><br><div>' + (isGift ? '送给TA一定会很开心' : '面料舒适，做工精细') + '</div></div><button class="product-detail-btn" id="buyNowBtn">' + (isGift ? '买下送给TA' : '立即购买') + '</button>';
     document.getElementById('buyNowBtn').addEventListener('click', () => { if (isGift) buyGift(p.title, p.price); else buyProduct(p.title, p.price); });
 }
 async function buyProduct(name, price) {
@@ -2184,7 +2202,7 @@ async function buyGift(name, price) {
     detail.innerHTML = '<div class="product-detail-desc" style="text-align:center;padding-top:100px;">正在为TA下单...</div>';
     try {
         const reply = await askAI("【方向：我（用户）买礼物送给你，你是收礼物的人】我给你买了一份礼物：" + name + "，花了" + price + "元。请你以角色身份，完全按你自己的性格和习惯，自然地表达收到礼物的反应（不要套用常见的嘴硬/害羞模板，每次说法都不一样）。直接输出即可。", true);
-        detail.innerHTML = '<div class="product-detail-desc" style="text-align:center;padding-top:60px;"><div style="font-size:24px;">(๑´ᵕ`๑)</div><p style="font-weight:600;margin:15px 0;">礼物已送达！</p><p style="color:var(--text-sub);font-size:12px;margin-bottom:6px;">' + escapeHtml(activeCharName()) + '</p><p>' + escapeHtml(reply) + '</p><button class="product-detail-btn" style="margin-top:20px;" onclick="backToShopping()">继续逛逛</button></div>';
+        detail.innerHTML = '<div class="product-detail-desc" style="text-align:center;padding-top:60px;"><div style="font-size:30px;">' + LI('gift') + '</div><p style="font-weight:600;margin:15px 0;">礼物已送达！</p><p style="color:var(--text-sub);font-size:12px;margin-bottom:6px;">' + escapeHtml(activeCharName()) + '</p><p>' + escapeHtml(reply) + '</p><button class="product-detail-btn" style="margin-top:20px;" onclick="backToShopping()">继续逛逛</button></div>';
     } catch (error) { detail.innerHTML = '<div style="text-align:center;padding-top:100px;">出错了：' + escapeHtml(error.message) + '</div>'; }
 }
 
@@ -2221,7 +2239,7 @@ async function peekKnowReact(id, c, label, reply, box) {
     if (!API_KEY) return;
     try {
         const r = oneLine(await callPersona(id, '我刚刚当着你的面翻看了你手机里的' + label.replace(/^TA的/, '') + '（我看到的内容：' + String(reply).slice(0, 200) + '）。请你以角色本人的口吻反应：可以害羞、嘴硬、吃醋、无奈或大方，取决于你的性格和内容；口语，1~2句，不超过50字；只输出这句话。', 1.0));
-        if (!r) return; pushHistory(id, { role: 'assistant', content: r }); renderChatList();
+        if (!r) return; pushReact(id, { role: 'assistant', content: r }); if (syncReactOn()) renderChatList();
         const k = box && box.querySelector('.pk-know'); if (k) k.innerHTML = '<div class="td-react"><div class="bub-av">' + escapeHtml(c.name.slice(0, 1)) + '</div><div class="bub">' + escapeHtml(r) + '</div></div>';
     } catch (e) {}
 }
@@ -2317,7 +2335,7 @@ function refreshIntimatePanel() {
     const fill = document.getElementById('intimateFill');
     const pts = document.getElementById('intimatePts');
     if (!c) {
-        if (av) av.innerHTML = DEFAULT_KAO;
+        if (av) av.innerHTML = DEFAV();
         if (nm) nm.textContent = '--';
         if (lv) lv.textContent = '';
         return;
@@ -2356,14 +2374,14 @@ document.querySelectorAll('.intimate-btn').forEach(btn => {
 
 // ---------- 19b. 全屏亲密互动 ----------
 const IF_ACTIONS = [
-    { key: 'hug', label: '抱抱', ic: '(つ˵•́ ᴗ•̀˵)つ' },
-    { key: 'kiss', label: '亲亲', ic: '(づ￣ ³￣)づ' },
-    { key: 'headpat', label: '摸头', ic: '(´･ω･)ﾉ' },
-    { key: 'hold_hand', label: '牵手', ic: '(੭˵•̀ᴗ•̀)੭' },
-    { key: 'stare', label: '对视', ic: '(｡･ v ･｡)' },
-    { key: 'whisper', label: '耳语', ic: '(・ω・)ﾉ' },
-    { key: 'lap_pillow', label: '膝枕', ic: '(´ ∀ `)' },
-    { key: 'forehead_kiss', label: '额吻', ic: '(˘ ³˘)♡' }
+    { key: 'hug', label: '抱抱', ic: LI('heart') },
+    { key: 'kiss', label: '亲亲', ic: LI('heart') },
+    { key: 'headpat', label: '摸头', ic: LI('hand') },
+    { key: 'hold_hand', label: '牵手', ic: LI('users') },
+    { key: 'stare', label: '对视', ic: LI('eye') },
+    { key: 'whisper', label: '耳语', ic: LI('mic') },
+    { key: 'lap_pillow', label: '膝枕', ic: LI('moon') },
+    { key: 'forehead_kiss', label: '额吻', ic: LI('heart') }
 ];
 function openIntimateFull() {
     const id = getActiveCharId();
@@ -2373,7 +2391,7 @@ function openIntimateFull() {
     document.getElementById('ifAvatar').innerHTML = charAvatarInner(c);
     const lvl = intimacyLevel(getIntimacy(id));
     document.getElementById('ifHeartLabel').textContent = '♡ Lv.' + lvl.lv;
-    document.getElementById('ifReply').textContent = '靠近 ' + c.name + '，做点什么吧 (๑´ᵕ`๑)';
+    document.getElementById('ifReply').textContent = '靠近 ' + c.name + '，做点什么吧';
     const box = document.getElementById('ifActions');
     box.innerHTML = IF_ACTIONS.map(a => '<button class="if-act-btn" data-ifact="' + a.key + '"><span class="if-act-ic">' + a.ic + '</span><span>' + a.label + '</span></button>').join('');
     document.getElementById('intimateFull').classList.remove('hidden');
@@ -2427,12 +2445,12 @@ function gamesCharCheck() {
 async function openTruthDare() {
     const id = gamesCharCheck(); if (!id) return;
     const box = document.getElementById('gamesContent');
-    box.innerHTML = '<div class="game-qa"><div class="game-q">抽取中... (｡•̀ᴗ-)✧</div></div>';
+    box.innerHTML = '<div class="game-qa"><div class="game-q">抽取中...</div></div>';
     try {
         const text = await callPersona(id, '我们在玩真心话大冒险。请你出一道题给我。输出JSON：{"type":"真心话或大冒险","title":"题目内容"}。题目要暧昧甜蜜、适度亲密、有恋人之间的心动感，但保持温馨不露骨。', 1.0);
         const j = parseJSONLoose(text) || { type: '真心话', title: oneLine(text) };
         box.innerHTML = '<div class="game-qa"><div class="tag">' + escapeHtml(j.type || '真心话') + '</div><div class="game-q" style="margin-top:10px;">' + escapeHtml(j.title || '') + '</div>' +
-            '<div class="game-opts"><div class="game-opt" onclick="tdAnswer(true)">我接受，回答TA (๑•̀ㅂ•́)</div><div class="game-opt" onclick="openTruthDare()">换一题</div></div><div class="game-result" id="tdResult" style="display:none;"></div></div>';
+            '<div class="game-opts"><div class="game-opt" onclick="tdAnswer(true)">我接受，回答TA</div><div class="game-opt" onclick="openTruthDare()">换一题</div></div><div class="game-result" id="tdResult" style="display:none;"></div></div>';
         box._td = j;
     } catch (e) { box.innerHTML = '<div class="game-qa"><div class="game-q">出错了：' + escapeHtml(e.message) + '</div></div>'; }
 }
@@ -2467,7 +2485,7 @@ async function tdAnswer(accepted) {
 async function openTacitQuiz() {
     const id = gamesCharCheck(); if (!id) return;
     const box = document.getElementById('gamesContent');
-    box.innerHTML = '<div class="game-qa"><div class="game-q">TA在出题... (๑˃̵ᴗ˂̵)</div></div>';
+    box.innerHTML = '<div class="game-qa"><div class="game-q">TA在出题...</div></div>';
     try {
         const text = await callPersona(id, '我们玩默契问答。出一道关于你（角色）的四选一问题，看我懂不懂你。输出JSON：{"q":"问题","options":["A","B","C","D"],"answer":0,"reason":"正确答案的小说明"}。answer是正确选项的下标(0-3)。', 0.9);
         const j = parseJSONLoose(text);
@@ -2488,7 +2506,7 @@ async function tacitPick(i) {
     const correct = i === j.answer;
     const res = document.getElementById('quizResult');
     res.style.display = 'block';
-    res.textContent = correct ? '猜对啦，你好懂TA (๑´ᵕ`๑)' : 'TA在偷偷反应...';
+    res.textContent = correct ? '猜对啦，你好懂TA' : 'TA在偷偷反应...';
     try {
         const text = await callPersona(id, '默契问答。问题「' + j.q + '」，正确答案是「' + (j.options[j.answer] || '') + '」。我选了「' + (j.options[i] || '') + '」，' + (correct ? '我答对了' : '我答错了') + '。请以角色身份甜蜜回应我这次的默契程度。', 1.0);
         res.textContent = (correct ? '✓ 答对啦！\n' : '✗ 差一点～\n') + text;
@@ -2544,7 +2562,7 @@ async function callSpeak(preset) {
 function toggleMute() {
     callState.muted = !callState.muted;
     const ic = document.getElementById('muteIcon');
-    if (ic) ic.textContent = callState.muted ? '(-_-)' : '(・ω・)';
+    if (ic) ic.innerHTML = LI(callState.muted ? 'mutemic' : 'mic');
 }
 function endCall() {
     clearTimeout(callState.answerTimer);
@@ -2943,7 +2961,7 @@ async function groupReply(gid, nudge) {
         for (const l of lines) {
             if (window.ChatX) { l.text = ChatX.stripActions(l.text).trim(); if (!l.text) continue; }
             pushGroupHistory(gid, { role: 'assistant', speakerId: l.charId, speaker: l.name, content: l.text });
-            if (currentGroupId === gid) { const gel = appendMessage(l.text, 'ai-message', byId[l.charId] ? charAvatarInner(byId[l.charId]) : escapeHtml(AI_KAO), false, l.name); if (gel) gel.dataset.idx = (getGroup(gid).chatHistory || []).length - 1; await sleep(450 + Math.min(1400, l.text.length * 35)); }
+            if (currentGroupId === gid) { const gel = appendMessage(l.text, 'ai-message', byId[l.charId] ? charAvatarInner(byId[l.charId]) : DEFAV(), false, l.name); if (gel) gel.dataset.idx = (getGroup(gid).chatHistory || []).length - 1; await sleep(450 + Math.min(1400, l.text.length * 35)); }
         }
     } catch (error) { if (typing) typing.remove(); if (currentGroupId === gid) appendSystemMessage('出错了：' + error.message); }
 }
@@ -3188,6 +3206,7 @@ function contextTail(c) {
     const nb = (c.notebook || []).slice(0, 10).map(n => n.fact);
     if (nb.length) t += '\n【记得关于我的事】' + nb.join('；');
     if (c.memory && c.memory.text) t += '\n【长期记忆（更早聊天的摘要）】' + c.memory.text;
+    try { const cm = (c.callMemo || []).slice(-4).map(m => '- ' + agoText(m.ts) + '，通话' + Math.max(1, Math.round((m.secs || 0) / 60)) + '分钟：' + m.text).join('\n'); if (cm) t += '\n【我们最近打过电话（通话里聊的内容你记得）】\n' + cm; } catch (e) { }
     const act = recentActivityText(c);
     if (act) t += '\n【最近发生的事（读法：「我」=用户，「你」=你自己；方括号里写明了谁对谁做的，不要搞反）】\n' + act;
     try { t += lifeContext(c); } catch (e) {}
@@ -3345,7 +3364,7 @@ function refreshMcp() {
     const av = $('mcpAvatar'), nm = $('mcpName'), sl = $('mcpSlot'), hint = $('mcpCardHint');
     if (!av) return;
     if (!c) {
-        av.innerHTML = escapeHtml(DEFAULT_KAO);
+        av.innerHTML = DEFAV();
         nm.textContent = '还没有角色';
         sl.textContent = '';
         hint.textContent = '先去通讯录创建一个角色吧~';
@@ -4168,6 +4187,12 @@ function textToEntries(text, fallbackName) {
     const note = pre, cfg = settingsFromNote(pre);
     const titleLine = pre.split('\n').map(cleanTitle).filter(Boolean)[0] || '';
     const mk = (key, txt, extra) => Object.assign({ key: String(key || fallbackName).slice(0, 30), text: txt, keys: '', cat: '设定', note: note }, cfg, extra || {});
+    // 默认：整份文件 = 一条完整词条，不拆开（勾了「拆成多条」才按标签 / 标题拆）
+    if (store.getItem('wbSplit') !== '1') {
+        const firstHead = (/^\s*(?:#{1,4}\s+(.+?)|【([^】]{1,80})】|《([^》]{1,80})》)\s*$/m.exec(body) || []);
+        const nm = titleLine || (blocks.length === 1 ? attrOf(blocks[0].attrs, 'id') : '') || fallbackName || (firstHead[1] || firstHead[2] || firstHead[3] || '');
+        return [mk(nm, body.trim())];
+    }
     // 2) 正文是 XML 块：一个块 = 一条词条（不拆散里面的小标签，保证整条指令完整）
     if (blocks.length) {
         const rest = (body.slice(0, blocks[0].start) + ' ' + body.slice(blocks[blocks.length - 1].end)).trim();
@@ -4232,6 +4257,7 @@ async function parseWorldFile(file) {
     return [{ name: (ents.length === 1 && ents[0].note && ents[0].key) ? ents[0].key : base, data: { entries: ents } }];
 }
 on('wbImportBtn', 'click', () => $('wbImportFile').click());
+{ const c = $('wbSplitChk'); if (c) { c.checked = store.getItem('wbSplit') === '1'; c.addEventListener('change', () => store.setItem('wbSplit', c.checked ? '1' : '0')); } }
 on('wbImportFile', 'change', async (e) => {
     const fs = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (!fs.length) return;
     try {
@@ -4849,7 +4875,7 @@ function appBy(id) { return HOME_APPS.find(a => a.id === id); }
 function iconHtml(a, h, dock) {
     const c = h.icons[a.id] || {}, nm = c.name || a.name;
     let inner, style = '', cls = 'icon-bg ' + (c.img ? 'custom-img' : a.cls);
-    if (c.img) style = ' style="background-image:url(\'' + c.img + '\')"'; else if (!c.text && homeStyleOf('icon') !== 'color') inner = glyphSvg(a.id); else inner = escapeHtml(c.text || a.face);
+    if (c.img) style = ' style="background-image:url(\'' + c.img + '\')"'; else if (!c.text && homeStyleOf('icon') !== 'color') inner = glyphSvg(a.id); else inner = c.text ? escapeHtml(c.text) : glyphSvg(a.id);
     return '<div class="' + (dock ? 'dock-icon' : 'app-icon') + '" data-app="' + a.id + '"><div class="' + cls + '"' + style + '>' + (inner || '') + '</div><span>' + escapeHtml(nm) + '</span></div>';
 }
 function widgetHtml(w) {
@@ -4860,7 +4886,7 @@ function widgetHtml(w) {
         let days = null; if (c) { const L = lifeOf(c), x = L.days.find(d => /在一起/.test(d.name)); if (x) days = Math.max(1, dayNum(todayStr()) - dayNum(x.date) + 1); }
         let act = ''; if (c) { const L = lifeOf(c); if (L.plan && L.plan.date === todayStr()) { const cur = currentPlanItem(L.plan); if (cur) act = cur.e; } }
         const knot = '<svg class="us-string" viewBox="0 0 120 44" fill="none"><path class="us-arc" d="M2 30C26 2 94 2 118 30" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 6"/><path class="us-heart" d="M60 25.5s-8-4.7-8-10.4a4.5 4.5 0 0 1 8-2.4 4.5 4.5 0 0 1 8 2.4c0 5.7-8 10.4-8 10.4z"/></svg>';
-        body = '<i class="us-tape"></i><div class="us-row"><span class="us-av">' + myAvatarInner() + '</span>' + knot + '<span class="us-av">' + (c ? charAvatarInner(c) : escapeHtml(DEFAULT_KAO)) + '</span></div>' +
+        body = '<i class="us-tape"></i><div class="us-row"><span class="us-av">' + myAvatarInner() + '</span>' + knot + '<span class="us-av">' + (c ? charAvatarInner(c) : DEFAV()) + '</span></div>' +
             (c ? (days ? '<div class="us-days"><small>在一起第</small><b>' + days + '</b><small>天</small></div>' : '<div class="us-days us-set"><small>点我设置在一起的日子</small></div>') + '<div class="us-line">' + escapeHtml(c.name) + (act ? ' 此刻：' + escapeHtml(act) : ' · ' + escapeHtml(timeSlot().hint)) + '</div>' : '<div class="us-line">先去通讯录创建一个角色</div>');
     } else if (w.kind === 'music') {
         const n = window.tgNow ? window.tgNow() : null, on = !!(n && n.title);
@@ -4962,7 +4988,14 @@ function renderHomeEdit() {
     }).join('');
     $('homeAddWidgets').innerHTML = Object.keys(HOME_WIDGETS).map(k => '<button data-addw="' + k + '">＋ ' + HOME_WIDGETS[k] + '</button>').join('');
 }
-function homePickImage(cb, size) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { const f = inp.files[0]; if (f) readImageCompressed(f, cb, size || 512); }; inp.click(); }
+function homePickImage(cb, size) {
+    // 输入框必须挂在页面上：iPhone / 部分安卓浏览器对「游离的 input」不触发选择完成事件，会出现点了没反应
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+    document.body.appendChild(inp);
+    const done = () => setTimeout(() => { try { inp.remove(); } catch (e) { } }, 60000);
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) { try { readImageCompressed(f, (d) => { try { cb(d); } catch (e) { uiAlert('设置图片失败：' + e.message); } }, size || 512); } catch (e) { uiAlert('读取图片失败：' + e.message); } } try { inp.remove(); } catch (e) { } };
+    inp.click(); done();
+}
 on('homeEditList', 'click', async (e) => {
     const b = e.target.closest('button[data-he]'); if (!b) return; const h = getHome(), i = +b.dataset.i, it = h.items[i], act = b.dataset.he; if (!it) return;
     if (act === 'up' && i > 0) { h.items.splice(i - 1, 0, h.items.splice(i, 1)[0]); }
@@ -4985,7 +5018,7 @@ let _iconEditId = null, _iconDraft = null;
 function iconMeta(id) { const a = appBy(id); if (a) return a; const f = getHome().items.find(x => x.t === 'f' && x.id === id); return f ? { name: f.name || '文件夹', cls: 'fo-bg', face: '📁', _folder: true } : null; }
 function openIconEdit(id) {
     const h = getHome(), a = iconMeta(id); if (!a) return; _iconEditId = id; _iconDraft = Object.assign({}, h.icons[id] || {});
-    $('iconEditName').value = _iconDraft.name || a.name; $('iconEditText').value = _iconDraft.text || ''; $('iconEditText').placeholder = a.face; renderIconPrev(); $('iconEditModal').classList.remove('hidden');
+    $('iconEditName').value = _iconDraft.name || a.name; $('iconEditText').value = _iconDraft.text || ''; $('iconEditText').placeholder = '留空=默认线条图标'; renderIconPrev(); $('iconEditModal').classList.remove('hidden');
 }
 function renderIconPrev() {
     const a = iconMeta(_iconEditId) || {},  p = $('iconEditPrev'); p.className = 'icon-bg ' + (_iconDraft.img ? 'custom-img' : a.cls); p.style.backgroundImage = _iconDraft.img ? 'url("' + _iconDraft.img + '")' : ''; p.textContent = _iconDraft.img ? '' : (_iconDraft.text || a.face);
@@ -5026,13 +5059,14 @@ const CHAT_BG_PRESETS = [
     ['g1', 'linear-gradient(160deg,#ffd9e4,#d8e4ff)'], ['g2', 'linear-gradient(160deg,#eceff4,#b9c0cc)'], ['g3', 'linear-gradient(160deg,#1f2a44,#0d1220)'],
     ['g4', 'linear-gradient(160deg,#ffd3a5,#fd6585)'], ['g5', 'linear-gradient(160deg,#d4fc79,#96e6a1)'], ['g6', 'linear-gradient(160deg,#e0c3fc,#8ec5fc)']
 ];
+function effBg(o) { if (o && o.bg) return o.bg === 'none' ? '' : o.bg; return store.getItem('chatBgAll') || ''; } // 'none' = 这个聊天明确不要背景（不跟随全局）
 function bgLayer(v) { if (!v) return ''; const p = CHAT_BG_PRESETS.find(x => x[0] === v); return p ? p[1] : 'url("' + v + '") center/cover no-repeat'; }
 function chatOwner() { return currentGroupId ? getGroup(currentGroupId) : (currentChatCharId ? getChar(currentChatCharId) : null); }
 function chatStyleMode() { return store.getItem('chatStyle') || 'ios'; }
 function applyChatBg() {
     const app = $('chatRoomApp'), box = $('chatBox'); if (!app || !box) return;
     app.classList.toggle('chat-ios', chatStyleMode() === 'ios');
-    const o = chatOwner(), v = (o && o.bg) || store.getItem('chatBgAll') || '', dim = parseInt(store.getItem('chatBgDim') || '0', 10) || 0;
+    const o = chatOwner(), v = effBg(o), dim = parseInt(store.getItem('chatBgDim') || '0', 10) || 0;
     const layers = []; if (v && dim > 0) layers.push('linear-gradient(rgba(0,0,0,' + (dim / 100) + '),rgba(0,0,0,' + (dim / 100) + '))'); if (v) layers.push(bgLayer(v));
     box.style.background = layers.length ? layers.join(',') : '';
     app.classList.toggle('has-bg', !!v);
@@ -5047,8 +5081,8 @@ function renderChatBgModal() {
     $('cbStyleSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === chatStyleMode()));
     $('cbScopeSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.sc === _bgScope); });
     $('cbScopeSeg').style.display = chatOwner() ? '' : 'none';
-    $('cbSwatches').innerHTML = '<div class="cb-sw none' + (!cur ? ' on' : '') + '" data-v="">无</div>' + CHAT_BG_PRESETS.map(p => '<div class="cb-sw' + (cur === p[0] ? ' on' : '') + '" data-v="' + p[0] + '" style="background:' + p[1] + '"></div>').join('') +
-        (cur && !CHAT_BG_PRESETS.some(p => p[0] === cur) ? '<div class="cb-sw on" data-v="' + 'keep' + '" style="background:url(\'' + cur + '\') center/cover"></div>' : '');
+    $('cbSwatches').innerHTML = (_bgScope === 'one' ? '<div class="cb-sw none' + (!cur ? ' on' : '') + '" data-v="">跟随全局</div><div class="cb-sw none' + (cur === 'none' ? ' on' : '') + '" data-v="none">无背景</div>' : '<div class="cb-sw none' + (!cur ? ' on' : '') + '" data-v="">无</div>') + CHAT_BG_PRESETS.map(p => '<div class="cb-sw' + (cur === p[0] ? ' on' : '') + '" data-v="' + p[0] + '" style="background:' + p[1] + '"></div>').join('') +
+        (cur && cur !== 'none' && !CHAT_BG_PRESETS.some(p => p[0] === cur) ? '<div class="cb-sw on" data-v="' + 'keep' + '" style="background:url(\'' + cur + '\') center/cover"></div>' : '');
     $('cbDim').value = store.getItem('chatBgDim') || '0';
 }
 function setChatBg(v) {
@@ -5057,7 +5091,7 @@ function setChatBg(v) {
     applyChatBg(); renderChatBgModal();
 }
 on('cbSwatches', 'click', (e) => { const sw = e.target.closest('.cb-sw'); if (!sw || sw.dataset.v === 'keep') return; if (sw.dataset.v === '' && _bgScope === 'one') { const id = currentGroupId || currentChatCharId; /* 清除本聊天背景 → 回退到全局 */ } setChatBg(sw.dataset.v); });
-on('cbUploadBtn', 'click', () => homePickImage((d) => setChatBg(d), 1600));
+on('cbUploadBtn', 'click', () => homePickImage((d) => setChatBg(d), 1280));
 on('cbStyleSeg', 'click', (e) => { const b = e.target.closest('button[data-s]'); if (!b) return; store.setItem('chatStyle', b.dataset.s); applyChatBg(); renderChatBgModal(); });
 on('cbScopeSeg', 'click', (e) => { const b = e.target.closest('button[data-sc]'); if (!b) return; _bgScope = b.dataset.sc; renderChatBgModal(); });
 on('cbDim', 'input', (e) => { store.setItem('chatBgDim', e.target.value); applyChatBg(); });
@@ -5100,8 +5134,8 @@ function renderStickerPanel() {
 }
 on('stkManageBtn', 'click', () => { stickerManage = !stickerManage; renderStickerPanel(); });
 on('stkCloseBtn', 'click', () => $('stickerModal').classList.add('hidden'));
-on('stkAddBtn', 'click', () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.onchange = async () => {
-    const files = Array.from(inp.files || []); for (const f of files) {
+on('stkAddBtn', 'click', () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;'; document.body.appendChild(inp); inp.onchange = async () => {
+    const files = Array.from(inp.files || []); try { inp.remove(); } catch (e) { } for (const f of files) {
         const data = await new Promise(res => readStickerFile(f, res));
         const nm = await uiPrompt('给这个表情包起个名字（AI 会按名字理解它的意思）：', f.name.replace(/\.[^.]+$/, '').slice(0, 8), { placeholder: '例如：委屈巴巴' });
         if (nm === null) continue; const name = nm.trim().slice(0, 10); if (!name) continue;
@@ -5346,7 +5380,7 @@ async function peekRefused(charId, c, reason, evKey) {
     lifeUpdate(charId, (L) => { const p = (L.peek = L.peek || { log: [], nextAt: 0, day: { d: '', n: 0 }, ev: {} }); p.ev = p.ev || {}; if (evKey) p.ev[evKey] = Date.now(); p.nextAt = Date.now() + 90 * 60000; });
     let say = '好吧，那我不看了。';
     if (API_KEY) { try { const r = oneLine(await callPersona(charId, '我刚刚拒绝了你查看我的手机（你本来想看，因为：' + reason + '）。请你以角色本人的口吻回应这次被拒绝：尊重我的选择，同时按你的性格自然流露情绪（失落、撒娇、小吃醋、无所谓、理解都可以），不要强求、不要质问，口语，1~2句，不超过50字。只输出这句话。', 1.0)); if (r) say = r; } catch (e) {} }
-    pushHistory(charId, { role: 'assistant', content: say });
+    pushReact(charId, { role: 'assistant', content: say });
     peekRecord(charId, { ts: Date.now(), reason: reason, saw: [], say: say, act: '', refused: true });
     bumpMood(charId, -1); renderChatList(); showBanner(c, say);
     if (mcpTab === 'peek' && $('mcpApp') && !$('mcpApp').classList.contains('hidden')) renderPeek();
@@ -5366,8 +5400,8 @@ async function doPeek(charId, reason, evKey, opts) {
         const prompt = timeContext() + '\n你刚刚偷偷翻看了我的手机（这是真实的数据）：\n' + snapText(snap) + '\n触发原因：' + reason + '\n请以你的人设和我们的关系，对这些状态自然地做出反应，发给我一条消息：口语、1-2句，可以关心、吃醋、调侃或唠叨，不要说"数据""系统"，要像你真的看到了我的手机。也给出你翻手机时的一个小动作或内心OS（12字内）。只输出JSON：{"say":"发给我的话","act":"小动作/内心OS"}';
         const text = await callPersona(charId, prompt, 1.0);
         const j = parseJSONLoose(text) || { say: oneLine(text), act: '' }; const say = String(j.say || '').trim(); if (!say) return false;
-        pushHistory(charId, { role: 'assistant', content: say });
-        const viewing = chatRoomOpen() && currentChatCharId === charId && !currentGroupId;
+        pushReact(charId, { role: 'assistant', content: say });
+        const viewing = syncReactOn() && chatRoomOpen() && currentChatCharId === charId && !currentGroupId;
         if (viewing) { const el = appendMessage(say, 'ai-message', currentAiAvatarHTML()); if (el) el.dataset.idx = getHistory(charId).length - 1; }
         peekRecord(charId, { ts: Date.now(), reason: reason, saw: saw, say: say, act: String(j.act || '') });
         lifeUpdate(charId, (L) => { const p = L.peek, d = todayStr(); if (p.day.d !== d) p.day = { d: d, n: 0 }; p.day.n++; if (evKey) p.ev[evKey] = Date.now(); });

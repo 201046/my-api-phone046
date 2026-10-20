@@ -44,7 +44,7 @@
         document.body.appendChild(mask);
         const phone = document.querySelector('.phone'); if (phone) phone.appendChild(mask);
         const g = (i) => mask.querySelector('#' + i);
-        const paint = () => { g('upAv').innerHTML = av ? '<img src="' + av + '" alt="">' : esc((store.getItem('myAvatar') || '(´･ᴗ･)')); };
+        const paint = () => { g('upAv').innerHTML = av ? '<img src="' + av + '" alt="">' : avatarInner('', store.getItem('myAvatar') || ''); };
         g('upName').value = isDef ? (store.getItem('myName') || '') : p.name; g('upGender').value = p.gender || '女生'; g('upSig').value = p.sig || ''; g('upDesc').value = p.desc || ''; paint();
         g('upAvBtn').onclick = () => g('upAvFile').click(); g('upAvClr').onclick = () => { av = ''; paint(); };
         g('upAvFile').onchange = (e) => { const f = e.target.files[0]; if (!f) return; readImageCompressed(f, (d) => { av = d; paint(); }); e.target.value = ''; };
@@ -79,7 +79,7 @@
         const d = def(), rows = [d].concat(list());
         box.innerHTML = '<p class="section-title">我的人设（不同角色对不同的我）</p><div class="x28-plist">' + rows.map(u => {
             const n = usedBy(u.id).map(c => c.name);
-            return '<div class="x28-prow" data-p="' + esc(u.id) + '"><span class="avatar-small">' + (u.avatarData ? '<img src="' + u.avatarData + '" style="width:100%;height:100%;object-fit:cover">' : esc(store.getItem('myAvatar') || '(´･ᴗ･)')) + '</span><div class="x28-pm"><b>' + esc(u.name || '我') + (u.isDefault ? '<i>默认</i>' : '') + '</b><small>' + esc(u.desc ? u.desc.slice(0, 28) : '还没写人设') + '</small><small class="x28-use">' + (n.length ? '给 ' + esc(n.slice(0, 3).join('、')) + (n.length > 3 ? ' 等 ' + n.length + ' 个角色' : '') + ' 用' : '暂时没有角色在用') + '</small></div><span class="cell-arrow">›</span></div>';
+            return '<div class="x28-prow" data-p="' + esc(u.id) + '"><span class="avatar-small">' + (u.avatarData ? '<img src="' + u.avatarData + '" style="width:100%;height:100%;object-fit:cover">' : avatarInner('', store.getItem('myAvatar') || '')) + '</span><div class="x28-pm"><b>' + esc(u.name || '我') + (u.isDefault ? '<i>默认</i>' : '') + '</b><small>' + esc(u.desc ? u.desc.slice(0, 28) : '还没写人设') + '</small><small class="x28-use">' + (n.length ? '给 ' + esc(n.slice(0, 3).join('、')) + (n.length > 3 ? ' 等 ' + n.length + ' 个角色' : '') + ' 用' : '暂时没有角色在用') + '</small></div><span class="cell-arrow">›</span></div>';
         }).join('') + '</div><button id="upNew" class="btn-secondary" type="button">＋ 新建一套人设</button><p class="hint-line">每个角色可以在「聊天详情 → 我的人设」里单独选择；TA 只会知道你给 TA 的那一套。</p>';
         box.querySelectorAll('[data-p]').forEach(e => e.onclick = () => editor(e.dataset.p));
         $('upNew').onclick = () => editor('new');

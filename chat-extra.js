@@ -106,8 +106,8 @@
         t = String(t);
         var m = QRE.exec(t); if (m) return m[2];
         if (/^\s*[\[［【]\s*引用[^\]］】]*$/.test(t)) return '…';
-        var g = imgTag(t); if (g) return '(◕ᴗ◕) 正在拍照…';
-        if (voiceText(t) !== null || /^\s*[\[［【]\s*(语音|voice)/i.test(t)) return '(◕ᴗ◕) 正在录语音…';
+        var g = imgTag(t); if (g) return '正在拍照…';
+        if (voiceText(t) !== null || /^\s*[\[［【]\s*(语音|voice)/i.test(t)) return '正在录语音…';
         if (/^\s*[\[［【]\s*(图片|撤回)[^\]］】]*$/.test(t)) return '…';
         return t;
     }
@@ -130,7 +130,7 @@
     function hue(s) { var h = 0; s = String(s); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
     function cardHtml(desc, busyNow) {
         var h = hue(desc);
-        return '<div class="bubble gen-card" style="background:linear-gradient(135deg,hsl(' + h + ',75%,90%),hsl(' + ((h + 50) % 360) + ',70%,82%))"><div class="gc-ic">(◕ᴗ◕)✿</div><div class="gc-t">' + esc(desc) + '</div><div class="gc-s">' + (busyNow ? '显影中…' : 'TA 拍的照片') + '</div></div>';
+        return '<div class="bubble gen-card" style="background:linear-gradient(135deg,hsl(' + h + ',75%,90%),hsl(' + ((h + 50) % 360) + ',70%,82%))"><div class="gc-ic">'+LI('camera')+'</div><div class="gc-t">' + esc(desc) + '</div><div class="gc-s">' + (busyNow ? '显影中…' : 'TA 拍的照片') + '</div></div>';
     }
     function genHtml(m) {
         var src = m.img || m.imgUrl;

@@ -17,11 +17,11 @@
     <!-- 屏幕适配：手机 / 已添加到桌面 → 全屏；电脑 / 平板 → 手机外框。放在最前面，避免先闪一下大黑框 -->
     <script>(function(){var d=document.documentElement;function g(k){try{return localStorage.getItem(k)}catch(e){return null}}function mm(q){try{return matchMedia(q).matches}catch(e){return false}}
     function apply(){var m=g('xsj_view')||'auto',full;if(m==='full')full=true;else if(m==='frame')full=false;else{var w=innerWidth,sm=Math.min(screen.width||w,screen.height||w),co=mm('(pointer:coarse)'),sa=navigator.standalone||mm('(display-mode: standalone)');full=w<=600||(co&&sm<=600)||(co&&sa);}
-    d.classList.toggle('xfull',!!full);d.classList.toggle('sb-off',g('xsj_sb')==='off');}
+    d.classList.toggle('xfull',!!full);var sb=g('xsj_sb');if(sb===null&&full&&/Android/i.test(navigator.userAgent))sb='off';d.classList.toggle('sb-off',sb==='off');}
     apply();var t=0;function r(){cancelAnimationFrame(t);t=requestAnimationFrame(apply)}addEventListener('resize',r);addEventListener('orientationchange',r);window.xsjApplyView=apply;})();</script>
 
     <meta http-equiv="Cache-Control" content="no-cache">
-    <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}setTimeout(function(){document.documentElement.classList.add('app-ready')},30000);try{var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
+    <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}setTimeout(function(){document.documentElement.classList.add('app-ready')},30000);try{var __pc=+(localStorage.getItem('xsj_fontpend')||0);if(__pc>=2){localStorage.removeItem('xsj_font');localStorage.removeItem('xsj_fontpend');localStorage.setItem('xsj_font_bad','1');}var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){localStorage.setItem('xsj_fontpend',String(__pc+1));var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.setAttribute('data-xfont','1');__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
     <style>
     /* 加载期间：整个小手机内容先藏起来，只显示一块干净的底色 + 小圆点，绝不会露出还没渲染好的占位页面 */
     html:not(.app-ready) .phone>*{visibility:hidden}
@@ -33,52 +33,53 @@
     html.app-ready #bootCover{opacity:0;pointer-events:none;visibility:hidden}
     </style>
     <!-- 提前并行下载所有脚本（原来要等本地数据读完才开始下载，慢网络下会拖很久） -->
-    <link rel="preload" as="script" href="script.js?v=20261030">
-    <link rel="preload" as="script" href="together.js?v=20261030">
-    <link rel="preload" as="script" href="games.js?v=20261030">
-    <link rel="preload" as="script" href="life.js?v=20261030">
-    <link rel="preload" as="script" href="home.js?v=20261030">
-    <link rel="preload" as="script" href="home-folder.js?v=20261030">
-    <link rel="preload" as="script" href="tts.js?v=20261030">
-    <link rel="preload" as="script" href="period.js?v=20261030">
-    <link rel="preload" as="script" href="memory.js?v=20261030">
-    <link rel="preload" as="script" href="card-import.js?v=20261030">
-    <link rel="preload" as="script" href="forum.js?v=20261030">
-    <link rel="preload" as="script" href="forum-x.js?v=20261030">
-    <link rel="preload" as="script" href="forum-hot.js?v=20261030">
-    <link rel="preload" as="script" href="map.js?v=20261030">
-    <link rel="preload" as="script" href="couple.js?v=20261030">
-    <link rel="preload" as="script" href="homeland-art.js?v=20261030">
-    <link rel="preload" as="script" href="homeland-items.js?v=20261030">
-    <link rel="preload" as="script" href="homeland-char.js?v=20261030">
-    <link rel="preload" as="script" href="homeland.js?v=20261030">
-    <link rel="preload" as="script" href="shop-extra.js?v=20261030">
-    <link rel="preload" as="script" href="phone-swap.js?v=20261030">
-    <link rel="preload" as="script" href="match.js?v=20261030">
-    <link rel="preload" as="script" href="chat-extra.js?v=20261030">
-    <link rel="preload" as="script" href="agenda.js?v=20261030">
-    <link rel="preload" as="script" href="countdown.js?v=20261030">
-    <link rel="preload" as="script" href="icost.js?v=20261030">
-    <link rel="preload" as="script" href="fanfic.js?v=20261030">
-    <link rel="preload" as="script" href="study-data.js?v=20261030">
-    <link rel="preload" as="script" href="study.js?v=20261030">
-    <link rel="preload" as="script" href="photo-stack.js?v=20261030">
-    <link rel="preload" as="script" href="backup.js?v=20261030">
+    <link rel="preload" as="script" href="script.js?v=20261102">
+    <link rel="preload" as="script" href="together.js?v=20261102">
+    <link rel="preload" as="script" href="games.js?v=20261102">
+    <link rel="preload" as="script" href="life.js?v=20261102">
+    <link rel="preload" as="script" href="home.js?v=20261102">
+    <link rel="preload" as="script" href="home-folder.js?v=20261102">
+    <link rel="preload" as="script" href="tts.js?v=20261102">
+    <link rel="preload" as="script" href="period.js?v=20261102">
+    <link rel="preload" as="script" href="memory.js?v=20261102">
+    <link rel="preload" as="script" href="card-import.js?v=20261102">
+    <link rel="preload" as="script" href="forum.js?v=20261102">
+    <link rel="preload" as="script" href="forum-x.js?v=20261102">
+    <link rel="preload" as="script" href="forum-hot.js?v=20261102">
+    <link rel="preload" as="script" href="map.js?v=20261102">
+    <link rel="preload" as="script" href="couple.js?v=20261102">
+    <link rel="preload" as="script" href="homeland-art.js?v=20261102">
+    <link rel="preload" as="script" href="homeland-items.js?v=20261102">
+    <link rel="preload" as="script" href="homeland-char.js?v=20261102">
+    <link rel="preload" as="script" href="homeland.js?v=20261102">
+    <link rel="preload" as="script" href="shop-extra.js?v=20261102">
+    <link rel="preload" as="script" href="phone-swap.js?v=20261102">
+    <link rel="preload" as="script" href="match.js?v=20261102">
+    <link rel="preload" as="script" href="chat-extra.js?v=20261102">
+    <link rel="preload" as="script" href="agenda.js?v=20261102">
+    <link rel="preload" as="script" href="countdown.js?v=20261102">
+    <link rel="preload" as="script" href="icost.js?v=20261102">
+    <link rel="preload" as="script" href="fanfic.js?v=20261102">
+    <link rel="preload" as="script" href="study-data.js?v=20261102">
+    <link rel="preload" as="script" href="study.js?v=20261102">
+    <link rel="preload" as="script" href="photo-stack.js?v=20261102">
+    <link rel="preload" as="script" href="backup.js?v=20261102">
 
-    <link rel="stylesheet" href="style.css?v=20261030">
-    <link rel="stylesheet" href="homeland.css?v=20261030">
-    <link rel="stylesheet" href="forum-x.css?v=20261030">
-    <link rel="stylesheet" href="splash.css?v=20261030">
-    <link rel="stylesheet" href="match.css?v=20261030">
-    <link rel="stylesheet" href="apps-extra.css?v=20261030">
-    <link rel="stylesheet" href="v28.css?v=20261030">
-    <link rel="stylesheet" href="v29.css?v=20261030">
-    <script src="v29.js?v=20261030" defer></script>
+    <link rel="stylesheet" href="style.css?v=20261102">
+    <link rel="stylesheet" href="homeland.css?v=20261102">
+    <link rel="stylesheet" href="forum-x.css?v=20261102">
+    <link rel="stylesheet" href="splash.css?v=20261102">
+    <link rel="stylesheet" href="match.css?v=20261102">
+    <link rel="stylesheet" href="apps-extra.css?v=20261102">
+    <link rel="stylesheet" href="v28.css?v=20261102">
+    <link rel="stylesheet" href="v29.css?v=20261102">
+    <link rel="stylesheet" href="v32.css?v=20261102">
+    <script src="v29.js?v=20261102" defer></script>
 </head>
 <body>
     <div class="phone">
         <div id="bootCover" aria-hidden="true"><i></i><i></i><i></i></div>
-        <script src="splash.js?v=20261030"></script>
+        <script src="splash.js?v=20261102"></script>
         <!-- 锁屏 -->
         <div id="lockScreen" class="lock-screen">
             <div class="lock-top">
@@ -87,21 +88,21 @@
             </div>
             <div class="lock-widgets">
                 <div class="lock-widget weather-widget" id="weatherWidget">
-                    <div class="lw-icon">(☁˘▿˘)</div>
+                    <div class="lw-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.500h10a4 4 0 0 0 .5-8 5.500 5.500 0 0 0-10.600 1.300A3.400 3.400 0 0 0 7 18.500z"/></svg></div>
                     <div class="lw-info">
                         <div class="lw-title">多云 23°</div>
                         <div class="lw-sub" id="weatherDesc">微风 湿度62%</div>
                     </div>
                 </div>
                 <div class="lock-widget music-widget" id="musicWidget">
-                    <div class="lw-icon">(♪˘ᵕ˘)</div>
+                    <div class="lw-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></svg></div>
                     <div class="lw-info">
                         <div class="lw-title" id="musicTitle">一起听 / 看</div>
                         <div class="lw-sub">点我选一首歌 / 一部电影</div>
                     </div>
                 </div>
                 <div class="lock-widget char-widget" id="charWidget">
-                    <div class="lw-icon" id="lockCharAvatar">(ง •̀_•́)ง</div>
+                    <div class="lw-icon" id="lockCharAvatar"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                     <div class="lw-info">
                         <div class="lw-title" id="lockCharName">还没有角色</div>
                         <div class="lw-sub" id="lockCharLine">创建一个角色开始聊天吧</div>
@@ -115,7 +116,7 @@
                     <span id="lockNotifyText">TA 发来了一条消息</span>
                 </div>
             </div>
-            <div class="lock-hint">(｡･ω･｡)ﾉ 向上滑动解锁</div>
+            <div class="lock-hint">向上滑动解锁</div>
         </div>
 
         <div class="status-bar">
@@ -150,7 +151,7 @@
                 <div id="wechatTabContacts" class="wechat-tab-pane hidden">
                     <div class="scroll-area">
                         <div id="contactsList"></div>
-                        <button id="addContactBtn" class="btn-primary">＋ 添加角色 (｡･ω･｡)ﾉ</button>
+                        <button id="addContactBtn" class="btn-primary">＋ 添加角色</button>
                         <button id="newCharacterBtn" class="btn-secondary" style="margin-top:6px;">＋ 新建角色卡</button>
                     </div>
                 </div>
@@ -163,7 +164,7 @@
                         </div>
                         <div class="moments-compose">
                             <div class="mc-row">
-                                <div class="avatar-small" id="postAvatar">(´･ᴗ･)</div>
+                                <div class="avatar-small" id="postAvatar"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                                 <textarea id="newPostContent" placeholder="这一刻的想法..."></textarea>
                             </div>
                             <div class="vis-row"><span>谁可以看</span><div class="seg" id="postVisSeg"><button data-v="public" class="on">公开</button><button data-v="private">私密</button><button data-v="part">部分可见</button><button data-v="except">不给谁看</button></div></div>
@@ -176,7 +177,7 @@
                             </div>
                         </div>
                         <div class="moments-char-post">
-                            <button id="autoCharPostBtn" class="btn-char-post">让TA自己发一条动态 (๑•̀ㅂ•́)ﻭ</button>
+                            <button id="autoCharPostBtn" class="btn-char-post">让TA自己发一条动态</button>
                             <div class="mc-row" id="charPostRow" style="display:none;">
                                 <textarea id="charPostContent" placeholder="以TA的身份写..."></textarea>
                                 <div class="mc-toolbar">
@@ -195,7 +196,7 @@
                 <div id="wechatTabMe" class="wechat-tab-pane hidden">
                     <div class="scroll-area">
                         <div class="me-card">
-                            <div class="me-avatar" id="meAvatar">(´･ᴗ･)</div>
+                            <div class="me-avatar" id="meAvatar"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                             <div class="me-info">
                                 <div class="me-name" id="meNameDisplay">我</div>
                                 <div class="me-sig" id="meSigDisplay">这个人很懒，什么都没留下</div>
@@ -205,7 +206,7 @@
                             <p class="section-title">修改我的信息</p>
                             <input id="editName" type="text" placeholder="我的昵称" class="input-text">
                             <div class="avatar-upload-row">
-                                <div id="avatarPreview" class="avatar-preview">(´･ᴗ･)</div>
+                                <div id="avatarPreview" class="avatar-preview"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                                 <input type="file" id="avatarFileInput" accept="image/*" style="display:none;">
                                 <button id="uploadAvatarBtn" class="btn-small">上传头像</button>
                             </div>
@@ -229,10 +230,10 @@
                 </div>
             </div>
             <div class="tab-bar" id="wechatTabs">
-                <div class="tab active" data-tab="chat"><span class="tab-icon">(´･ᴗ･)</span><span>微信</span></div>
-                <div class="tab" data-tab="contacts"><span class="tab-icon">(•ᴗ•)</span><span>通讯录</span></div>
-                <div class="tab" data-tab="moments"><span class="tab-icon">(✿˘ᴗ˘)</span><span>发现</span></div>
-                <div class="tab" data-tab="me"><span class="tab-icon">(｡•́‿•̀｡)</span><span>我</span></div>
+                <div class="tab active" data-tab="chat"><span class="tab-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h7"/></svg></span><span>微信</span></div>
+                <div class="tab" data-tab="contacts"><span class="tab-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.5-3.3 2.8-5 5.5-5s5 1.700 5.500 5"/><path d="M15.500 5.700a3 3 0 0 1 0 5.600M17 14.300c2 .6 3.300 2.200 3.500 4.700"/></svg></span><span>通讯录</span></div>
+                <div class="tab" data-tab="moments"><span class="tab-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/></svg></span><span>发现</span></div>
+                <div class="tab" data-tab="me"><span class="tab-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></span><span>我</span></div>
             </div>
         </div>
 
@@ -259,15 +260,15 @@
                 <button id="sendBtn">发送</button>
             </div>
             <div id="attachPanel" class="attach-panel hidden">
-                <div class="attach-item" onclick="ChatX&&ChatX.askPhoto()"><div class="attach-icon">(◕ᴗ◕)✿</div><span>让TA拍一张</span></div>
-                <div class="attach-item" onclick="openStickerPanel()"><div class="attach-icon">(´▽`)</div><span>表情包</span></div>
-                <div class="attach-item" onclick="document.getElementById('photoInput').click()"><div class="attach-icon">(◕ᴗ◕)</div><span>相册</span></div>
-                <div class="attach-item" onclick="sendVoiceMessage()"><div class="attach-icon">(｡•ᴗ•)</div><span>语音</span></div>
-                <div class="attach-item" onclick="sendLocation()"><div class="attach-icon">(・∀・)</div><span>位置</span></div>
-                <div class="attach-item" onclick="openTransfer()"><div class="attach-icon">(¥ᴗ¥)</div><span>转账</span></div>
-                <div class="attach-item" onclick="openRedPacket()"><div class="attach-icon">(ﾉ´ヮ`)</div><span>红包</span></div>
-                <div class="attach-item" onclick="startCall('voice')"><div class="attach-icon">(☎ᴗ☎)</div><span>语音通话</span></div>
-                <div class="attach-item" onclick="startCall('video')"><div class="attach-icon">(▸ᴗ◂)</div><span>视频通话</span></div>
+                <div class="attach-item" onclick="ChatX&&ChatX.askPhoto()"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13" r="3.300"/></svg></div><span>让TA拍一张</span></div>
+                <div class="attach-item" onclick="openStickerPanel()"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M8.500 14c1 1.600 2.200 2.300 3.500 2.300s2.500-.7 3.500-2.300"/><path d="M9 9.800h.01M15 9.800h.01"/></svg></div><span>表情包</span></div>
+                <div class="attach-item" onclick="document.getElementById('photoInput').click()"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.600"/><path d="M4.500 17l4.500-4.500 3.500 3.500 2.500-2.500 4.500 4"/></svg></div><span>相册</span></div>
+                <div class="attach-item" onclick="sendVoiceMessage()"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="10" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v2.500"/></svg></div><span>语音</span></div>
+                <div class="attach-item" onclick="sendLocation()"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500s6-5.400 6-10.500a6 6 0 0 0-12 0c0 5.100 6 10.500 6 10.500z"/><circle cx="12" cy="10" r="2.200"/></svg></div><span>位置</span></div>
+                <div class="attach-item" onclick="openTransfer()"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.500h13l-3-3M19 15.500H6l3 3"/></svg></div><span>转账</span></div>
+                <div class="attach-item" onclick="openRedPacket()"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.500" width="14" height="17" rx="2"/><path d="M5 9c4 3 10 3 14 0"/><circle cx="12" cy="11.500" r="1.500"/></svg></div><span>红包</span></div>
+                <div class="attach-item" onclick="startCall('voice')"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 4h3l1.500 4-2 1.300a11 11 0 0 0 5.700 5.700L16 13l4 1.500v3A2.500 2.500 0 0 1 17.500 20 13.500 13.500 0 0 1 4 6.500 2.500 2.500 0 0 1 6.500 4z"/></svg></div><span>语音通话</span></div>
+                <div class="attach-item" onclick="startCall('video')"><div class="attach-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="6.500" width="12" height="11" rx="2"/><path d="M15.500 11l5-3v8l-5-3z"/></svg></div><span>视频通话</span></div>
                 <input type="file" id="emojiInput" accept="image/*" style="display:none;">
                 <input type="file" id="photoInput" accept="image/*" style="display:none;">
             </div>
@@ -434,7 +435,7 @@
 
                 <p class="section-title">角色头像</p>
                 <div class="avatar-upload-row">
-                    <div id="charAvatarPreview" class="avatar-preview">(´･ᴗ･)</div>
+                    <div id="charAvatarPreview" class="avatar-preview"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                     <input type="file" id="charAvatarFileInput" accept="image/*" style="display:none;">
                     <button id="uploadCharAvatarBtn" class="btn-small">上传图片</button>
                 </div>
@@ -505,9 +506,9 @@
             <div class="app-header"><button onclick="openApp('toolkit');switchToolkitTab('peek')">‹ 返回</button><span>偷看TA手机</span><span></span></div>
             <div class="scroll-area padded">
                 <div class="peek-grid">
-                    <button id="peekMemoBtn" class="peek-btn"><span class="peek-icon">(´-ω-)</span><span>备忘录</span></button>
-                    <button id="peekPhotoBtn" class="peek-btn"><span class="peek-icon">(◕ᴗ◕)</span><span>相册</span></button>
-                    <button id="peekChatBtn" class="peek-btn"><span class="peek-icon">(´･ᴗ･)</span><span>聊天记录</span></button>
+                    <button id="peekMemoBtn" class="peek-btn"><span class="peek-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h9l3.500 3.500v13.500H6z"/><path d="M14.500 3.500V7.500h4M9 12h6M9 15.500h4"/></svg></span><span>备忘录</span></button>
+                    <button id="peekPhotoBtn" class="peek-btn"><span class="peek-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.600"/><path d="M4.500 17l4.500-4.500 3.500 3.500 2.500-2.500 4.500 4"/></svg></span><span>相册</span></button>
+                    <button id="peekChatBtn" class="peek-btn"><span class="peek-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v10.500H10l-4.500 3.500V16H4z"/><path d="M8 9.500h8M8 12.500h5"/></svg></span><span>聊天记录</span></button>
                 </div>
                 <div id="peekContent" class="content-text"></div>
             </div>
@@ -579,7 +580,7 @@
                 </div>
                 <div id="mcpPaneCare" class="mcp-pane hidden">
                     <div id="mcpCareStreak"></div>
-                    <div class="care-btns"><button id="mcpMorningBtn" class="btn-primary">☀ 说早安</button><button id="mcpNightBtn" class="btn-primary">☾ 说晚安</button></div>
+                    <div class="care-btns"><button id="mcpMorningBtn" class="btn-primary">说早安</button><button id="mcpNightBtn" class="btn-primary">说晚安</button></div>
                     <div id="mcpCareReply"></div>
                     <p class="section-title">一起专注</p>
                     <div class="focus-box">
@@ -621,7 +622,7 @@
             <div class="scroll-area padded">
                 <p id="nestEmpty" class="empty-tip hidden">先去通讯录创建一个角色，再一起养吧～</p>
                 <div id="nestSetup" class="hidden">
-                    <p class="hint-line" style="text-align:center;">和 <b id="nestWho"></b> 一起养一个小生命吧 (๑•ᴗ•๑)</p>
+                    <p class="hint-line" style="text-align:center;">和 <b id="nestWho"></b> 一起养一个小生命吧</p>
                     <div class="seg" id="nestKindSeg"><button data-k="pet" class="on">养宠物</button><button data-k="plant">种植物</button></div>
                     <div id="nestTypeGrid" class="nest-type-grid"></div>
                     <div class="note-add"><input id="nestNameInput" type="text" class="input-text" placeholder="给它起个名字" maxlength="8"><button id="nestNameAiBtn" class="btn-small">让TA取</button></div>
@@ -695,7 +696,7 @@
                 </div>
                 <div class="intimate-panel">
                     <div class="intimate-avatar-area">
-                        <div class="intimate-avatar" id="intimateAvatar">(๑´ᵕ`๑)</div>
+                        <div class="intimate-avatar" id="intimateAvatar"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                         <div class="intimate-name" id="intimateName">--</div>
                         <div class="intimate-level" id="intimateLevel">亲密度 Lv.1</div>
                     </div>
@@ -705,20 +706,20 @@
                     </div>
                 </div>
                 <div class="intimate-grid">
-                    <button class="intimate-btn" data-action="headpat"><span class="ib-icon">(´･ω･)ﾉ</span><span class="ib-label">摸摸头</span></button>
-                    <button class="intimate-btn" data-action="kiss"><span class="ib-icon">(づ￣ ³￣)づ</span><span class="ib-label">亲一下</span></button>
-                    <button class="intimate-btn" data-action="hug"><span class="ib-icon">(つ˵•́ ᴗ•̀˵)つ</span><span class="ib-label">抱抱</span></button>
-                    <button class="intimate-btn" data-action="hold_hand"><span class="ib-icon">(੭˵•̀ᴗ•̀)੭</span><span class="ib-label">牵手</span></button>
-                    <button class="intimate-btn" data-action="stare"><span class="ib-icon">(｡･ v ･｡)</span><span class="ib-label">对视</span></button>
-                    <button class="intimate-btn" data-action="nuzzle"><span class="ib-icon">(ง˘ω˘)ว</span><span class="ib-label">蹭蹭</span></button>
-                    <button class="intimate-btn" data-action="pinch_cheek"><span class="ib-icon">(｡•̀ᴗ-)</span><span class="ib-label">捏脸</span></button>
-                    <button class="intimate-btn" data-action="back_lean"><span class="ib-icon">(´-ω-`)</span><span class="ib-label">背靠背</span></button>
-                    <button class="intimate-btn" data-action="whisper"><span class="ib-icon">(・ω・)ﾉ</span><span class="ib-label">耳语</span></button>
-                    <button class="intimate-btn" data-action="forehead_kiss"><span class="ib-icon">(˘ ³˘)♡</span><span class="ib-label">额头吻</span></button>
-                    <button class="intimate-btn" data-action="lap_pillow"><span class="ib-icon">(´ ∀ `)</span><span class="ib-label">膝枕</span></button>
-                    <button class="intimate-btn" data-action="poke"><span class="ib-icon">(•̀ᴗ•́)✧</span><span class="ib-label">戳一戳</span></button>
+                    <button class="intimate-btn" data-action="headpat"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V6.500a1.300 1.300 0 0 1 2.600 0V11M10.600 10V5a1.300 1.300 0 0 1 2.600 0v5.500M13.200 10.500V6a1.300 1.300 0 0 1 2.600 0v6M15.800 9.500a1.300 1.300 0 0 1 2.600 0V14c0 3.500-2.500 6-6 6-3 0-4.500-1.500-6-4l-1.500-3a1.300 1.300 0 0 1 2.200-1.300L8 13"/></svg></span><span class="ib-label">摸摸头</span></button>
+                    <button class="intimate-btn" data-action="kiss"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.500-4.600-7.500-10.300A4.200 4.200 0 0 1 12 7.200a4.200 4.200 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/></svg></span><span class="ib-label">亲一下</span></button>
+                    <button class="intimate-btn" data-action="hug"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.500-4.600-7.500-10.300A4.200 4.200 0 0 1 12 7.200a4.200 4.200 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/></svg></span><span class="ib-label">抱抱</span></button>
+                    <button class="intimate-btn" data-action="hold_hand"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.5-3.3 2.8-5 5.5-5s5 1.700 5.500 5"/><path d="M15.500 5.700a3 3 0 0 1 0 5.600M17 14.300c2 .6 3.300 2.200 3.500 4.700"/></svg></span><span class="ib-label">牵手</span></button>
+                    <button class="intimate-btn" data-action="stare"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="ib-label">对视</span></button>
+                    <button class="intimate-btn" data-action="nuzzle"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.500" cy="10" r="1.800"/><circle cx="16.500" cy="10" r="1.800"/><circle cx="10.500" cy="6.500" r="1.800"/><circle cx="13.500" cy="6.500" r="1.800"/><path d="M12 12.500c-3 0-5 2.500-5 4.500 0 1.600 1.600 2 3 1.500 1.300-.5 2.700-.5 4 0 1.400.5 3-.1 3-1.500 0-2-2-4.500-5-4.500z"/></svg></span><span class="ib-label">蹭蹭</span></button>
+                    <button class="intimate-btn" data-action="pinch_cheek"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M8.500 14c1 1.600 2.200 2.300 3.500 2.300s2.500-.7 3.500-2.300"/><path d="M9 9.800h.01M15 9.800h.01"/></svg></span><span class="ib-label">捏脸</span></button>
+                    <button class="intimate-btn" data-action="back_lean"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></span><span class="ib-label">背靠背</span></button>
+                    <button class="intimate-btn" data-action="whisper"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="10" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v2.500"/></svg></span><span class="ib-label">耳语</span></button>
+                    <button class="intimate-btn" data-action="forehead_kiss"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.500-4.600-7.500-10.300A4.200 4.200 0 0 1 12 7.200a4.200 4.200 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/></svg></span><span class="ib-label">额头吻</span></button>
+                    <button class="intimate-btn" data-action="lap_pillow"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></span><span class="ib-label">膝枕</span></button>
+                    <button class="intimate-btn" data-action="poke"><span class="ib-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l1.800 5.200 5.200 1.800-5.200 1.800L12 17.500l-1.800-5.200L5 10.500l5.200-1.800z"/><path d="M18.500 16.500v3M17 18h3"/></svg></span><span class="ib-label">戳一戳</span></button>
                 </div>
-                <button id="fullIntimateBtn" class="btn-primary">进入全屏亲密互动 (๑´ᵕ`๑)</button>
+                <button id="fullIntimateBtn" class="btn-primary">进入全屏亲密互动</button>
                 <div id="intimateReply" class="intimate-reply"></div>
             </div>
         </div>
@@ -731,7 +732,7 @@
                     <span>一起玩的TA</span>
                     <select class="char-picker-select" id="gamesCharSelect"></select>
                 </div>
-                <p class="hint-line">和TA玩点小游戏，增进默契和心动值吧 (๑•̀ㅂ•́)ﻭ</p>
+                <p class="hint-line">和TA玩点小游戏，增进默契和心动值吧</p>
                 <div class="game-grid">
                     <button class="game-card" onclick="openTruthDare()">
                         <span class="game-ic" data-li="chat"></span>
@@ -769,12 +770,12 @@
                 </div>
                 <div id="toolkitDaily" class="toolkit-pane">
                     <div class="toolkit-grid">
-                        <button id="morningBtn" class="toolkit-btn"><span>(ง˘ω˘)</span>早安</button>
-                        <button id="nightBtn" class="toolkit-btn"><span>(¦3ꇤ)</span>晚安</button>
-                        <button id="mealBtn" class="toolkit-btn"><span>(｡•ᴗ•)</span>一起吃饭</button>
-                        <button id="weatherBtn" class="toolkit-btn"><span>(☁˘▿˘)</span>看天气</button>
-                        <button id="generatePhotoBtn" class="toolkit-btn"><span>(◕ᴗ◕)</span>拍照片</button>
-                        <button id="writeDiaryBtn" class="toolkit-btn"><span>(´-ω-)</span>写日记</button>
+                        <button id="morningBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.800"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/></svg></span>早安</button>
+                        <button id="nightBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></span>晚安</button>
+                        <button id="mealBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500v7a2 2 0 0 0 2 2v8M5 3.500v6M9 3.500v6M17 20.500v-17c-2.500 1.500-3 5-3 8h3"/></svg></span>一起吃饭</button>
+                        <button id="weatherBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.500h10a4 4 0 0 0 .5-8 5.500 5.500 0 0 0-10.600 1.300A3.400 3.400 0 0 0 7 18.500z"/></svg></span>看天气</button>
+                        <button id="generatePhotoBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13" r="3.300"/></svg></span>拍照片</button>
+                        <button id="writeDiaryBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h10.500a2.500 2.500 0 0 1 2.500 2.500v13H7.500A2.500 2.500 0 0 1 5 17.500z"/><path d="M5 17.500A2.500 2.500 0 0 1 7.500 15H18M9 8.500h5"/></svg></span>写日记</button>
                     </div>
                     <div id="lifekitContent" class="content-text"></div>
                     <div id="callContent" class="content-text"></div>
@@ -783,23 +784,23 @@
                 </div>
                 <div id="toolkitPeek" class="toolkit-pane hidden">
                     <div class="peek-grid">
-                        <button id="peekMemoBtn2" class="peek-btn"><span class="peek-icon">(´-ω-)</span><span>备忘录</span></button>
-                        <button id="peekPhotoBtn2" class="peek-btn"><span class="peek-icon">(◕ᴗ◕)</span><span>相册</span></button>
-                        <button id="peekChatBtn2" class="peek-btn"><span class="peek-icon">(´･ᴗ･)</span><span>聊天记录</span></button>
+                        <button id="peekMemoBtn2" class="peek-btn"><span class="peek-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h9l3.500 3.500v13.500H6z"/><path d="M14.500 3.500V7.500h4M9 12h6M9 15.500h4"/></svg></span><span>备忘录</span></button>
+                        <button id="peekPhotoBtn2" class="peek-btn"><span class="peek-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.600"/><path d="M4.500 17l4.500-4.500 3.500 3.500 2.500-2.500 4.500 4"/></svg></span><span>相册</span></button>
+                        <button id="peekChatBtn2" class="peek-btn"><span class="peek-icon"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v10.500H10l-4.500 3.500V16H4z"/><path d="M8 9.500h8M8 12.500h5"/></svg></span><span>聊天记录</span></button>
                     </div>
                     <div id="peekContent2" class="content-text"></div>
                 </div>
                 <div id="toolkitMedia" class="toolkit-pane hidden">
                     <div class="toolkit-grid">
-                        <button id="bedtimeLetterBtn" class="toolkit-btn"><span>(¦3ꇤ)</span>睡前信</button>
+                        <button id="bedtimeLetterBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></span>睡前信</button>
                     </div>
                     <div id="listenContent" class="content-text"></div>
                 </div>
                 <div id="toolkitCalendar" class="toolkit-pane hidden">
                     <div class="toolkit-grid">
-                        <button id="scheduleBtn" class="toolkit-btn"><span>(•̀ᴗ•́)</span>TA的日程</button>
-                        <button id="anniversaryBtn" class="toolkit-btn"><span>(ﾉ´ヮ`)</span>纪念日</button>
-                        <button id="buyGiftBtn" class="toolkit-btn"><span>(✿˘ᴗ˘)</span>TA的礼物</button>
+                        <button id="scheduleBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg></span>TA的日程</button>
+                        <button id="anniversaryBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.500-4.600-7.500-10.300A4.200 4.200 0 0 1 12 7.200a4.200 4.200 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/></svg></span>纪念日</button>
+                        <button id="buyGiftBtn" class="toolkit-btn"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="1.500"/><path d="M3 9h18v-2.500H3zM12 6.500V20M12 6.500c-1-3-4.500-3.500-4.500-1.300 0 1.500 2 1.300 4.500 1.300zM12 6.500c1-3 4.500-3.500 4.500-1.300 0 1.500-2 1.300-4.500 1.300z"/></svg></span>TA的礼物</button>
                     </div>
                     <div id="calendarContent" class="content-text"></div>
                     <div id="shoppingContent" class="content-text"></div>
@@ -812,13 +813,14 @@
             <div class="app-header"><button onclick="wbBack()">‹ 返回</button><span id="wbTitle">世界书</span><span></span></div>
             <div class="scroll-area padded">
                 <div id="wbListPane">
-                    <p class="hint-line">每本世界书是一个独立的世界。角色可以绑定一本或多本，群聊也可以单独选择 (´･ᴗ･)</p>
+                    <p class="hint-line">每本世界书是一个独立的世界。角色可以绑定一本或多本，群聊也可以单独选择</p>
                     <div id="wbList"></div>
                     <button id="wbNewBtn" class="btn-primary">＋ 新建世界书</button>
                     <button id="wbImportBtn" class="btn-secondary">导入世界书文件</button>
                     <input type="file" id="wbImportFile" accept=".txt,.md,.markdown,.json,.docx,.xml,.csv,.rtf,.html,.htm,.text,text/plain,text/markdown,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple style="display:none;">
                     <button id="wbImportAnyBtn" class="btn-secondary">选不到文件？换「任意类型」再选</button>
                     <button id="wbPasteBtn" class="btn-secondary">粘贴文字导入（完全不用选文件）</button>
+                    <label class="hint-line" style="display:flex;align-items:center;gap:6px;margin:4px 2px 8px;"><input type="checkbox" id="wbSplitChk"> 导入时按标题 / 标签拆成多条词条（不勾 = 整份文件是一条完整词条）</label>
                     <div id="wbPasteBox" class="hidden">
                         <input id="wbPasteName" class="input-text" placeholder="世界书名字（可不填）" autocomplete="off">
                         <textarea id="wbPasteText" class="input-textarea" style="min-height:140px;" placeholder="把世界书的文字整段粘贴到这里（txt / md / json 的内容都行）..."></textarea>
@@ -843,6 +845,8 @@
                     </div>
                     <p class="section-title">故事基调（可多选）</p>
                     <div id="wbTone" class="chips"></div>
+                    <details id="wbAdvanced" class="wb-adv"><summary>角色与关系设定（可选）</summary>
+                    <p class="hint-line">这些内容在「创建人物」里已经填过的话，这里不用再填；只想给这个世界单独补充时再展开。</p>
                     <p class="section-title">TA 的存在</p>
                     <div class="cell-group">
                         <div class="ui-row"><span>存在方式</span><select id="wbExist"></select></div>
@@ -876,6 +880,7 @@
                         <div class="ui-row"><span>睡觉时间</span><input id="wbSleep" class="wb-input" type="text" placeholder="如：23:30"></div>
                         <div class="ui-row"><span>所在城市</span><input id="wbCity" class="wb-input" type="text" placeholder="如：上海"></div>
                     </div>
+                    </details>
                     <p class="section-title">世界规则与禁忌</p>
                     <textarea id="wbRules" class="input-textarea" placeholder="特别的规则..."></textarea>
                     <textarea id="wbForbid" class="input-textarea" placeholder="不希望出现的内容..."></textarea>
@@ -940,11 +945,11 @@
                 <p class="section-title">气泡预览</p>
                 <div class="preview-chat">
                     <div class="message ai-message">
-                        <div class="avatar-small">(´･ᴗ･)</div>
-                        <div class="bubble-wrapper"><div class="bubble">这是对方的气泡 (´･ᴗ･)</div></div>
+                        <div class="avatar-small"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
+                        <div class="bubble-wrapper"><div class="bubble">这是对方的气泡</div></div>
                     </div>
                     <div class="message user-message">
-                        <div class="avatar-small">(｡•́‿•̀｡)</div>
+                        <div class="avatar-small"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                         <div class="bubble-wrapper"><div class="bubble">这是我的气泡~</div></div>
                     </div>
                 </div>
@@ -1105,8 +1110,9 @@
         <!-- ========== 全屏：来电/通话 ========== -->
         <div id="callScreen" class="call-screen hidden">
             <div class="call-bg" id="callBg"></div>
+            <button class="call-min" id="callMinBtn" aria-label="缩小成小窗" onclick="callMinimize()"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
             <div class="call-top">
-                <div class="call-avatar" id="callAvatar">(´･ᴗ･)</div>
+                <div class="call-avatar" id="callAvatar"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                 <div class="call-name" id="callName">TA</div>
                 <div class="call-status" id="callStatus">正在呼叫...</div>
             </div>
@@ -1114,19 +1120,19 @@
             <!-- 来电接听界面 -->
             <div class="call-actions incoming" id="callIncoming">
                 <div class="call-act">
-                    <button class="call-btn decline" onclick="endCall()"><span>✕</span></button>
+                    <button class="call-btn decline" onclick="endCall()"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button>
                     <span class="call-act-label">拒绝</span>
                 </div>
                 <div class="call-act">
-                    <button class="call-btn accept" onclick="acceptCall()"><span>(☎)</span></button>
+                    <button class="call-btn accept" onclick="acceptCall()"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 4h3l1.500 4-2 1.300a11 11 0 0 0 5.700 5.700L16 13l4 1.500v3A2.500 2.500 0 0 1 17.500 20 13.500 13.500 0 0 1 4 6.500 2.500 2.500 0 0 1 6.500 4z"/></svg></span></button>
                     <span class="call-act-label">接听</span>
                 </div>
             </div>
             <!-- 通话中界面 -->
             <div class="call-actions in-call hidden" id="callInProgress">
-                <div class="call-act"><button class="call-btn mini" onclick="toggleMute()"><span id="muteIcon">(・ω・)</span></button><span class="call-act-label">静音</span></div>
-                <div class="call-act"><button class="call-btn hangup" onclick="endCall()"><span>✕</span></button><span class="call-act-label">挂断</span></div>
-                <div class="call-act"><button class="call-btn mini" onclick="callSpeak()"><span>(♪)</span></button><span class="call-act-label">说句话</span></div>
+                <div class="call-act"><button class="call-btn mini" onclick="toggleMute()"><span id="muteIcon"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="10" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v2.500"/></svg></span></button><span class="call-act-label">静音</span></div>
+                <div class="call-act"><button class="call-btn hangup" onclick="endCall()"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button><span class="call-act-label">挂断</span></div>
+                <div class="call-act"><button class="call-btn mini" onclick="callSpeak()"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="10" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v2.500"/></svg></span></button><span class="call-act-label">说句话</span></div>
             </div>
         </div>
 
@@ -1139,10 +1145,10 @@
                 <span class="if-heart" id="ifHeartLabel">♡ Lv.1</span>
             </div>
             <div class="if-stage">
-                <div class="if-avatar" id="ifAvatar">(๑´ᵕ`๑)</div>
+                <div class="if-avatar" id="ifAvatar"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/></svg></div>
                 <div class="if-hearts" id="ifHearts"></div>
             </div>
-            <div class="if-reply" id="ifReply">靠近TA，做点什么吧 (๑´ᵕ`๑)</div>
+            <div class="if-reply" id="ifReply">靠近TA，做点什么吧</div>
             <div class="if-actions" id="ifActions"></div>
         </div>
 
@@ -1196,7 +1202,7 @@
         <!-- ========== 弹层：红包 ========== -->
         <div id="redPacketModal" class="modal-mask hidden">
             <div class="modal-sheet money-sheet redpacket-sheet">
-                <div class="money-head redpacket-head">给TA发红包 (ﾉ´ヮ`)ﾉ</div>
+                <div class="money-head redpacket-head">给TA发红包</div>
                 <input type="text" id="redPacketNote" class="input-text" placeholder="恭喜发财，大吉大利">
                 <div class="money-amount-row">
                     <span class="money-symbol gold">¥</span>
@@ -1220,11 +1226,12 @@
         </div>
         <div id="uiToast" class="ui-toast"></div>
     </div>
+    <script src="lineicons.js?v=20261102"></script>
     <script src="store.js?v=1.2"></script>
     <script>
     (window.storeReady||Promise.resolve()).then(function(){
         // 每次发布改一下 B，浏览器就一定会拿最新文件；所有脚本并行下载、按顺序执行，比原来一个接一个快
-        var B='20261030', files=['script.js','together.js','games.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','album.js','backup.js','v30.js','v31.js','i18n-data.js','i18n-extra.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js'], left=files.length, done=false;
+        var B='20261102', files=['script.js','together.js','games.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','i18n-data.js','i18n-extra.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js'], left=files.length, done=false;
         function finish(){
             if(done)return; done=true;
             try{ if(window.renderHome) window.renderHome(); }catch(e){}   // 后面才加载的应用（地图/广场/回忆…）在这里补进桌面，不用再切一次应用

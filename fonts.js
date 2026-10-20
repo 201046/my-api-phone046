@@ -63,6 +63,7 @@
     function linkCss(url) {
         return new Promise((res) => {
             if (loaded[url]) { res(true); return; }
+            const ex = Array.prototype.find.call(document.querySelectorAll('link[data-xfont]'), (x) => x.getAttribute('href') === url); if (ex) { loaded[url] = 1; res(true); return; }
             const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = url; l.setAttribute('data-xfont', '1');
             l.onload = () => { loaded[url] = 1; res(true); }; l.onerror = () => { l.remove(); res(false); };
             document.head.appendChild(l); setTimeout(() => res(!!loaded[url]), 9000);
@@ -85,17 +86,20 @@
     async function apply() {
         const c = cfg(), root = document.documentElement;
         root.classList.remove('font-all', 'font-chat');
-        if (!c.id || c.id === 'sys') { root.style.removeProperty('--app-font'); try { localStorage.removeItem('xsj_font'); } catch (e) { } return true; }
+        if (!c.id || c.id === 'sys') { document.querySelectorAll('link[data-xfont]').forEach((l) => { delete loaded[l.getAttribute('href')]; l.remove(); }); try { localStorage.removeItem('xsj_fontpend'); } catch (e) { } root.style.removeProperty('--app-font'); try { localStorage.removeItem('xsj_font'); } catch (e) { } return true; }
         const f = findFont(c.id); if (!f) return false;
+        // 先把别的字体的样式表卸掉，省内存（一次挂太多中文字体，手机浏览器会撑爆变黑屏）
+        document.querySelectorAll('link[data-xfont]').forEach((l) => { if (!f.css || l.getAttribute('href') !== f.css) { delete loaded[l.getAttribute('href')]; l.remove(); } });
+        try { if (!localStorage.getItem('xsj_fontpend')) localStorage.setItem('xsj_fontpend', '1'); } catch (e) { }
         root.style.setProperty('--app-font', '"' + f.family + '", ' + SYS);
         root.classList.add(c.scope === 'chat' ? 'font-chat' : 'font-all');
         try { localStorage.setItem('xsj_font', JSON.stringify({ family: f.family, css: f.css || '', scope: c.scope, sys: SYS })); } catch (e) { }
-        return loadFont(f);
+        const okf = await loadFont(f); setTimeout(() => { try { localStorage.removeItem('xsj_fontpend'); } catch (e) { } }, 3000); return okf;
     }
     window.XFonts = { apply: apply, list: () => ALL.concat(customs()) };
 
     // ---------- 面板 ----------
-    const SAMPLE = '你好呀，今天也要开心～ ご機嫌いかが？ 안녕하세요 Hello 0123 (´･ᴗ･)';
+    const SAMPLE = '你好呀，今天也要开心～ ご機嫌いかが？ 안녕하세요 Hello 0123';
     let msgEl = null;
     const say = (t) => { if (msgEl) msgEl.textContent = t; };
     function panel() {
@@ -116,7 +120,14 @@
         const showPrev = () => { const f = findFont(cfg().id); prev.style.fontFamily = f ? '"' + f.family + '", ' + SYS : ''; };
         showPrev();
         const mark = () => box.querySelectorAll('.xf-chip').forEach(b => b.classList.toggle('on', b.dataset.f === cfg().id));
+        // 连续点好几个字体：只处理最后一个，一个一个加载，不会同时发起多个下载把页面卡死
+        let busy = false, want = null;
         async function pick(id) {
+            want = id; if (busy) { say('上一个字体还在加载，稍等一下，会接着加载你最后点的这个…'); return; }
+            busy = true; box.classList.add('xf-busy');
+            try { while (want !== null) { const cur = want; want = null; await doPick(cur); } } finally { busy = false; box.classList.remove('xf-busy'); }
+        }
+        async function doPick(id) {
             const old = cfg(); store.setItem('appFont', JSON.stringify({ id: id, scope: $('xfScope').checked ? 'chat' : 'all' })); mark();
             if (id === 'sys') { await apply(); showPrev(); say('已恢复系统默认字体'); return; }
             say('字体加载中…');
@@ -156,5 +167,8 @@
     }
     function rebuild() { const o = $('fontPanel'); if (o) o.remove(); panel(); }
     const ta = $('themeApp'); if (ta) new MutationObserver(() => { if (!ta.classList.contains('hidden')) panel(); }).observe(ta, { attributes: true, attributeFilter: ['class'] });
+    // 上次因为字体加载把页面卡死 / 黑屏：自动退回系统默认字体，并提醒一次
+    let bad = null; try { bad = localStorage.getItem('xsj_font_bad'); } catch (e) { }
+    if (bad) { try { localStorage.removeItem('xsj_font_bad'); localStorage.removeItem('xsj_fontpend'); } catch (e) { } store.setItem('appFont', JSON.stringify({ id: 'sys', scope: 'all' })); setTimeout(() => { try { uiAlert('上次换字体时页面加载失败了，已经自动恢复成系统默认字体。字体太大或太多时手机浏览器会撑不住，建议一次只换一个，等它加载完。'); } catch (e) { } }, 1800); }
     apply().then(() => { try { panel(); } catch (e) { } });
 })();

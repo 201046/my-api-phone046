@@ -228,7 +228,7 @@
         try { logActivity(id, 'peek', '我当着你的面翻看了你手机里的' + nm); bumpMood(id, -1); } catch (e) {}
         try {
             const r = oneLine(await callPersona(id, '我刚刚当着你的面翻开了你手机里的「' + nm + '」，看到了：' + sumTa(k).slice(0, 260) + '。请你以角色本人的口吻反应：可以害羞、嘴硬、吃醋、无奈或大方，取决于你的性格和内容；口语，1~2句，不超过50字；只输出这句话。', 1.0));
-            if (!r) return; pushHistory(id, { role: 'assistant', content: r }); try { renderChatList(); } catch (e) {}
+            if (!r) return; pushReact(id, { role: 'assistant', content: r }); try { renderChatList(); } catch (e) {}
             const b = $('swSay'); if (b && page === k) b.innerHTML = '<div class="td-react"><div class="bub-av">' + esc(c.name.slice(0, 1)) + '</div><div class="bub">' + esc(r) + '</div></div>';
         } catch (e) {}
     }
@@ -260,7 +260,7 @@
         const say = res && String(res.say || '').trim(), each = (res && res.each) || {};
         busy = false;
         if (!say) { uiAlert('这次 TA 没来得及说话，稍后再试'); render(); return; }
-        pushHistory(id, { role: 'assistant', content: say }); try { renderChatList(); } catch (e) {}
+        pushReact(id, { role: 'assistant', content: say }); try { renderChatList(); } catch (e) {}
         peekRecord(id, { ts: Date.now(), reason: '你让我翻你的手机', saw: seen.map(a => a[1]), say: say, act: '' }); try { bumpMood(id, 1); addIntimacy(id, 1); } catch (e) {}
         render();
         stageOpen('TA 的感受', (b) => { b.innerHTML = seen.map(a => '<p class="hint-line" style="margin:10px 0 4px">看了「' + a[1] + '」</p><div class="td-react"><div class="bub-av">' + esc(c.name.slice(0, 1)) + '</div><div class="bub">' + esc(each[a[0]] || '……') + '</div></div>').join('') + '<div class="td-react" style="margin-top:12px"><div class="bub-av">' + esc(c.name.slice(0, 1)) + '</div><div class="bub">' + esc(say) + '</div></div><p class="hint-line">这句话也已经发到聊天里了。</p>'; }, null);

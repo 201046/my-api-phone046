@@ -11,7 +11,7 @@
     // ---------- 接入桌面 ----------
     try {
         if (allApps.indexOf('match') < 0) allApps.push('match');
-        if (!HOME_APPS.some(a => a.id === 'match')) HOME_APPS.push({ id: 'match', name: '匿名匹配', cls: 'match-icon', face: '(๑•́ ₃ •̀๑)', go: () => openApp('match') });
+        if (!HOME_APPS.some(a => a.id === 'match')) HOME_APPS.push({ id: 'match', name: '匿名匹配', cls: 'match-icon', face: '', go: () => openApp('match') });
         GLYPH.match = '<path d="M4 9c0-3 3-5 8-5s8 2 8 5v3c0 4-3 8-8 8s-8-4-8-8z"/><path d="M8 11.5h2M14 11.5h2M9.5 15.5c1.5 1 3.5 1 5 0"/>';
     } catch (e) {}
 
@@ -30,7 +30,7 @@
     const MBTI = ['INFP', 'INFJ', 'INTP', 'INTJ', 'ENFP', 'ENFJ', 'ENTP', 'ENTJ', 'ISFP', 'ISFJ', 'ISTP', 'ISTJ', 'ESFP', 'ESFJ', 'ESTP', 'ESTJ'];
     const ADJ = ['迷路的', '困困的', '爱发呆的', '偷吃糖的', '晚风里的', '抱着月亮的', '打瞌睡的', '躲雨的', '赤脚的', '撑伞的', '慢吞吞的', '发光的', '会脸红的', '追云的'];
     const ANI = ['小狐狸', '小鲸鱼', '猫咪', '兔子', '企鹅', '云朵', '橘子', '刺猬', '小熊', '松鼠', '水母', '星星', '年糕', '布丁'];
-    const GLY = ['(•ᴗ•)', '(´･ᴗ･`)', '(ᵔᴥᵔ)', '(=^･ω･^=)', '(๑•̀ㅂ•́)', '(・ω・)', '(´∀`)', '(•ө•)', '(˘ω˘)', 'ʕ•ᴥ•ʔ', '(｡•́︿•̀｡)', '(◍•ᴗ•◍)', '(*´▽`*)', '(｡-ω-)'];
+    const GLY = ['smile', 'heart', 'sun', 'moon', 'cloud', 'paw', 'spark', 'drop', 'book', 'music', 'cup', 'compass', 'bell', 'gamepad'].map(n => 'ic:' + n);
     const COL = ['#f6b7c8', '#b9d3ea', '#c9e4c5', '#f9d9a8', '#d8c6ef', '#f7c5b0', '#bfe3e0', '#e9c8d9'];
     const TOPICS = ['最近一次被治愈是什么时候？', '如果能瞬间到达一个地方，你想去哪？', '你最舍不得删掉的一张照片是什么？', '说一件今天让你开心的小事', '你理想中的周末是什么样？', '有没有一首歌，一听就会想起某个人？', '你最近在偷偷坚持的小习惯是什么？', '小时候的梦想现在还记得吗？', '你觉得自己最可爱的一个瞬间是？', '深夜睡不着的时候你会想什么？', '你最想对三年前的自己说什么？', '有什么食物能让你瞬间心情变好？', '你心里最温柔的一个人是谁？', '如果今天可以请假，你想做什么？'];
     const ICE = ['你今天过得怎么样？有什么小事想分享吗？', '如果只能选一种天气过一整年，你选哪种？', '最近有没有看到什么让你笑出声的东西？', '你是早起型还是夜猫子？', '说说你最近单曲循环的一首歌吧', '你小时候有没有做过什么傻事？', '如果能拥有一种超能力，你要什么？', '你觉得什么样的人最有魅力？', '今天晚饭吃的什么？好吃吗？', '你最近在为什么事发愁或期待吗？'];
@@ -45,7 +45,15 @@
     const thOf = (id) => data.th.find(t => t.id === id);
     const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     const userCnt = (t) => t.msgs.filter(m => m.r === 'me').length;
-    const av = (g, c, cls) => '<div class="mt-av ' + (cls || '') + '" style="--c:' + esc(c || '#f6b7c8') + '"><span>' + esc(g || '(•ᴗ•)') + '</span></div>';
+    // 头像可以是：线条图标（ic:名字）、自己上传的图片（data:image）；旧版的颜文字会按内容固定换成某个线条图标
+    const hashS = (s) => { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
+    function glyphHtml(g) {
+        g = String(g || '');
+        if (/^data:image\//.test(g)) return '<img src="' + g + '" alt="">';
+        const n = g.indexOf('ic:') === 0 ? g.slice(3) : GLY[hashS(g) % GLY.length].slice(3);
+        return window.LI ? LI(n) : '';
+    }
+    const av = (g, c, cls) => '<div class="mt-av ' + (cls || '') + '" style="--c:' + esc(c || '#f6b7c8') + '">' + glyphHtml(g) + '</div>';
     const fmtT = (ts) => { const d = new Date(ts), n = new Date(); return d.toDateString() === n.toDateString() ? ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) : (d.getMonth() + 1) + '/' + d.getDate(); };
     const nameOf = (t) => t.revealed ? t.p.name : t.p.nick;
 
@@ -56,12 +64,12 @@
         if (P.zodiac) L.push('星座：' + P.zodiac); if (P.mbti) L.push('MBTI：' + P.mbti); if (P.extra) L.push('补充要求：' + P.extra);
         return L.length ? L.join('；') : '不限（随机，尽量多样、有个性）';
     }
-    const PSCHEMA = '{"nick":"匿名昵称6~8字，可爱有画面感","glyph":"一个短颜文字头像如(•ᴗ•)","color":"#柔和的浅色hex","name":"虚构的中文真名","gender":"男/女/其他","age":数字(18以上),"job":"职业","mbti":"如INFP","zodiac":"如双鱼座","city":"虚构或真实的城市","personality":"性格30字内","hobbies":"爱好，用顿号隔开","speech":"说话习惯30字内","backstory":"背景50字内","secret":"一个可爱的小秘密或冷知识25字内（揭晓时才展示）","hint":"匿名简介一句话，不泄露姓名和精确信息，20字内","tags":["3个短标签，每个5字内"],"open":"如果由对方先开口的第一句话，口语","match":匹配度数字70~98}';
+    const PSCHEMA = '{"nick":"匿名昵称6~8字，可爱有画面感","glyph":"留空即可","color":"#柔和的浅色hex","name":"虚构的中文真名","gender":"男/女/其他","age":数字(18以上),"job":"职业","mbti":"如INFP","zodiac":"如双鱼座","city":"虚构或真实的城市","personality":"性格30字内","hobbies":"爱好，用顿号隔开","speech":"说话习惯30字内","backstory":"背景50字内","secret":"一个可爱的小秘密或冷知识25字内（揭晓时才展示）","hint":"匿名简介一句话，不泄露姓名和精确信息，20字内","tags":["3个短标签，每个5字内"],"open":"如果由对方先开口的第一句话，口语","match":匹配度数字70~98}';
     function normP(x, P) {
         x = x && typeof x === 'object' ? x : {}; const s = (v, n, d) => String(v == null || v === '' ? d : v).slice(0, n);
         let age = parseInt(x.age, 10); if (!(age >= 18 && age <= 80)) age = rnd(20, 30);
         const col = /^#[0-9a-f]{6}$/i.test(x.color || '') ? x.color : pick(COL);
-        return { nick: s(x.nick, 10, pick(ADJ) + pick(ANI)), glyph: s(x.glyph, 12, pick(GLY)), color: col, name: s(x.name, 6, pick(['林屿', '周岚', '许知意', '江澈', '沈念', '陆听白', '宋晚', '顾言'])), gender: s(x.gender, 4, pick(['男', '女'])), age, job: s(x.job, 12, '自由职业'), mbti: s(x.mbti, 4, pick(MBTI)), zodiac: s(x.zodiac, 4, pick(ZOD)), city: s(x.city, 8, '某座城市'), personality: s(x.personality, 60, '温和、有点慢热'), hobbies: s(x.hobbies, 40, '听歌、散步'), speech: s(x.speech, 60, '说话温和，偶尔用颜文字'), backstory: s(x.backstory, 120, '普通的上班族，喜欢在夜里和陌生人聊聊天'), secret: s(x.secret, 60, '其实还没告诉过任何人，自己偷偷养了一盆多肉'), hint: s(x.hint, 40, '一个想找人聊聊的人'), tags: (Array.isArray(x.tags) ? x.tags : []).slice(0, 3).map(t => s(t, 8, '')).filter(Boolean), open: s(x.open, 60, ''), match: Math.min(98, Math.max(60, parseInt(x.match, 10) || rnd(75, 95))) };
+        return { nick: s(x.nick, 10, pick(ADJ) + pick(ANI)), glyph: pick(GLY), color: col, name: s(x.name, 6, pick(['林屿', '周岚', '许知意', '江澈', '沈念', '陆听白', '宋晚', '顾言'])), gender: s(x.gender, 4, pick(['男', '女'])), age, job: s(x.job, 12, '自由职业'), mbti: s(x.mbti, 4, pick(MBTI)), zodiac: s(x.zodiac, 4, pick(ZOD)), city: s(x.city, 8, '某座城市'), personality: s(x.personality, 60, '温和、有点慢热'), hobbies: s(x.hobbies, 40, '听歌、散步'), speech: s(x.speech, 60, '说话温和，偶尔用颜文字'), backstory: s(x.backstory, 120, '普通的上班族，喜欢在夜里和陌生人聊聊天'), secret: s(x.secret, 60, '其实还没告诉过任何人，自己偷偷养了一盆多肉'), hint: s(x.hint, 40, '一个想找人聊聊的人'), tags: (Array.isArray(x.tags) ? x.tags : []).slice(0, 3).map(t => s(t, 8, '')).filter(Boolean), open: s(x.open, 60, ''), match: Math.min(98, Math.max(60, parseInt(x.match, 10) || rnd(75, 95))) };
     }
     function localPersona(P) {
         const g = (P.gender && P.gender.length ? pick(P.gender) : pick(['男生', '女生'])), isM = g === '男生', ab = P.age && P.age.length ? pick(P.age) : '23-27岁', am = ab.match(/\d+/g) || [22, 27], age = ab.indexOf('以上') > 0 ? rnd(36, 42) : rnd(+am[0], +am[1]);
@@ -111,7 +119,7 @@
         const dy = data.daily, td = new Date().toDateString(), done = dy.d === td && dy.answer;
         b.innerHTML = '<div class="mt-hero"><div class="mt-radar"><i></i><i></i><i></i><div>' + av(me.glyph, me.color) + '</div></div><h2>遇见一个有趣的陌生人</h2><p>你现在是「' + esc(me.nick) + '」。互相看不到真实身份，聊够 ' + me.thr + ' 句才能申请揭开面具，聊得来还能加进微信。</p>'
             + '<div class="mt-btns"><button class="mt-pri" id="mtPick">自选类型匹配</button><button id="mtBlind">盲盒随机</button></div>' + (has ? '<button class="mt-link" id="mtAgain">用上次的条件再匹配一次</button>' : '') + '</div>'
-            + '<div class="mt-card"><div class="mt-cap">今日话题</div><b class="mt-topic">' + esc(todayTopic()) + '</b>'
+            + '<div class="mtc"><div class="mt-cap">今日话题</div><b class="mt-topic">' + esc(todayTopic()) + '</b>'
             + (done ? '<p class="mt-ans">我：' + esc(dy.answer) + '</p><div class="mt-others">' + (dy.others || []).map((o, i) => '<div class="mt-oth" data-o="' + i + '">' + av(o.glyph, o.color, 'sm') + '<div><b>' + esc(o.nick) + '</b><p>' + esc(o.answer) + '</p></div><em>聊聊</em></div>').join('') + '</div>'
                 : '<div class="mt-in"><input id="mtAns" maxlength="80" placeholder="写下你的回答，看看陌生人怎么说"><button id="mtAnsGo">发布</button></div>') + '</div>'
             + '<p class="mt-tip">匿名网友由 AI 扮演，都是虚构的成年角色。请不要透露你的真实姓名、住址、电话等隐私信息。</p>';
@@ -252,13 +260,13 @@
         t.typing = false; busy = false; const ok = r ? !!r.agree : t.aff >= 45, say = (r && String(r.say || '').trim()) || (ok ? '好呀，我来加你！' : '再熟一点点，好不好？');
         t.msgs.push({ r: 'them', t: say.slice(0, 80), ts: Date.now() }); if (!ok) { save(); paintChat(t); uiAlert(t.p.name + ' 想再聊聊，下次再试试吧'); return; }
         const cid = makeChar(t); t.added = true; t.charId = cid; data.stats.added++; t.msgs.push({ r: 'sys', t: '已把 ' + t.p.name + ' 加入微信', ts: Date.now() }); save(); paintChat(t);
-        const w = document.createElement('div'); w.className = 'mt-pop'; w.innerHTML = '<div class="mt-popc center"><div style="font-size:30px;margin-bottom:6px">(๑˃ᴗ˂)ﻭ</div><b>已加入微信！</b><p class="mt-hint">「' + esc(t.p.name) + '」现在在你的微信联系人里了，匿名时的聊天记录也一起带过去了。</p><div class="mt-btns"><button id="mtW1">留在这里</button><button class="mt-pri" id="mtW2">去微信聊天</button></div></div>'; $('mtLayer').appendChild(w);
+        const w = document.createElement('div'); w.className = 'mt-pop'; w.innerHTML = '<div class="mt-popc center"><div style="font-size:30px;margin-bottom:6px">' + LI('heart') + '</div><b>已加入微信！</b><p class="mt-hint">「' + esc(t.p.name) + '」现在在你的微信联系人里了，匿名时的聊天记录也一起带过去了。</p><div class="mt-btns"><button id="mtW1">留在这里</button><button class="mt-pri" id="mtW2">去微信聊天</button></div></div>'; $('mtLayer').appendChild(w);
         $('mtW1').onclick = () => w.remove(); $('mtW2').onclick = () => { w.remove(); closeLayer(); goChat(cid); };
     }
     function makeChar(t) {
         const p = t.p, chars = getChars(), cid = 'char_' + Date.now() + Math.random().toString(36).slice(2, 4);
         const hist = t.msgs.filter(m => m.r !== 'sys').slice(-60).map(m => ({ role: m.r === 'me' ? 'user' : 'assistant', content: m.t, ts: m.ts, read: true }));
-        chars.push({ id: cid, name: p.name, avatar: p.glyph, avatarData: null, fromMatch: true, worldIds: [], moments: [], chatHistory: hist, card: { Name: p.name, Age: String(p.age), Gender: p.gender === '男' ? '男' : p.gender === '女' ? '女' : p.gender, Role: p.job, Personality: p.personality, SpeechStyle: p.speech, Likes: p.hobbies, Hobbies: p.hobbies, Backstory: p.backstory + '（所在城市：' + p.city + '，' + p.mbti + '，' + p.zodiac + '）', HowMet: '在「匿名匹配」里随机遇到的网友，匿名聊了很久，揭开面具后交换了微信。', CallMe: data.me.nick, Attitude: '把我当成聊得来、刚加上微信的朋友，感情自然发展，不预设恋爱关系。', Extra: '你的小秘密：' + p.secret + '（只在合适的时机才会透露）。我在匿名匹配里的昵称是「' + data.me.nick + '」。' } });
+        chars.push({ id: cid, name: p.name, avatar: '', avatarData: null, fromMatch: true, worldIds: [], moments: [], chatHistory: hist, card: { Name: p.name, Age: String(p.age), Gender: p.gender === '男' ? '男' : p.gender === '女' ? '女' : p.gender, Role: p.job, Personality: p.personality, SpeechStyle: p.speech, Likes: p.hobbies, Hobbies: p.hobbies, Backstory: p.backstory + '（所在城市：' + p.city + '，' + p.mbti + '，' + p.zodiac + '）', HowMet: '在「匿名匹配」里随机遇到的网友，匿名聊了很久，揭开面具后交换了微信。', CallMe: data.me.nick, Attitude: '把我当成聊得来、刚加上微信的朋友，感情自然发展，不预设恋爱关系。', Extra: '你的小秘密：' + p.secret + '（只在合适的时机才会透露）。我在匿名匹配里的昵称是「' + data.me.nick + '」。' } });
         saveChars(chars); try { renderChatList(); } catch (e) {} try { renderContacts(); } catch (e) {} return cid;
     }
     // 对方主动来找你
@@ -302,8 +310,8 @@
     // ---------- 我的 ----------
     function rMe(b) {
         const me = data.me, s = data.stats, fav = data.th.filter(t => t.fav && !t.blocked);
-        b.innerHTML = '<div class="mt-card mt-id0">' + av(me.glyph, me.color, 'lg') + '<div style="flex:1"><div class="mt-cap">我的匿名身份</div><input id="meNick" maxlength="10" value="' + esc(me.nick) + '"><input id="meSign" maxlength="30" placeholder="个性签名（选填）" value="' + esc(me.sign || '') + '"></div></div>'
-            + '<div class="mt-g"><div class="mt-gl">头像颜文字</div><div class="mt-chips" id="meG">' + GLY.map(g => '<button data-v="' + esc(g) + '" class="' + (g === me.glyph ? 'on' : '') + '">' + esc(g) + '</button>').join('') + '</div></div><div class="mt-g"><div class="mt-gl">头像颜色</div><div class="mt-cols" id="meC">' + COL.map(c => '<i data-v="' + c + '" style="background:' + c + '" class="' + (c === me.color ? 'on' : '') + '"></i>').join('') + '</div></div><button class="mt-link" id="meRe">换一个匿名昵称</button>'
+        b.innerHTML = '<div class="mtc mt-id0">' + av(me.glyph, me.color, 'lg') + '<div style="flex:1"><div class="mt-cap">我的匿名身份</div><input id="meNick" maxlength="10" value="' + esc(me.nick) + '"><input id="meSign" maxlength="30" placeholder="个性签名（选填）" value="' + esc(me.sign || '') + '"></div></div>'
+            + '<div class="mt-g"><div class="mt-gl">头像（点图标选择，或上传自己的图片）</div><div class="mt-chips mt-gic" id="meG">' + GLY.map(g => '<button data-v="' + esc(g) + '" class="' + (g === me.glyph ? 'on' : '') + '" aria-label="头像图标">' + LI(g.slice(3)) + '</button>').join('') + '</div><div class="mt-btns" style="justify-content:flex-start;margin-top:8px"><button id="meUp">上传头像</button>' + (/^data:image/.test(me.glyph || '') ? '<button id="meUpDel">去掉上传的图片</button>' : '') + '</div><input type="file" id="meUpF" accept="image/*" class="hidden"></div><div class="mt-g"><div class="mt-gl">头像颜色</div><div class="mt-cols" id="meC">' + COL.map(c => '<i data-v="' + c + '" style="background:' + c + '" class="' + (c === me.color ? 'on' : '') + '"></i>').join('') + '</div></div><button class="mt-link" id="meRe">换一个匿名昵称</button>'
             + '<div class="mt-g"><div class="mt-gl">揭开面具的门槛（我要发够几句）</div><div class="mt-chips" id="meT">' + [6, 10, 16].map(n => '<button data-v="' + n + '" class="' + (me.thr === n ? 'on' : '') + '">' + n + ' 句</button>').join('') + '</div></div>'
             + '<div class="mt-cap" style="margin-top:14px">徽章（' + BAD.filter(x => x[2](s)).length + '/' + BAD.length + '）</div><div class="mt-bds">' + BAD.map(x => '<div class="' + (x[2](s) ? 'got' : '') + '"><b>' + x[0] + '</b><small>' + x[1] + '</small></div>').join('') + '</div>'
             + '<div class="mt-cap" style="margin-top:14px">我的数据</div><div class="mt-stats"><div><b>' + s.match + '</b><small>匹配</small></div><div><b>' + s.msgs + '</b><small>消息</small></div><div><b>' + s.reveal + '</b><small>揭面具</small></div><div><b>' + s.added + '</b><small>加微信</small></div></div>'
@@ -312,6 +320,9 @@
         const mk = (id, f) => { const e = $(id); if (e) e.onclick = f; };
         $('meNick').oninput = () => { data.me.nick = $('meNick').value.trim() || data.me.nick; save(); }; $('meSign').oninput = () => { data.me.sign = $('meSign').value; save(); };
         b.querySelectorAll('#meG button').forEach(x => x.onclick = () => { data.me.glyph = x.dataset.v; save(); render(); }); b.querySelectorAll('#meC i').forEach(x => x.onclick = () => { data.me.color = x.dataset.v; save(); render(); }); b.querySelectorAll('#meT button').forEach(x => x.onclick = () => { data.me.thr = +x.dataset.v; save(); render(); });
+        mk('meUp', () => $('meUpF').click());
+        if ($('meUpF')) $('meUpF').onchange = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; readImageCompressed(f, (d) => { data.me.glyph = d; save(); render(); }, 240); };
+        mk('meUpDel', () => { data.me.glyph = pick(GLY); save(); render(); });
         mk('meRe', () => { data.me.nick = pick(ADJ) + pick(ANI); save(); render(); }); b.querySelectorAll('.mt-row').forEach(r => r.onclick = () => openChat(r.dataset.id));
         mk('meClr', async () => { if (await uiConfirm('会清空所有匿名聊天、漂流瓶和徽章记录（已加到微信的联系人不受影响），确定吗？')) { store.removeItem(KEY); data = load(); save(); render(); renderTabs(); } });
     }

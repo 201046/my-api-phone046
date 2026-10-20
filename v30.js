@@ -107,8 +107,8 @@
     }
     function preview() {
         const box = $('csPreview'); if (!box) return;
-        const h = { transfer: '<div class="msg-card card-transfer"><span class="mc-ic">(¥ᴗ¥)</span><div class="mc-body"><div class="mc-t1">¥88.00</div><div class="mc-t2">转账</div></div></div>',
-            redpacket: '<div class="msg-card card-redpacket"><span class="mc-ic">(ﾉ´ヮ`)</span><div class="mc-body"><div class="mc-t1">恭喜发财，大吉大利</div><div class="mc-t2">领取红包</div></div></div>',
+        const h = { transfer: '<div class="msg-card card-transfer"><span class="mc-ic"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.500h13l-3-3M19 15.500H6l3 3"/></svg></span><div class="mc-body"><div class="mc-t1">¥88.00</div><div class="mc-t2">转账</div></div></div>',
+            redpacket: '<div class="msg-card card-redpacket"><span class="mc-ic"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.500" width="14" height="17" rx="2"/><path d="M5 9c4 3 10 3 14 0"/><circle cx="12" cy="11.500" r="1.500"/></svg></span><div class="mc-body"><div class="mc-t1">恭喜发财，大吉大利</div><div class="mc-t2">领取红包</div></div></div>',
             location: '<div class="msg-card card-location"><span class="mc-ic">(・∀・)</span><div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">星光广场 3 号街</div></div></div>',
             voice: '<div class="user-message" style="display:flex;justify-content:flex-end"><div class="bubble card-voice"><span class="voice-wave"><i></i><i></i><i></i><i></i></span> 5"</div></div>' };
         box.innerHTML = h[curT];
