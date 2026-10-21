@@ -106,7 +106,7 @@
                 if (!saveWorlds(ws)) return;
                 renderWBList(); text.value = ''; nm.value = ''; box.classList.add('hidden');
                 if (books.length === 1) openWorldEdit(last.id);
-                uiAlert('已导入 ' + books.length + ' 本世界书' + (books.length === 1 ? '，共 ' + ((last.data.entries || []).length) + ' 条词条，可以检查后再绑定角色。' : '。'));
+                uiAlert('已导入 ' + books.length + ' 本世界书' + (books.length === 1 ? '，共 ' + ((last.data.entries || []).length) + ' 条词条，可以检查后再绑定角色。' : '。') + (window.wbSkipNote ? wbSkipNote() : ''));
             } catch (err) { uiAlert('导入失败：' + (err && err.message || err)); }
             finally { go.disabled = false; }
         });

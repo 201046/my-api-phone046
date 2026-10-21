@@ -201,5 +201,26 @@
     build(); setTimeout(build, 900); setTimeout(build, 1800);
     const sa = $('settingsApp'); if (sa) new MutationObserver(build).observe(sa, { attributes: true, attributeFilter: ['class'] });
 
-    window.XMoney = { rule: rule, isolate: isolate, has: has, parse: parse, enabled: enabled };
+    // ---------- 兜底：转账 / 红包若还显示成文字，就重画成卡片 ----------
+    // 切后台再回来、回复被打断重来之类的情况下，这一条可能是按普通文字画出来的；记录里其实是对的，重画一次就变回卡片
+    function heal() {
+        try {
+            if (typeof currentChatCharId === 'undefined' || !currentChatCharId) return false;
+            if (typeof currentGroupId !== 'undefined' && currentGroupId) return false;
+            if (typeof currentAbort !== 'undefined' && currentAbort) return false;   // TA 还在回复，等播完再说
+            const box = document.getElementById('chatBox'); if (!box) return false;
+            const h = (typeof getHistory === 'function' ? getHistory(currentChatCharId) : []) || []; let bad = false;
+            box.querySelectorAll('.message.ai-message[data-idx]').forEach(function (row) {
+                const m = h[parseInt(row.dataset.idx, 10)];
+                if (m && isMoneyMsg(m) && !row.querySelector('.msg-card')) bad = true;
+            });
+            if (bad && typeof renderChatMessages === 'function') { renderChatMessages(); return true; }
+        } catch (e) { }
+        return false;
+    }
+    const later = function () { setTimeout(heal, 400); setTimeout(heal, 2000); };
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) later(); });
+    window.addEventListener('pageshow', later); window.addEventListener('focus', later);
+
+    window.XMoney = { rule: rule, isolate: isolate, has: has, parse: parse, enabled: enabled, heal: heal };
 })();

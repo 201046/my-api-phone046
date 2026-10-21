@@ -28,7 +28,10 @@
             setHtml(sel, (cur < 0 ? '<option value="-1">当前设置（未存为预设）</option>' : '') + arr.map((p, i) => '<option value="' + i + '">' + esc(p.name) + '</option>').join(''));
             sel.value = String(cur < 0 ? -1 : cur);
         }
+        try { document.dispatchEvent(new Event('xsj-presets-changed')); } catch (e) { }   // v4.1 悬浮窗跟着刷新
     }
+    // v4.1：悬浮窗要用同一套预设和同一个切换函数，所以对外露出来（不改原有逻辑）
+    window.xsjPresets = presets; window.xsjApplyPreset = applyPreset; window.xsjPresetSame = same;
     function bindPresets() {
         const list = $('apiPresetList'), sel = $('chatPresetSel'), btn = $('apiPresetSave');
         if (list) list.addEventListener('click', async (e) => {

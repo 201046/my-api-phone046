@@ -87,6 +87,7 @@ async function apiFail(r, what) {
     srv = String(srv || '').replace(/\s+/g, ' ').trim().slice(0, 180);
     let hint = apiHintForStatus(r.status);
     if (what === '获取模型列表' && (r.status === 404 || r.status === 405)) hint = '这个接口没有提供模型列表（不少中转站是这样），请手动填写模型名';
+    if ((r.status === 400 || r.status === 413 || r.status === 422) && /context|token|too long|too large|maximum|length|exceed|超出|超过|过长/i.test(srv)) hint += '；很可能是聊天记录太长，加上回复上限超过了模型的总长度——可以到 设置 → 聊天设置，把「回复最大 token」调小一点（例如 2000）';
     const err = new Error((what ? what + '失败' : '请求失败') + '（' + r.status + '）：' + hint + (srv ? '（服务器说：' + srv + '）' : ''));
     err.status = r.status; return err;
 }
@@ -97,8 +98,33 @@ function apiNetError(e) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return new Error('手机现在没有网络，请检查 WiFi / 流量');
     return new Error('没能连上接口（' + m + '）。常见原因：① 地址写错，或这个域名在你当前的网络下打不开（试试换 WiFi / 流量，或开关代理）；② 这个接口不允许网页直接访问（跨域），需要换一个接口；③ 浏览器的拦截插件 / 省流量模式挡住了。');
 }
+// 「回复最大 token」：设置里填了数字，就给每个聊天请求带上 max_tokens（没填 = 不带，由服务商决定）。
+// 聊天很长时，有些中转站默认的回复上限很大，「聊天记录 + 回复上限」超过模型的总长度就会失败，调小这个值能避开。
+function maxTokSetting() { const v = parseInt(store.getItem('maxTok'), 10); return v > 0 ? Math.min(v, 200000) : 0; }
 async function apiFetch(url, init) {
-    try { return await fetch(url, init); }
+    const n = maxTokSetting(); let inj = '';
+    try {
+        if (n && init && typeof init.body === 'string' && init.body.charAt(0) === '{') {
+            const b = JSON.parse(init.body);
+            if (Array.isArray(b.messages) && b.max_tokens == null && b.max_completion_tokens == null) {
+                inj = window.__maxTokKey || 'max_tokens'; b[inj] = n;
+                init = Object.assign({}, init, { body: JSON.stringify(b) });
+            }
+        }
+    } catch (e) { inj = ''; }
+    try {
+        let r = await fetch(url, init);
+        // 有些新模型只认 max_completion_tokens（或只认 max_tokens）：服务器说不认就换另一个名字再发一次，并记住
+        if (inj && !r.ok && (r.status === 400 || r.status === 422)) {
+            let t = ''; try { t = await r.clone().text(); } catch (e) { }
+            const other = inj === 'max_tokens' ? 'max_completion_tokens' : 'max_tokens';
+            if (t.indexOf(other) >= 0 && /unsupported|not supported|unknown|unrecognized|invalid|不支持|use /i.test(t)) {
+                const b2 = JSON.parse(init.body); delete b2[inj]; b2[other] = n; window.__maxTokKey = other;
+                r = await fetch(url, Object.assign({}, init, { body: JSON.stringify(b2) }));
+            }
+        }
+        return r;
+    }
     catch (e) { if (e && e.name === 'AbortError') throw e; throw apiNetError(e); }
 }
 // 读 JSON；地址填成网页、或返回非 OpenAI 格式时给出明白的提示
@@ -1260,7 +1286,7 @@ async function chatReply(charId, prompt, opts) {
     const showSeg = (i, seg, idx) => {
         try {
             const m = getHistory(charId)[idx], c = getChar(charId);
-            if (m && m.cmoney && c) {
+            if (m && (m.cmoney || (m.role === 'assistant' && /^\[(?:转账|红包)\]/.test(String(m.content || '')))) && c) {   // 不只看 cmoney 标记，内容长得像转账 / 红包也画成卡片
                 const card = renderHistMsg(m, charChatAvatarInner(c), null);
                 if (card) {
                     const old = bubbles[i]; if (old && old.isConnected && old.dataset.idx === undefined) old.remove();
@@ -1350,6 +1376,7 @@ async function chatReply(charId, prompt, opts) {
     } finally {
         currentAbort = null; setSendBusy(false);
     }
+    if (window.XMoney && XMoney.heal) { setTimeout(XMoney.heal, 350); setTimeout(XMoney.heal, 1800); }   // 兜底：回复结束后若还有转账 / 红包显示成文字，重画成卡片
     if (ok) { maybeSummarize(charId); if (window.ChatX) ChatX.afterReply(charId); if (window.XTrans) XTrans.afterReply(charId); }
 }
 
@@ -1619,6 +1646,7 @@ on('memClearBtn', 'click', () => {
 })();
 (function () {
     const t = document.getElementById('chatTempRange'), tv = document.getElementById('chatTempVal'), b = document.getElementById('liveEditBtn');
+    { const mt = document.getElementById('maxTokInput'); if (mt) { mt.value = maxTokSetting() || ''; mt.addEventListener('change', () => { const v = parseInt(mt.value, 10); if (v > 0) { const c = Math.min(v, 200000); mt.value = String(c); store.setItem('maxTok', String(c)); } else { mt.value = ''; store.removeItem('maxTok'); } }); } }
     if (t) { t.value = chatTemp(); if (tv) tv.textContent = t.value; t.addEventListener('input', () => { if (tv) tv.textContent = t.value; try { store.setItem('chatTemp', t.value); } catch (e) {} }); }
     if (b) b.addEventListener('click', () => {
         const cur = String(store.getItem('liveCustom') || '').trim() || LIVE_RULES_DEFAULT.trim();
@@ -4331,6 +4359,10 @@ function textToEntries(text, fallbackName) {
     return out;
 }
 // 兼容常见格式的世界书 JSON / 角色卡内嵌世界书
+// 导入时跳过「只有几个字」的词条（例如「简介如下」「以下是设定」这类占位 / 分隔用的条目）。0 = 不过滤
+function wbMinLen() { const v = parseInt(store.getItem('wbMinLen'), 10); return isFinite(v) ? Math.max(0, Math.min(200, v)) : 12; }
+let wbSkipped = [];
+function wbSkipNote() { const a = wbSkipped; wbSkipped = []; if (!a.length) return ''; return '\n\n已跳过 ' + a.length + ' 条过短的词条（不足 ' + wbMinLen() + ' 字）：' + a.slice(0, 5).join('、') + (a.length > 5 ? ' 等' : '') + '。可在世界书页面调整「跳过过短词条」的字数（填 0 = 全部导入）。'; }
 function entriesFromJson(obj) {
     const src = obj && (obj.entries || (obj.data && obj.data.character_book && obj.data.character_book.entries) || (obj.character_book && obj.character_book.entries));
     if (!src) return null;
@@ -4342,6 +4374,7 @@ function entriesFromJson(obj) {
         const ks = [].concat(e.keys || e.key || []).map(x => String(x).trim()).filter(Boolean);
         const title = String(e.comment || e.name || ks[0] || '词条').trim();
         const o = { key: title.slice(0, 30), text: content, keys: e.constant === true ? '' : ks.join(','), cat: '设定' };
+        o._len = content.replace(/[\s\p{P}\p{S}]/gu, '').length;   // 去掉空白和标点后的字数
         const rx = ks.length === 1 && /^\/(.+)\/[a-z]*$/i.exec(ks[0]);
         if (e.constant !== true && rx && entryRegex(rx[1])) { o.mode = 'regex'; o.keys = rx[1]; }
         const ext = e.extensions || {};
@@ -4349,7 +4382,13 @@ function entriesFromJson(obj) {
         const pr = e.insertion_order != null ? e.insertion_order : e.order; if (isFinite(+pr) && pr !== null && pr !== '') o.prio = +pr;
         out.push(o);
     });
-    return out;
+    // 跳过过短词条；如果全都很短（比如本来就是一份很短的设定），就不过滤，免得导入后什么都没有
+    wbSkipped = [];
+    const min = wbMinLen(), keep = min > 0 ? out.filter(o => o._len >= min) : out;
+    if (min > 0 && keep.length && keep.length < out.length) out.forEach(o => { if (o._len < min) wbSkipped.push(o.key); });
+    const res = (min > 0 && keep.length) ? keep : out;
+    res.forEach(o => { delete o._len; });
+    return res;
 }
 async function parseWorldFile(file) {
     const base = (file.name || '导入的世界书').replace(/\.[^.]+$/, '');
@@ -4369,6 +4408,7 @@ async function parseWorldFile(file) {
     return [{ name: (ents.length === 1 && ents[0].note && ents[0].key) ? ents[0].key : base, data: { entries: ents } }];
 }
 on('wbImportBtn', 'click', () => $('wbImportFile').click());
+{ const n = $('wbMinLen'); if (n) { n.value = String(wbMinLen()); n.addEventListener('change', () => { const v = Math.max(0, Math.min(200, parseInt(n.value, 10) || 0)); n.value = String(v); store.setItem('wbMinLen', String(v)); }); } }
 { const c = $('wbSplitChk'); if (c) { c.checked = store.getItem('wbSplit') === '1'; c.addEventListener('change', () => store.setItem('wbSplit', c.checked ? '1' : '0')); } }
 on('wbImportFile', 'change', async (e) => {
     const fs = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (!fs.length) return;
@@ -4381,7 +4421,7 @@ on('wbImportFile', 'change', async (e) => {
         if (!saveWorlds(ws)) return;
         renderWBList();
         if (books.length === 1) openWorldEdit(last.id);
-        uiAlert('已导入 ' + books.length + ' 本世界书' + (books.length === 1 ? '，共 ' + ((last.data.entries || []).length) + ' 条词条，可以检查后再绑定角色。' : '。'));
+        uiAlert('已导入 ' + books.length + ' 本世界书' + (books.length === 1 ? '，共 ' + ((last.data.entries || []).length) + ' 条词条，可以检查后再绑定角色。' : '。') + wbSkipNote());
     } catch (err) { uiAlert('导入失败：' + err.message); }
 });
 on('wbEntryImportBtn', 'click', () => $('wbEntryFile').click());
@@ -4393,7 +4433,7 @@ on('wbEntryFile', 'change', async (e) => {
         let n = 0;
         books.forEach(b => (b.data.entries || []).forEach(en => { wbEntries.push(Object.assign({}, en, { keys: en.keys || '', cat: en.cat || '设定' })); n++; }));
         renderWBEntries();
-        uiAlert('已加入 ' + n + ' 条词条，记得点保存。');
+        uiAlert('已加入 ' + n + ' 条词条，记得点保存。' + wbSkipNote());
     } catch (err) { uiAlert('导入失败：' + err.message); }
 });
 on('wbExportBtn', 'click', () => {

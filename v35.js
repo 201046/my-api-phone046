@@ -331,6 +331,17 @@
                 else if (o.color === 'custom') { r.style.setProperty('--mc-' + k[1] + '-bg', 'linear-gradient(135deg,' + o.hex + ',color-mix(in srgb,' + o.hex + ' 80%,#000))'); r.style.setProperty('--mc-' + k[1] + '-fg', lumOfColor(o.hex) > 0.5 ? '#3a2a31' : '#fff'); }
                 else { r.style.removeProperty('--mc-' + k[1] + '-bg'); r.style.removeProperty('--mc-' + k[1] + '-fg'); }
             });
+            // v30「卡片美化」的样式带 !important，会盖住上面的变量；这里选了「主题色 / 自选」时补一条优先级更高的规则，让这里的选择生效
+            try {
+                let css = '';
+                [['tf', 'card-transfer'], ['rp', 'card-redpacket']].forEach((k) => {
+                    const o = c[k[0]]; if (o.color !== 'theme' && o.color !== 'custom') return;
+                    const base = o.color === 'theme' ? 'var(--theme-color)' : (/^#[0-9a-f]{6}$/i.test(o.hex) ? o.hex : DEF[k[0]].hex);
+                    css += 'html body .msg-card.' + k[1] + '{background:linear-gradient(135deg,' + base + ',color-mix(in srgb,' + base + (o.color === 'theme' ? ' 78%' : ' 80%') + ',#000)) !important;color:' + (lumOfColor(base) > 0.5 ? '#3a2a31' : '#fff') + ' !important;border:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;}\n';
+                });
+                let st = document.getElementById('mcColCss'); if (!st) { st = document.createElement('style'); st.id = 'mcColCss'; }
+                st.textContent = css; document.head.appendChild(st);
+            } catch (e) { }
             document.querySelectorAll('.attach-item').forEach((it) => {
                 const oc = it.getAttribute('onclick') || '', ic = it.querySelector('.attach-icon'); if (!ic) return;
                 if (/openTransfer/.test(oc)) ic.innerHTML = iconHtml('tf'); else if (/openRedPacket/.test(oc)) ic.innerHTML = iconHtml('rp');
@@ -372,7 +383,11 @@
                 pt.querySelector('.mc-up').onclick = () => { upK = k; $('mcFile').click(); };
                 pt.querySelector('.mc-clr').onclick = () => { c[k].img = ''; c[k].text = ''; commit(); };
                 pt.querySelectorAll('.mc-colseg button').forEach((b) => b.onclick = () => { c[k].color = b.dataset.v; commit(); });
-                pt.querySelector('.mc-hex').oninput = (e) => { c[k].hex = e.target.value; c[k].color = 'custom'; commit(); };
+                pt.querySelector('.mc-hex').oninput = (e) => {
+                    c[k].hex = e.target.value; c[k].color = 'custom'; save(c); apply();
+                    pt.querySelector('.mc-pv').innerHTML = demo(k);
+                    pt.querySelectorAll('.mc-colseg button').forEach((b) => b.classList.toggle('on', b.dataset.v === 'custom'));
+                };
             });
             $('mcFile').onchange = (e) => {
                 const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || !upK) return; const k = upK;

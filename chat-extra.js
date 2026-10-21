@@ -60,6 +60,7 @@
 
     // ---------- 线上聊天：去掉括号 / 星号里的动作描写（线上只有对话） ----------
     var HAN = /[一-龥]/g;
+    var KEEP_TAG = /^[\[【]\s*(?:语音|voice|引用|图片|撤回|表情|转账|红包|心声|拍一拍|已收款|已退还|已领取|已退回)/i;   // 这些是系统标签，不当旁白删
     function hasText(x) { var m = String(x).match(HAN); return !!m && m.length >= 1; }
     // 括号里有汉字 = 动作/神态/心理描写，删掉；纯颜文字 (๑>ᴗ<๑) 这类没有汉字，保留
     function stripActions(t, keepOpen) {
@@ -70,10 +71,13 @@
             .replace(/\([^()\n]*\)/g, function (m) { return hasText(m) ? '' : m; })
             .replace(/［[^［］\n]*］/g, function (m) { return /^［\s*(引用|图片|语音|撤回|表情包)/.test(m) ? m : (hasText(m) ? '' : m); })
             .replace(/\*[^*\n]{1,80}\*/g, function (m) { return hasText(m) ? '' : m; })
-            .replace(/＊[^＊\n]{1,80}＊/g, function (m) { return hasText(m) ? '' : m; });
+            .replace(/＊[^＊\n]{1,80}＊/g, function (m) { return hasText(m) ? '' : m; })
+            // 半角 [ ] / 【 】 里的心理、旁白（例如 [Daddy心里觉得她八成是随便塞了点什么]）：不是系统标签就删掉
+            .replace(/[\[【][^\[\]【】\n]*[\]】]/g, function (m) { return KEEP_TAG.test(m) || !hasText(m) ? m : ''; });
         // 流式输出时括号还没写完：先藏起来，免得动作闪一下
         o = o.replace(/[（(][^）)\n]*$/, function (m) { return hasText(m) || m.length <= 1 ? '' : m; });
         o = o.replace(/\*[^*\n]*$/, function (m) { return hasText(m) ? '' : m; });
+        o = o.replace(/[\[【][^\]】\n]*$/, function (m) { return KEEP_TAG.test(m) || !hasText(m) ? m : ''; });   // 半截的 [ 旁白 ]
         // 清理删除后留下的多余空格/标点
         o = o.replace(/[ \t]{2,}/g, ' ').replace(/^[ \t，,、]+/gm, '').replace(/[ \t]+$/gm, '');
         return o;
