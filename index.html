@@ -77,6 +77,7 @@
     <link rel="stylesheet" href="v35.css?v=20261107">
     <link rel="stylesheet" href="v37.css?v=20261112">
     <link rel="stylesheet" href="v38.css?v=20261112">
+    <link rel="stylesheet" href="v39.css?v=20261112">
     <script src="v29.js?v=20261107" defer></script>
 </head>
 <body>
@@ -1234,7 +1235,7 @@
     <script>
     (window.storeReady||Promise.resolve()).then(function(){
         // 每次发布改一下 B，浏览器就一定会拿最新文件；所有脚本并行下载、按顺序执行，比原来一个接一个快
-        var B='20261112', files=['script.js','together.js','games.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','i18n-data.js','i18n-extra.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js'], left=files.length, done=false;
+        var B='20261113', files=['script.js','together.js','games.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','i18n-data.js','i18n-extra.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js'], left=files.length, done=false;
         function finish(){
             if(done)return; done=true;
             try{ if(window.renderHome) window.renderHome(); }catch(e){}   // 后面才加载的应用（地图/广场/回忆…）在这里补进桌面，不用再切一次应用

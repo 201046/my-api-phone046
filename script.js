@@ -1098,7 +1098,9 @@ function stampHistory(hist) {
             }
         }
         if (m.ts) prev = m.ts;
-        if (m.recv) content = '（你已收下我刚给你的' + (/红包/.test(content) ? '红包' : '转账') + '，系统自动显示了「已' + (/红包/.test(content) ? '领取' : '收款') + '」卡片）';
+        if (m.urecv) content = /已退/.test(content) ? '（我没有收你刚发给我的' + (/红包/.test(content) ? '红包' : '转账') + '，已经退还给你了）' : '（我收下了你刚发给我的' + (/红包/.test(content) ? '红包' : '转账') + '）';
+        else if (m.recv && /已退还|已退回/.test(content)) content = '（你没有收我刚给你的' + (/红包/.test(content) ? '红包' : '转账') + '，已经退回了，系统显示了「已退还」卡片）';
+        else if (m.recv) content = '（你已收下我刚给你的' + (/红包/.test(content) ? '红包' : '转账') + '，系统自动显示了「已' + (/红包/.test(content) ? '领取' : '收款') + '」卡片）';
         return { role: m.role, content: content };
     });
 }
@@ -1119,6 +1121,7 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (!off) systemContent += ONLINE_RULES + personaTail(char);
     if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】只发微信式的短消息，不要写场景、动作、神态描写，不要沿用之前线下叙述的文风。';
     if (char) { systemContent += (trustOn() ? TRUST_RULES : '') + timeTail(); try { if (window.langRule) systemContent += window.langRule(); } catch (e) { } }
+    if (!off && opts.chat && window.XMoney) systemContent += XMoney.rule(id);   // TA 可以主动发转账 / 红包（v4.0）
     if (!off && opts.chat && window.XThought && XThought.on()) systemContent += XThought.rule();   // 放在提示词最末尾，模型最不容易漏
     if (char) systemContent += off ? MODE_LOCK_OFF : MODE_LOCK_ON;   // 模式锁放在最末尾
     let msgs = [];
@@ -1222,8 +1225,9 @@ async function chatReply(charId, prompt, opts) {
         if (window.XV37 && XV37.stripCnLeak) t = XV37.stripCnLeak(t); // 模型把中文思考过程写进正文时丢掉
         if (isOffline(getChar(charId))) return splitSegments(t, split);
         let x = String(t == null ? '' : t).replace(/([\[［【]\s*(?:语音|voice)\s*[:：][^\]］】\n]*[\]］】])/gi, '\n$1\n');
+        if (window.XMoney) x = XMoney.isolate(x); // 转账 / 红包标记单独成行（v4.0）
         if (window.ChatX) x = ChatX.stripActions(x);
-        return splitSegments(x, split || /[\[［【]\s*(?:语音|voice)/i.test(x));
+        return splitSegments(x, split || /[\[［【]\s*(?:语音|voice)/i.test(x) || (window.XMoney && XMoney.has(x)));
     };
     const controller = new AbortController();
     currentAbort = controller; setSendBusy(true);
@@ -1235,6 +1239,8 @@ async function chatReply(charId, prompt, opts) {
     const setText = (el, t) => { const b = el.querySelector('.bubble'); if (!b) return; el.classList.remove('typing-ph'); if (window.ChatX) t = ChatX.live(t); const st = stickerOf(t); if (st) { b.className = 'bubble ' + (st.face ? 'sticker-face' : 'sticker-img'); b.innerHTML = st.face ? escapeHtml(st.face) : '<img src="' + st.data + '">'; } else b.innerHTML = escapeHtml(t).replace(/\n/g, '<br>'); };
     let needRender = false;
     const histMsg = (seg) => {
+        const mn = window.XMoney && XMoney.parse(seg); // TA 主动发转账 / 红包（v4.0）
+        if (mn) { needRender = true; return { role: 'assistant', content: mn.content, cmoney: mn.kind }; }
         const X = window.ChatX, qm = X ? X.splitQuote(seg, charId) : null, body = qm ? qm.text : seg, gm = X ? X.imgTag(body) : null;
         let o;
         const vt = X ? X.voiceText(body) : null;
@@ -1344,6 +1350,8 @@ function histCardHtml(m) {
     if ((r = /^\[红包\]([\s\S]*) ¥([\d.]+)$/.exec(c))) return '<div class="msg-card card-redpacket"><span class="mc-ic">' + LI('redpacket') + '</span><div class="mc-body"><div class="mc-t1">' + escapeHtml(r[1]) + '</div><div class="mc-t2">领取红包</div></div></div>';
     if ((r = /^\[已收款\]¥([\d.]+)$/.exec(c))) return recvCardHtml('card-transfer', '¥' + r[1], '已收款');
     if ((r = /^\[已领取红包\]¥([\d.]+)$/.exec(c))) return recvCardHtml('card-redpacket', '¥' + r[1], '已领取红包');
+    if ((r = /^\[已退还\]¥([\d.]+)$/.exec(c))) return recvCardHtml('card-transfer', '¥' + r[1], '已退还').replace('card-recv', 'card-recv card-refund');
+    if ((r = /^\[已退回红包\]¥([\d.]+)$/.exec(c))) return recvCardHtml('card-redpacket', '¥' + r[1], '已退回红包').replace('card-recv', 'card-recv card-refund');
     if ((r = /^\[(?:位置分享|位置)\]([\s\S]*)$/.exec(c))) return '<div class="msg-card card-location"><span class="mc-ic">' + LI('pin') + '</span><div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">' + escapeHtml(r[1]) + '</div></div></div>';
     if ((r = /^\[(?:语音消息|语音)\]([\s\S]*)$/.exec(c))) {
         const secs = Math.max(1, Math.min(60, Math.round(r[1].length / 3)));
@@ -1543,7 +1551,7 @@ on('msgRegenBtn', 'click', () => {
     const charId = currentChatCharId; closeMsgSheet();
     mutateHistory(h => { const st = tailBurstStart(h); h.splice(st, h.length - st); });
     const h = getHistory(charId), last = h[h.length - 1];
-    const prompt = (last && last.recv) ? (/红包/.test(last.content) ? '（我刚给你发了一个红包，你已经领取了）请以角色身份开心地回应。' : '（我刚给你转了一笔账，你已经收下了）请以角色身份自然回应，表达收到转账的心情。') : (last && last.role === 'user') ? String(last.content) : '请你主动给我发一条消息，就像你突然想起了我。内容要简短、自然，直接输出消息内容即可。';
+    const prompt = (last && last.recv && /已退还|已退回/.test(last.content)) ? '（我刚给你转了一笔钱/红包，你没有收，已经退回了）请以角色身份按你的性格自然回应，说说为什么不收。' : (last && last.recv) ? (/红包/.test(last.content) ? '（我刚给你发了一个红包，你已经领取了）请以角色身份开心地回应。' : '（我刚给你转了一笔账，你已经收下了）请以角色身份自然回应，表达收到转账的心情。') : (last && last.role === 'user') ? String(last.content) : '请你主动给我发一条消息，就像你突然想起了我。内容要简短、自然，直接输出消息内容即可。';
     chatReply(charId, prompt);
 });
 
