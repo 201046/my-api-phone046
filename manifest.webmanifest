@@ -3,7 +3,7 @@
   "short_name": "凛凛机",
   "description": "我的小手机",
   "lang": "zh-CN",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

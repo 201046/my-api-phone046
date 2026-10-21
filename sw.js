@@ -1,6 +1,6 @@
 /* 小手机 Service Worker：网络优先（始终先拿最新文件，不会出现"改了代码却还是旧版"），断网时才用缓存兜底。
    只处理同源的 GET 请求；API 请求（跨域 / POST）完全不经过这里。 */
-const CACHE = 'xsj-v41';
+const CACHE = 'xsj-v41b';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
@@ -17,7 +17,12 @@ self.addEventListener('fetch', e => {
   if (req.headers.has('range')) return;
   e.respondWith((async () => {
     try {
-      const res = await fetch(req);
+      let res = await fetch(req);
+      // Cloudflare Pages 会把 /index.html 重定向到 /；Safari 不允许 Service Worker 把「被重定向过的响应」交给页面导航，
+      // 会报 “FetchEvent.respondWith received an error: Load failed”。这里重新包一层干净的响应再交出去
+      if (res && res.redirected && res.status === 200) {
+        res = new Response(await res.blob(), { status: 200, statusText: 'OK', headers: res.headers });
+      }
       if (res && res.status === 200 && res.type === 'basic') {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
