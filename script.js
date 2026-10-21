@@ -1256,12 +1256,26 @@ async function chatReply(charId, prompt, opts) {
         if (!el || !el.isConnected) { el = appendMessage(t, 'ai-message', currentAiAvatarHTML()); bubbles[i] = el; }
         return el;
     };
+    // 转账 / 红包：这一条一露出来就直接画成卡片（以前先显示成「…」或原始文字，要等整段回复播完才统一重画，后面的消息都发出来了卡片才变过来）
+    const showSeg = (i, seg, idx) => {
+        try {
+            const m = getHistory(charId)[idx], c = getChar(charId);
+            if (m && m.cmoney && c) {
+                const card = renderHistMsg(m, charChatAvatarInner(c), null);
+                if (card) {
+                    const old = bubbles[i]; if (old && old.isConnected && old.dataset.idx === undefined) old.remove();
+                    card.dataset.idx = idx; bubbles[i] = card; return card;
+                }
+            }
+        } catch (e) { }
+        const el = ensureBubble(i, seg); setText(el, seg); el.dataset.idx = idx; return el;
+    };
     const finish = (segs) => {
         segs.forEach((seg, i) => {
             if (isRecall(seg)) { if (ChatX.recallLastAi(charId)) needRender = true; return; }
             pushHistory(charId, histMsg(seg));
             const idx = getHistory(charId).length - 1;
-            if (here()) { const el = ensureBubble(i, seg); setText(el, seg); el.dataset.idx = idx; }
+            if (here()) showSeg(i, seg, idx);
         });
         bubbles.slice(segs.length).forEach(el => el.remove());
         if (needRender && here()) renderChatMessages();
@@ -1288,7 +1302,7 @@ async function chatReply(charId, prompt, opts) {
                     if (controller.signal.aborted || !here()) { needRender = true; break; }
                     if (drawn(idxs[i])) { dropTyping(i); continue; }
                 }
-                const el = ensureBubble(i, segs[i]); setText(el, segs[i]); el.dataset.idx = idxs[i]; shown++;
+                showSeg(i, segs[i], idxs[i]); shown++;
                 const cb2 = document.getElementById('chatBox'); if (cb2) cb2.scrollTop = cb2.scrollHeight;
             }
             bubbles.forEach(el => { if (el && el.isConnected && el.dataset.idx === undefined) el.remove(); });
@@ -1320,7 +1334,7 @@ async function chatReply(charId, prompt, opts) {
                 if (isRecall(segs[i])) { if (ChatX.recallLastAi(charId)) needRender = true; continue; }
                 pushHistory(charId, histMsg(segs[i]));
                 const idx = getHistory(charId).length - 1;
-                if (here()) { const el = ensureBubble(i, segs[i]); setText(el, segs[i]); el.dataset.idx = idx; }
+                if (here()) showSeg(i, segs[i], idx);
             }
             if (needRender && here()) renderChatMessages();
             ok = true; if (window.XThought) XThought.attach(charId, reply);

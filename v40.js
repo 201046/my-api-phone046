@@ -23,12 +23,21 @@
         const v = parseFloat(t); return isFinite(v) ? v : NaN;
     };
     const cleanNote = (n) => String(n || '').replace(/[\r\n]+/g, ' ').replace(/[\[\]［］【】]/g, '').trim().slice(0, 30);
-    const has = (x) => new RegExp(TAG_SRC).test(String(x == null ? '' : x));
+    // 模型常常照着聊天记录的写法回「[转账]¥468.00 说明：xxx」「[红包]祝福 ¥8.00」，这里统一改写成标准标记，免得被当成普通文字显示
+    const NUM = '([0-9０-９][0-9０-９.．,，]*)';
+    function normalize(x) {
+        return String(x == null ? '' : x)
+            .replace(new RegExp('[\\[［【]\\s*转账\\s*[\\]］】]\\s*[¥￥]?\\s*' + NUM + '\\s*元?(?:[ \\t]*(?:说明|备注)?[:：][ \\t]*([^\\n]*))?', 'g'),
+                (m, a, n) => '[转账:' + a + (n && n.trim() ? '|' + n.trim() : '') + ']')
+            .replace(new RegExp('[\\[［【]\\s*红包\\s*[\\]］】][ \\t]*([^\\n¥￥]*?)[ \\t]*[¥￥]\\s*' + NUM + '\\s*元?', 'g'),
+                (m, n, a) => '[红包:' + a + (n && n.trim() ? '|' + n.trim() : '') + ']');
+    }
+    const has = (x) => new RegExp(TAG_SRC).test(normalize(x));
 
     // 让标记单独成行（统一成半角括号，免得被「去掉动作描写」那一步当成旁白删掉）；金额无效的丢掉；一次回复最多留一个
     function isolate(x) {
         let kept = 0;
-        return String(x == null ? '' : x).replace(new RegExp(TAG_SRC, 'g'), function (m, k, a, n) {
+        return normalize(x).replace(new RegExp(TAG_SRC, 'g'), function (m, k, a, n) {
             const v = num(a);
             if (!(v > 0) || kept >= 1) return '';
             kept++;
