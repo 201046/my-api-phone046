@@ -10,8 +10,8 @@
     const replyLang = () => (window.XLang && XLang.replyLang && XLang.replyLang()) || 'zh-CN';
     // 译成什么语言：自动 = TA 说外语就译成简体中文，TA 说中文就译成英文
     function target() { const c = cfg().target; if (c && c !== 'auto') return c; const r = replyLang(); return /^zh/.test(r) ? (/^zh/.test(uiLang()) ? 'en' : uiLang()) : (/^zh/.test(uiLang()) ? uiLang() : 'zh-CN'); }
-    const translatable = (m) => m && (m.role === 'user' || m.role === 'assistant') && !m.recalled && !m.img && !m.gen && typeof m.content === 'string' && m.content.trim() && !/^\s*\[(?:图片|表情包|转账|红包|位置|语音|位置分享)/.test(m.content);
-    const textOf = (m) => String(m.content).replace(/^\s*\[引用:[^\]]*\]/, '').trim();
+    const translatable = (m) => m && (m.role === 'user' || m.role === 'assistant') && !m.recalled && !m.img && !m.gen && typeof m.content === 'string' && m.content.trim() && !/^\s*\[(?:图片|表情包|转账|红包|位置|位置分享|已收款|已领取红包)/.test(m.content);   // 语音消息也能翻译（翻译的是语音里的文字）
+    const textOf = (m) => String(m.content).replace(/^\s*\[引用:[^\]]*\]/, '').replace(/^\s*\[(?:语音消息|语音)\]\s*/, '').trim();
 
     async function translateList(arr, tgt) {
         if (typeof API_KEY === 'undefined' || !API_KEY) throw new Error('先在设置里填好 API Key');

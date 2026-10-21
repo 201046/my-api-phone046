@@ -6,7 +6,7 @@
 (function () {
     'use strict';
     const K = 'thoughtOn', CK = 'thoughtCfg';
-    const DEF = { mode: 'tap', skin: 'note', font: '', size: 13, space: 0.3, type: 1 };
+    const DEF = { mode: 'tap', skin: 'note', font: '', size: 13, space: 0.3, type: 1, fill: 1 };
     const on = () => store.getItem(K) === '1';
     const cfg = () => { try { return Object.assign({}, DEF, JSON.parse(store.getItem(CK) || '{}')); } catch (e) { return Object.assign({}, DEF); } };
     const saveCfg = (c) => { try { store.setItem(CK, JSON.stringify(c)); } catch (e) { } };
@@ -17,16 +17,16 @@
     const RE_ALL = new RegExp(PAIRS.map((p) => p[0] + '\\s*心声\\s*[:：]([\\s\\S]*?)' + p[1]).join('|'), 'g');
     const RE_TAIL = /[\[［【(（]\s*心声[^\]］】)）]*$/;   // 流式输出时还没写完的半截标签
     function strip(t) {
-        t = String(t == null ? '' : t); if (!/心声/.test(t)) return t;
+        t = String(t == null ? '' : t); if (window.stripThink) t = window.stripThink(t); if (!/心声/.test(t)) return t;
         return t.replace(RE_ALL, '').replace(RE_TAIL, '').replace(/\n{3,}/g, '\n\n').trimEnd();
     }
     function pick(t) {
-        const re = new RegExp(RE_ALL.source, 'g'); let m, last = '';
-        while ((m = re.exec(String(t || '')))) { for (let i = 1; i < m.length; i++) if (m[i] != null) { last = m[i]; break; } }
+        const re = new RegExp(RE_ALL.source, 'g'); let m, last = ''; t = window.stripThink ? window.stripThink(String(t || '')) : String(t || '');
+        while ((m = re.exec(t))) { for (let i = 1; i < m.length; i++) if (m[i] != null) { last = m[i]; break; } }
         return String(last).trim().slice(0, 300);
     }
     function rule() {
-        return '\n\n【心声】每次回复的最后另起一行，写一句你此刻没说出口的真实想法，格式 [心声:……]（第一人称，一两句话，40字以内，可以和嘴上说的不一样，符合你的性格）。心声只有我点开才看得到，不要在正文里提到「心声」两个字。';
+        return '\n\n【心声（必须执行，优先级和上面的线上格式同级）】你每一次回复，无论回了几条、多短，最后都要另起一行，写一句你此刻没说出口的真实想法，格式严格是 [心声:……]（半角方括号，第一人称，一两句话，40字以内，可以和嘴上说的不一样，符合你的性格）。这一行是系统要读取的标签，不算旁白、不算动作描写，不会显示在聊天气泡里，所以一定要写。正文里不要提到「心声」两个字。\n示例：\n（正文第一条）\n（正文第二条）\n[心声:其实有点想你，但不好意思说]';
     }
 
     // ---------- 线条图标：心 + 飘起来的两个小圆点（一直是描边，不填色） ----------
@@ -113,9 +113,31 @@
         if (tm) tm.appendChild(b); else w.appendChild(b);
         if (c.mode === 'always') open(!!fresh);
     }
+    // 模型没按格式写心声时（很多模型会漏），悄悄补一次：单独请求一句，不占聊天记录
+    const filling = {};
+    async function fill(charId) {
+        if (filling[charId] || typeof callPersona !== 'function') return;
+        let key = null;
+        try {
+            const c = getChar(charId); if (!c || !c.chatHistory) return;
+            const h = c.chatHistory; let i = h.length - 1; while (i >= 0 && (h[i].role !== 'assistant' || h[i].recv)) i--;
+            if (i < 0 || h[i].thought || h[i].recalled || /^\[(?:表情包|图片|语音消息)/.test(String(h[i].content))) return;
+            key = h[i].ts; let j = i; while (j > 0 && h[j - 1].role === 'assistant') j--;
+            const said = h.slice(j, i + 1).map((m) => String(m.content)).join(' / ').slice(0, 300);
+            let u = ''; for (let k = j - 1; k >= 0; k--) if (h[k].role === 'user') { u = String(h[k].content).slice(0, 120); break; }
+            filling[charId] = 1;
+            let t = await callPersona(charId, '【心声】刚才我对你说：「' + (u || '（没说什么）') + '」，你在微信上回了我：「' + said + '」。现在请写一句你此刻没说出口的真实想法（第一人称，40字以内，可以和嘴上说的不一样，符合你的性格）。只输出这句话本身，不要加括号、标签、引号和解释。', 1.0);
+            t = String(window.stripThink ? window.stripThink(t) : t).replace(/^[\s"“「\[［【(（]+|[\s"”」\]］】)）]+$/g, '').replace(/^心声\s*[:：]\s*/, '').replace(/\s*\n+\s*/g, ' ').trim().slice(0, 120);
+            if (!t) return;
+            const cs = getChars(), cc = cs.find((x) => x.id === charId); if (!cc) return;
+            const idx = cc.chatHistory.findIndex((m) => m.role === 'assistant' && m.ts === key && !m.thought); if (idx < 0) return;
+            cc.chatHistory[idx].thought = t; saveChars(cs);
+            if (charId === currentChatCharId && !currentGroupId) { const el = document.querySelector('#chatBox [data-idx="' + idx + '"]'); if (el) decorate(el, t, true); }
+        } catch (e) { } finally { filling[charId] = 0; }
+    }
     function attach(charId, raw) {
         if (!on()) return;
-        const th = pick(raw); if (!th) return;
+        const th = pick(raw); if (!th) { if (cfg().fill) fill(charId); return; }
         try {
             const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c || !c.chatHistory) return;
             let i = c.chatHistory.length - 1; while (i >= 0 && c.chatHistory[i].role !== 'assistant') i--;
@@ -181,6 +203,7 @@
             + '<div class="xth-row"><span>字号</span><input type="range" id="xthSize" min="11" max="18" step="1"><b id="xthSizeV"></b></div>'
             + '<div class="xth-row"><span>字间距</span><input type="range" id="xthSp" min="0" max="2" step="0.1"><b id="xthSpV"></b></div>'
             + '<div class="xth-row"><span>逐字浮现动画</span><input type="checkbox" class="ios-switch" id="xthType"></div>'
+            + '<div class="xth-row"><span>TA 漏写时自动补一句（多一次请求）</span><input type="checkbox" class="ios-switch" id="xthFill"></div>'
             + '<p class="xth-hint">想用更多字体：先在「设置 → 字体」里导入或下载，这里就能选到。在线字体第一次加载需要几秒。</p>'
             + '<div class="xth-foot"><button type="button" class="ghost" id="xthReset">恢复默认</button><button type="button" id="xthOk">完成</button></div></div>';
         host.appendChild(ov);
@@ -188,7 +211,7 @@
         const paint = () => {
             ov.querySelectorAll('.xth-seg').forEach((g) => g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', c[g.dataset.k] === b.dataset.v)));
             $('#xthFont').value = c.font || ''; if ($('#xthFont').value !== (c.font || '')) $('#xthFont').value = '';
-            $('#xthSize').value = c.size; $('#xthSizeV').textContent = c.size + 'px'; $('#xthSp').value = c.space; $('#xthSpV').textContent = (+c.space).toFixed(1) + 'px'; $('#xthType').checked = !!c.type;
+            $('#xthSize').value = c.size; $('#xthSizeV').textContent = c.size + 'px'; $('#xthSp').value = c.space; $('#xthSpV').textContent = (+c.space).toFixed(1) + 'px'; $('#xthType').checked = !!c.type; $('#xthFill').checked = !!c.fill;
             const pv = $('#xthPv'); pv.innerHTML = ''; const card = makeCard('其实我一直在等你的消息，只是不好意思先开口。', false); pv.appendChild(card);
         };
         const commit = () => { saveCfg(c); applyCfg().then((ok) => { if (ok === false) { try { uiAlert('这个字体没加载出来（多半是网络连不上字体服务器），先用小手机默认字体显示。可以换「系统自带」字体，或先在设置→字体里导入字体文件。', 6000); } catch (e) { } } const pv = $('#xthPv'); if (pv) { const old = pv.querySelector('.xth-card'); if (old) old.className = 'xth-card sk-' + c.skin; } }); };
@@ -197,6 +220,7 @@
         $('#xthSize').oninput = (e) => { c.size = +e.target.value; $('#xthSizeV').textContent = c.size + 'px'; commit(); };
         $('#xthSp').oninput = (e) => { c.space = +e.target.value; $('#xthSpV').textContent = c.space.toFixed(1) + 'px'; commit(); };
         $('#xthType').onchange = (e) => { c.type = e.target.checked ? 1 : 0; commit(); };
+        $('#xthFill').onchange = (e) => { c.fill = e.target.checked ? 1 : 0; commit(); };
         $('#xthReset').onclick = () => { c = Object.assign({}, DEF); paint(); commit(); };
         const close = () => { ov.remove(); try { if (window.renderChatMessages && typeof currentChatCharId !== 'undefined' && currentChatCharId) renderChatMessages(); } catch (e) { } };
         $('#xthOk').onclick = close; ov.addEventListener('click', (e) => { if (e.target === ov) close(); });

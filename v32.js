@@ -17,7 +17,7 @@
         const set = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px'); if (vv.offsetTop > 0) window.scrollTo(0, 0); }); };
         vv.addEventListener('resize', set); vv.addEventListener('scroll', set); set();
         document.addEventListener('focusin', (e) => {
-            const t = e.target; if (!t || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+            const t = e.target; if (!t || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.id === 'userInput') return; // 聊天输入框由 v37 负责贴底，这里再滚会把页面顶歪
             setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} }, 320);
         });
     })();

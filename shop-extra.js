@@ -29,7 +29,7 @@
         + '.sx-item .ic{width:38px;height:38px;border-radius:12px;background:var(--bg-color);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}'
         + '.sx-empty{text-align:center;color:var(--text-sub);font-size:13px;padding:22px 0}.sx-tip{font-size:12px;color:var(--text-sub);line-height:1.6;margin:6px 0}'
         + '.mine-card{background:var(--card-bg);border-radius:18px;padding:14px;margin:0 10px 10px;display:flex;gap:12px}.mine-card .mi{width:46px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--theme-color) 12%,var(--card-bg));color:var(--theme-color);display:flex;align-items:center;justify-content:center;flex-shrink:0}.mine-card .mi svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}'
-        + '.mine-card b{font-size:14px}.mine-card p{font-size:13px;margin-top:4px;line-height:1.5}.mine-card small{color:var(--text-sub);font-size:11px}';
+        + '.mine-card{position:relative}.mine-del{position:absolute;right:10px;top:10px;border:0;background:transparent;color:#e5484d;font-size:12px;padding:4px 8px;border-radius:10px;opacity:.85}.mine-card b{font-size:14px}.mine-card p{font-size:13px;margin-top:4px;line-height:1.5}.mine-card small{color:var(--text-sub);font-size:11px}';
     document.head.appendChild(st);
 
     // ---------- 弹层 ----------
@@ -250,9 +250,24 @@
         const box = $('mineList'); if (!box || box.classList.contains('hidden')) return;
         const c = getChar(getActiveCharId()), arr = c ? (lifeOf(c).buys || []) : [];
         box.innerHTML = '<div style="padding:4px 12px 10px"><button class="sx-btn ghost" id="mineNow" style="width:100%">让 ' + esc(c ? c.name : 'TA') + ' 现在给我买点什么</button></div>'
-            + (arr.length ? arr.map((b) => '<div class="mine-card"><div class="mi">' + (b.kind === 'takeout' ? IC_FOOD : IC_BAG) + '</div><div><b>' + esc(c.name) + ' 给你' + (b.kind === 'takeout' ? '点了外卖' : '买了') + '</b><p>' + esc((b.shop ? b.shop + '·' : '') + b.name) + ' · ¥' + esc(b.price) + '</p><p style="color:var(--text-sub)">' + esc(b.say) + '</p><small>' + agoText(b.ts) + '</small></div></div>').join('') : '<div class="sx-empty">还没有。TA 想到的时候会主动给你买，也可以点上面的按钮催一催。</div>');
+            + (arr.length ? arr.map((b) => '<div class="mine-card"><div class="mi">' + (b.kind === 'takeout' ? IC_FOOD : IC_BAG) + '</div><div><b>' + esc(c.name) + ' 给你' + (b.kind === 'takeout' ? '点了外卖' : '买了') + '</b><p>' + esc((b.shop ? b.shop + '·' : '') + b.name) + ' · ¥' + esc(b.price) + '</p><p style="color:var(--text-sub)">' + esc(b.say) + '</p><small>' + agoText(b.ts) + '</small></div><button type="button" class="mine-del" data-ts="' + b.ts + '" title="删除这条记录">删除</button></div>').join('') + '<div style="padding:2px 12px 14px"><button class="sx-btn ghost" id="mineClear" style="width:100%;color:#e5484d">清空全部「TA送我的」记录</button></div>' : '<div class="sx-empty">还没有。TA 想到的时候会主动给你买，也可以点上面的按钮催一催。</div>');
         const nb = $('mineNow'); if (nb) nb.onclick = () => taBuy(true);
+        box.querySelectorAll('.mine-del').forEach((b) => { b.onclick = async () => { if (!c) return; if (!(await uiConfirm('删除这条记录？TA 也会忘掉这件事（最近发生的事、聊天里那句通知都会一起清掉）。', { ok: '删除' }))) return; dropBuys(c.id, Number(b.dataset.ts)); renderMine(); }; });
+        const nc = $('mineClear'); if (nc) nc.onclick = async () => { if (!c) return; if (!(await uiConfirm('清空全部「TA送我的」记录吗？TA 也会忘掉这些购买和外卖。', { ok: '清空' }))) return; dropBuys(c.id, null); renderMine(); };
     }
+    // 删除「TA送我的」记录：连同 TA 脑子里的「最近发生的事」、聊天里「主动给你买了…」的通知一起清掉，TA 就真的不记得了
+    function dropBuys(charId, ts) {
+        try {
+            const c0 = getChar(charId); const gone = ((lifeOf(c0).buys) || []).filter((b) => ts == null || b.ts === ts);
+            lifeUpdate(charId, (L) => { L.buys = ts == null ? [] : (L.buys || []).filter((b) => b.ts !== ts); });
+            const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c) return;
+            c.activity = (c.activity || []).filter((a) => !(a.type === 'taBuy' && (ts == null || gone.some((b) => Math.abs((a.ts || 0) - b.ts) < 180000 && String(a.text || '').indexOf(b.name) >= 0))));
+            c.chatHistory = (c.chatHistory || []).filter((m) => !(m.role === 'assistant' && /（[^（）]*主动给你(?:点了外卖|下单买了)「/.test(String(m.content || '')) && (ts == null || gone.some((b) => String(m.content).indexOf('「' + (b.shop ? b.shop + '·' : '') + b.name + '」') >= 0))));
+            saveChars(cs);
+            try { if (currentChatCharId === charId && typeof renderChatMessages === 'function') renderChatMessages(); renderChatList(); } catch (e) { }
+        } catch (e) { }
+    }
+    window.xsjDropBuys = dropBuys;
 
     // ---------- 把界面接上 ----------
     function wire() {

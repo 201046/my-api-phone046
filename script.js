@@ -256,7 +256,7 @@ function pushHistory(charId, msg) {
     if (!c) return;
     c.chatHistory = c.chatHistory || [];
     msg.ts = msg.ts || Date.now();
-    if ((msg.role === 'user' || msg.role === 'assistant') && msg.off === undefined && c.offline) msg.off = true; // 记下这条是线下模式说的，线上 / 线下的历史互不混用
+    if ((msg.role === 'user' || msg.role === 'assistant') && msg.off === undefined) msg.off = !!c.offline; // 每条都明确记下是线上(false)还是线下(true)：以前线上消息不打标记，长一点就会被误认成线下
     if (msg.read === undefined && (msg.role === 'user' || msg.role === 'assistant')) msg.read = msg.role === 'user' ? false : (charId === currentChatCharId && !currentGroupId && chatRoomOpen());
     c.chatHistory.push(msg);
     saveChars(chars);
@@ -993,6 +993,15 @@ function closeMoney() {
     document.getElementById('transferModal').classList.add('hidden');
     document.getElementById('redPacketModal').classList.add('hidden');
 }
+// TA 收下转账 / 领取红包：在 TA 这一侧出一张「已收款 / 已领取」的小卡片（只显示，不会当成 TA 说的话喂给 AI）
+function pushRecv(charId, content, cls, t2, t1) {
+    pushHistory(charId, { role: 'assistant', content: content, recv: 1 });
+    if (charId === currentChatCharId && !currentGroupId) {
+        const el = appendCardMessage('ai-message', recvCardHtml(cls, t1, t2), false, Date.now(), currentAiAvatarHTML(), true);
+        if (el) el.dataset.idx = getHistory(charId).length - 1;
+    }
+}
+function recvCardHtml(cls, t1, t2) { return '<div class="msg-card ' + cls + ' card-recv"><span class="mc-ic">' + LI(cls === 'card-redpacket' ? 'redpacket' : 'transfer') + '</span><div class="mc-body"><div class="mc-t1">' + escapeHtml(t1) + '</div><div class="mc-t2">' + escapeHtml(t2) + '</div></div></div>'; }
 function confirmTransfer() {
     const amt = parseFloat(document.getElementById('transferAmount').value);
     if (!amt || amt <= 0) { uiAlert('请输入金额'); return; }
@@ -1002,6 +1011,7 @@ function confirmTransfer() {
     const html = '<div class="msg-card card-transfer"><span class="mc-ic">' + LI('transfer') + '</span><div class="mc-body"><div class="mc-t1">¥' + amt.toFixed(2) + '</div><div class="mc-t2">' + (note ? escapeHtml(note) : '转账') + '</div></div></div>';
     appendCardMessage('user-message', html, true);
     pushHistory(charId, { role: 'user', content: '[转账]¥' + amt.toFixed(2) + (note ? ' 说明：' + note : '') });
+    pushRecv(charId, '[已收款]¥' + amt.toFixed(2), 'card-transfer', '已收款', '¥' + amt.toFixed(2));
     bumpMood(charId, 6);
     aiRespondTo('（我给你转账了 ¥' + amt.toFixed(2) + '，' + (note ? '说明是「' + note + '」' : '没写说明') + '）请以角色身份自然回应，表达收到转账的心情。', charId);
 }
@@ -1014,6 +1024,7 @@ function confirmRedPacket() {
     const html = '<div class="msg-card card-redpacket"><span class="mc-ic">' + LI('redpacket') + '</span><div class="mc-body"><div class="mc-t1">' + escapeHtml(note) + '</div><div class="mc-t2">领取红包</div></div></div>';
     appendCardMessage('user-message', html, true);
     pushHistory(charId, { role: 'user', content: '[红包]' + note + ' ¥' + amt.toFixed(2) });
+    pushRecv(charId, '[已领取红包]¥' + amt.toFixed(2), 'card-redpacket', '已领取红包', '¥' + amt.toFixed(2));
     bumpMood(charId, 8);
     aiRespondTo('（我给你发了一个红包 ¥' + amt.toFixed(2) + '，祝福语是「' + note + '」）请以角色身份开心地回应，并说一句领到红包的话。', charId);
 }
@@ -1042,7 +1053,7 @@ function mergeSameRole(arr) {
     });
     return out;
 }
-const ONLINE_RULES = '\n\n【线上聊天格式（最高优先级）】你现在是隔着手机打字聊天，线上只有「说出口的话」：严禁任何动作、神态、心理、环境描写，严禁用括号（）()、星号*、方括号【】包起来的旁白，例如（笑）（摸摸你的头）*叹气* 全都不许出现；想表达动作或情绪就直接用说话的语气、语气词、颜文字、表情包来表现。只有颜文字本身可以带括号。';
+const ONLINE_RULES = '\n\n【线上聊天格式（最高优先级）】你现在是隔着手机打字聊天，线上只有「说出口的话」：严禁任何动作、神态、心理、环境描写，严禁用括号（）()、星号*、方括号【】包起来的旁白，例如（笑）（摸摸你的头）*叹气* 全都不许出现；想表达动作或情绪就直接用说话的语气、语气词、颜文字、表情包来表现。只有颜文字本身可以带括号。（唯一的例外：如果下面的【心声】规则要求你在回复最后另起一行写 [心声:……]，那一行照写，它不算旁白。）';
 // 人设优先：把角色卡里关于「说话方式」的条目在提示词最后再强调一遍，避免被通用规则冲淡
 function personaTail(char) {
     try {
@@ -1055,6 +1066,10 @@ function personaTail(char) {
 }
 const OFFLINE_RULES = '\n\n【线下模式】现在不是隔着手机聊天，而是我们面对面在同一个场景里。请用小说式的叙述来回复：描写你的动作、神态、语气、周围环境和内心感受，对白用「」括起来，动作和神态直接写成叙述句，不要用星号*或括号包裹；用第一人称「我」写你自己，称呼我为「你」；每次写一到数段，约150~350字，节奏自然，不要像发微信那样拆成很多短句，也不要用表情包和颜文字；保持你的人设和我们已有的关系；不要替我做决定、不要替我说话，只写你这边发生的事，把空间留给我继续回应；场景要符合当前时间和我们已知的情况，不要编造我没说过的事实。';
 function isOffline(c) { return !!(c && c.offline); }
+// 线上 / 线下记忆：true = 同步（两边互相知道）；false = 独立（各记各的）。没选过按「同步」
+function memSyncOn(c) { return !(c && c.memSync === false); }
+const MODE_LOCK_ON = '\n\n【当前模式：线上（手机聊天）——最高优先级】这是隔着手机的线上聊天。只发微信式的短消息，禁止出现场景、动作、神态、环境描写和「」叙述；不要沿用任何线下叙述的文风。';
+const MODE_LOCK_OFF = '\n\n【当前模式：线下（面对面）——最高优先级】我们现在面对面在同一个场景里。用叙述体写你这一边的动作神态和「」对白；不要写成在发微信/发消息，不要拆成一条条短消息，不要用表情包和颜文字。';
 function syncOfflineUI() {
     const room = document.getElementById('chatRoomApp'), btn = document.getElementById('offlineBtn'); if (!room) return;
     const c = (!currentGroupId && currentChatCharId) ? getChar(currentChatCharId) : null, on = isOffline(c);
@@ -1083,6 +1098,7 @@ function stampHistory(hist) {
             }
         }
         if (m.ts) prev = m.ts;
+        if (m.recv) content = '（你已收下我刚给你的' + (/红包/.test(content) ? '红包' : '转账') + '，系统自动显示了「已' + (/红包/.test(content) ? '领取' : '收款') + '」卡片）';
         return { role: m.role, content: content };
     });
 }
@@ -1097,21 +1113,23 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     const wctx = recentCtx(char, userMessage);
     const worldbook = worldPromptFor(worldIdsOfChar(char), wctx, scene);
     if (worldbook) systemContent += '\n\n【世界书设定】：\n' + worldbook;
-    if (char) systemContent += contextTail(char) + (off ? '' : stickerHint() + (window.chatxHint ? window.chatxHint() : ''));
+    if (char) systemContent += contextTail(char, scene) + (off ? '' : stickerHint() + (window.chatxHint ? window.chatxHint() : ''));
     if (off) systemContent += OFFLINE_RULES;
     else if (opts.chat && getBool('chatSplit', true)) systemContent += SPLIT_HINT;
     if (!off) systemContent += ONLINE_RULES + personaTail(char);
-    if (!off && opts.chat && window.XThought && XThought.on()) systemContent += XThought.rule();
     if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】只发微信式的短消息，不要写场景、动作、神态描写，不要沿用之前线下叙述的文风。';
     if (char) { systemContent += (trustOn() ? TRUST_RULES : '') + timeTail(); try { if (window.langRule) systemContent += window.langRule(); } catch (e) { } }
+    if (!off && opts.chat && window.XThought && XThought.on()) systemContent += XThought.rule();   // 放在提示词最末尾，模型最不容易漏
+    if (char) systemContent += off ? MODE_LOCK_OFF : MODE_LOCK_ON;   // 模式锁放在最末尾
     let msgs = [];
     if (useHistory && char) {
         const allH = (char.chatHistory || []).filter(m => m.role === 'user' || m.role === 'assistant');
         // 线上 / 线下的历史分开带：否则长叙述会带偏线上聊天，短消息又会让线下写成「发信息」。旧消息没有标记，按长度推断
         const modeOf = (m) => m.off !== undefined ? !!m.off : ((String(m.content || '').length > 110 || (String(m.content || '').length > 55 && /[「」]/.test(String(m.content || '')))) && !/^\[(?:语音|图片|表情包)/.test(String(m.content || '')));
         let hist = allH.filter(m => modeOf(m) === off);
-        const other = allH.filter(m => modeOf(m) !== off).slice(-4);
-        if (other.length) systemContent += '\n\n【另一种模式里刚发生的事（只当背景，不要模仿它的文体）】' + other.map(m => (m.role === 'user' ? '我' : '你') + '：' + String(m.content).replace(/\s+/g, ' ').slice(0, 90)).join(' / ');
+        // 记忆「同步」：另一种模式里刚发生的事当背景带上（只当事实，不模仿文体）；「独立」：完全不带，TA 在这一边不知道另一边发生过什么
+        const other = memSyncOn(char) ? allH.filter(m => modeOf(m) !== off).slice(-10) : [];
+        if (other.length) systemContent += '\n\n【' + (off ? '线上手机聊天' : '线下面对面') + '里刚发生的事（只当背景事实，绝对不要模仿它的文体和格式）】' + other.map(m => (m.role === 'user' ? '我' : '你') + '：' + String(m.content).replace(/\s+/g, ' ').slice(0, 110)).join(' / ');
         const last = hist[hist.length - 1];
         if (last && last.role === 'user' && last.content === userMessage && !last.recalled) hist = hist.slice(0, -1);
         msgs = stampHistory(hist.slice(-memWindow(char, hist.length)));
@@ -1138,6 +1156,16 @@ async function fetchChat(messages, stream, signal) {
 }
 // 流式请求（SSE）。服务不支持流式时自动退回一次性结果
 async function askAIStream(userMessage, useHistory, charId, opts, onDelta) {
+    // 切到后台 / 锁屏时手机会把正在下载的回复掐断（报 Failed to fetch / Load failed）：还没收到任何字就自动重来，最多 2 次
+    const keepPreset = window.__chatPreset || null;   // 角色单独选了接口预设时，重试也要用同一套
+    for (let k = 0; ; k++) {
+        let got = false;
+        if (k > 0) window.__chatPreset = keepPreset;
+        try { return await askAIStreamOnce(userMessage, useHistory, charId, opts, (d) => { got = true; onDelta(d); }); }
+        catch (e) { if (got || k >= 2 || (e && e.name === 'AbortError') || (opts && opts.signal && opts.signal.aborted) || !(window.xsjNetRetryable && xsjNetRetryable(e))) throw e; await window.xsjWaitVisible(); await sleep(900 * (k + 1)); }
+    }
+}
+async function askAIStreamOnce(userMessage, useHistory, charId, opts, onDelta) {
     if (!API_KEY) throw new Error("请先点击桌面上的【设置】，填入你的 API Key。");
     opts = opts || {};
     const messages = buildChatMessages(userMessage, useHistory, charId, opts);
@@ -1189,7 +1217,9 @@ async function chatReply(charId, prompt, opts) {
     const here = () => charId === currentChatCharId && !currentGroupId;
     // 线上聊天：去掉括号/星号动作描写；[语音:...] 单独成行
     const segsOf = (t) => {
+        if (window.stripThink) t = stripThink(t);
         if (window.XThought) t = XThought.strip(t); // 心声标签不当正文显示
+        if (window.XV37 && XV37.stripCnLeak) t = XV37.stripCnLeak(t); // 模型把中文思考过程写进正文时丢掉
         if (isOffline(getChar(charId))) return splitSegments(t, split);
         let x = String(t == null ? '' : t).replace(/([\[［【]\s*(?:语音|voice)\s*[:：][^\]］】\n]*[\]］】])/gi, '\n$1\n');
         if (window.ChatX) x = ChatX.stripActions(x);
@@ -1312,6 +1342,8 @@ function histCardHtml(m) {
     if (m.img && /^\[(图片|表情包)\]/.test(c)) return '<div class="bubble"><img src="' + m.img + '" style="max-width:' + (c.indexOf('表情') > 0 ? 120 : 150) + 'px;border-radius:8px;display:block;"></div>';
     if ((r = /^\[转账\]¥([\d.]+)(?: 说明：([\s\S]*))?$/.exec(c))) return '<div class="msg-card card-transfer"><span class="mc-ic">' + LI('transfer') + '</span><div class="mc-body"><div class="mc-t1">¥' + escapeHtml(r[1]) + '</div><div class="mc-t2">' + (r[2] ? escapeHtml(r[2]) : '转账') + '</div></div></div>';
     if ((r = /^\[红包\]([\s\S]*) ¥([\d.]+)$/.exec(c))) return '<div class="msg-card card-redpacket"><span class="mc-ic">' + LI('redpacket') + '</span><div class="mc-body"><div class="mc-t1">' + escapeHtml(r[1]) + '</div><div class="mc-t2">领取红包</div></div></div>';
+    if ((r = /^\[已收款\]¥([\d.]+)$/.exec(c))) return recvCardHtml('card-transfer', '¥' + r[1], '已收款');
+    if ((r = /^\[已领取红包\]¥([\d.]+)$/.exec(c))) return recvCardHtml('card-redpacket', '¥' + r[1], '已领取红包');
     if ((r = /^\[(?:位置分享|位置)\]([\s\S]*)$/.exec(c))) return '<div class="msg-card card-location"><span class="mc-ic">' + LI('pin') + '</span><div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">' + escapeHtml(r[1]) + '</div></div></div>';
     if ((r = /^\[(?:语音消息|语音)\]([\s\S]*)$/.exec(c))) {
         const secs = Math.max(1, Math.min(60, Math.round(r[1].length / 3)));
@@ -1448,7 +1480,7 @@ function openMsgSheet(idx) {
     const tagLike = /^\[/.test(String(m.content)) || !!m.img;
     g('msgEditBtn').classList.toggle('hidden', tagLike);
     g('msgCopyBtn').classList.toggle('hidden', !!m.img);
-    const canRegen = !currentGroupId && m.role === 'assistant' && hist.slice(idx).every(x => x.role === 'assistant');
+    const canRegen = !currentGroupId && m.role === 'assistant' && hist.slice(idx).every(x => x.role === 'assistant') && idx >= tailBurstStart(hist);
     g('msgRegenBtn').classList.toggle('hidden', !canRegen);
     g('msgDelBtn').textContent = '删除';
     if (window.ChatX) ChatX.sheet(m);
@@ -1496,12 +1528,22 @@ on('msgDelBtn', 'click', () => {
     const idx = msgSel.idx; closeMsgSheet();
     mutateHistory(h => { h.splice(idx, 1); });
 });
+// 末尾那一「批」TA 的消息从哪一条开始：往回数连续的 TA 消息，但中间隔了 15 分钟以上就算上一批（晚上的晚安 和 早上的消息 不会被一起重生）
+function tailBurstStart(h) {
+    let i = h.length; if (!i || h[i - 1].role !== 'assistant' || h[i - 1].recv) return h.length;
+    while (i > 0 && h[i - 1].role === 'assistant' && !h[i - 1].recv) {
+        const a = h[i - 1], b = h[i - 2];
+        i--;
+        if (b && b.role === 'assistant' && a.ts && b.ts && a.ts - b.ts > 15 * 60000) break;
+    }
+    return i;
+}
 on('msgRegenBtn', 'click', () => {
     if (!msgSel || currentGroupId || !currentChatCharId) return;
     const charId = currentChatCharId; closeMsgSheet();
-    mutateHistory(h => { while (h.length && h[h.length - 1].role === 'assistant') h.pop(); });
+    mutateHistory(h => { const st = tailBurstStart(h); h.splice(st, h.length - st); });
     const h = getHistory(charId), last = h[h.length - 1];
-    const prompt = (last && last.role === 'user') ? String(last.content) : '请你主动给我发一条消息，就像你突然想起了我。内容要简短、自然，直接输出消息内容即可。';
+    const prompt = (last && last.recv) ? (/红包/.test(last.content) ? '（我刚给你发了一个红包，你已经领取了）请以角色身份开心地回应。' : '（我刚给你转了一笔账，你已经收下了）请以角色身份自然回应，表达收到转账的心情。') : (last && last.role === 'user') ? String(last.content) : '请你主动给我发一条消息，就像你突然想起了我。内容要简短、自然，直接输出消息内容即可。';
     chatReply(charId, prompt);
 });
 
@@ -1528,10 +1570,11 @@ async function maybeSummarize(charId) {
 function memFlash(t) { const st = document.getElementById('memStatus'); if (st) { st.textContent = t; setTimeout(() => { st.textContent = ''; }, 2000); } }
 on('memSaveBtn', 'click', () => {
     const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return;
-    c.memory = { text: document.getElementById('memText').value.trim(), upTo: (c.memory && c.memory.upTo) || 0, ts: Date.now() };
+    c.memory = Object.assign({}, c.memory || {}, { text: document.getElementById('memText').value.trim(), upTo: (c.memory && c.memory.upTo) || 0, ts: Date.now() });
     saveChars(cs); memFlash('记忆已保存');
 });
 on('memClearBtn', 'click', () => {
+    if (window.XV37) return XV37.clearMemoryFlow(currentChatCharId);
     const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return;
     c.memory = { text: '', upTo: (c.chatHistory || []).length, ts: Date.now() };
     saveChars(cs); document.getElementById('memText').value = ''; memFlash('已清空');
@@ -2831,9 +2874,12 @@ if (attachBtn && attachPanel) attachBtn.addEventListener('click', () => attachPa
 on('emojiInput', 'change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sendImageMessage(f, 'emoji'); });
 async function clearChatHistory() {
     if (!currentChatCharId) return;
-    if (!(await uiConfirm('确定清空聊天记录吗？'))) return;
+    let alsoMem = false;
+    if (window.XV37) { const ch = await XV37.clearChatChoice(); if (!ch) return; alsoMem = ch === 'all'; }
+    else if (!(await uiConfirm('确定清空聊天记录吗？'))) return;
     const chars = getChars(); const c = chars.find(x => x.id === currentChatCharId);
-    if (c) { c.chatHistory = []; saveChars(chars); }
+    if (c) { c.chatHistory = []; if (c.memBook) c.memBook.up = 0; if (c.memory) c.memory.upTo = 0; saveChars(chars); }
+    if (alsoMem && window.XV37) XV37.wipeMemory(currentChatCharId, { records: true });
     chatHistory = []; document.getElementById('chatBox').innerHTML = '';
     renderChatList(); uiAlert('已清空！');
 }
@@ -3240,13 +3286,17 @@ function visibleMomentsText(c) {
     const arr = getMoments().filter(m => m.author === 'user' && now - m.ts < 7 * 864e5 && (m.visibleTo ? m.visibleTo.indexOf(c.id) >= 0 : true)).slice(0, 3);
     return arr.map(m => '- ' + agoText(m.ts) + '：' + String(m.text || '[图片]').slice(0, 60)).join('\n');
 }
-function contextTail(c) {
+function contextTail(c, scene) {
     let t = '\n\n【当前情境】' + timeContext() + gapText(c.chatHistory) + timeSenseText(c) + '\n' + TIME_RULE;
     const m = getMood(c); t += '\n【心情】' + Math.round(m) + '/100 ' + moodLabel(m) + '。' + moodTone(m);
     const nb = (c.notebook || []).slice(0, 10).map(n => n.fact);
     if (nb.length) t += '\n【记得关于我的事】' + nb.join('；');
-    if (c.memory && c.memory.text) t += '\n【长期记忆（更早聊天的摘要）】' + c.memory.text;
-    try { const cm = (c.callMemo || []).slice(-4).map(m => '- ' + agoText(m.ts) + '，通话' + Math.max(1, Math.round((m.secs || 0) / 60)) + '分钟：' + m.text).join('\n'); if (cm) t += '\n【我们最近打过电话（通话里聊的内容你记得）】\n' + cm; } catch (e) { }
+    {   // 长期记忆：同步 = 两份都带；独立 = 只带当前模式那一份
+        const m0 = c.memory || {}, ind = !!scene && c.memSync === false;
+        if (ind) { const x = scene === 'offline' ? m0.textOff : m0.text; if (x) t += '\n【长期记忆（' + (scene === 'offline' ? '更早线下相处的摘要' : '更早线上聊天的摘要') + '）】' + x; }
+        else { if (m0.text) t += '\n【长期记忆（更早聊天的摘要）】' + m0.text; if (m0.textOff) t += '\n【长期记忆（更早线下相处的摘要）】' + m0.textOff; }
+    }
+    try { const cm = (scene === 'offline' && c.memSync === false ? [] : (c.callMemo || [])).slice(-4).map(m => '- ' + agoText(m.ts) + '，通话' + Math.max(1, Math.round((m.secs || 0) / 60)) + '分钟：' + m.text).join('\n'); if (cm) t += '\n【我们最近打过电话（通话里聊的内容你记得）】\n' + cm; } catch (e) { }
     const act = recentActivityText(c);
     if (act) t += '\n【最近发生的事（读法：「我」=用户，「你」=你自己；方括号里写明了谁对谁做的，不要搞反）】\n' + act;
     try { t += lifeContext(c); } catch (e) {}

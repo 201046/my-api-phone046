@@ -1,0 +1,322 @@
+/* v37.js —— 内测反馈修复
+ *  ① 广场 / 淘宝 / 日记等「掉格式」：统一在接口返回处兜底（剥推理、剥代码块、JSON 修复、格式不对自动重问一次）
+ *  ② 清空记忆 / 清空聊天记录：真的让 TA 忘掉（记忆册、长期记忆、笔记、最近发生的事、购买外卖记录）
+ *  ③ 线上 / 线下清晰：每条消息明确打标、顶部模式条、分开显示、分隔线；记忆由你选「同步 / 独立」
+ */
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    const sget = (k, d) => { try { const v = store.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+    const sset = (k, v) => { try { store.setItem(k, v); } catch (e) { } };
+    const strip = (t) => (window.stripThink ? window.stripThink(String(t == null ? '' : t)) : String(t == null ? '' : t));
+
+    /* ================= ① 格式兜底 ================= */
+    const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
+    function stripLead(t) {   // 没带标签的英文推理开场白：整段英文 → 丢掉，留下后面带中日文的部分
+        if (!CJK.test(t)) return t;   // 整段都没有中日文 = 本来就是英文回复，不是推理，原样保留（否则只剩最后一段）
+        if (!/^\s*(?:\**\s*)?(thinking process|thought process|reasoning|analysis|let me|okay[,.\s]|alright|the user\b|first,? i\b|i need to|step 1|here'?s? (?:my|the) )/i.test(t)) return t;
+        const ps = t.split(/\n{2,}/); let i = 0;
+        while (i < ps.length - 1 && !CJK.test(ps[i])) i++;
+        return i ? ps.slice(i).join('\n\n') : t;
+    }
+    function cleanText(t) {
+        t = strip(t); t = stripLead(t);
+        return t.replace(/^\s*```(?:json|JSON)?\s*\n?/, '').replace(/\n?```\s*$/, '').trim();
+    }
+    function tryParse(s) {
+        const att = [(x) => x, (x) => x.replace(/,\s*([}\]])/g, '$1')];
+        att.push((x) => att[1](x).replace(/"((?:[^"\\]|\\.)*)"/g, (m) => m.replace(/\r/g, '').replace(/\n/g, '\\n')));
+        att.push((x) => att[2](x).replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g, '$1"$2":'));
+        att.push((x) => att[3](x).replace(/[“”]/g, '"'));
+        for (const f of att) { try { return JSON.parse(f(s)); } catch (e) { } }
+        return undefined;
+    }
+    function take(t, i) {
+        let inStr = false, esc = false; const st = [];
+        for (let k = i; k < t.length; k++) {
+            const ch = t[k];
+            if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+            if (ch === '"') { inStr = true; continue; }
+            if (ch === '{' || ch === '[') st.push(ch);
+            else if (ch === '}' || ch === ']') { st.pop(); if (!st.length) return t.slice(i, k + 1); }
+        }
+        // 被截断：补齐
+        let s = t.slice(i) + (inStr ? '"' : '');
+        s = s.replace(/,\s*$/, '').replace(/,\s*"[^"]*"\s*:?\s*$/, '');
+        return s + st.slice().reverse().map((c) => c === '{' ? '}' : ']').join('');
+    }
+    function parseLoose(text) {
+        const t = cleanText(text); let n = 0;
+        for (let i = 0; i < t.length && n < 40; i++) {
+            const ch = t[i]; if (ch !== '{' && ch !== '[') continue; n++;
+            const v = tryParse(take(t, i));
+            if (v !== undefined && v !== null && typeof v === 'object') return v;
+        }
+        return null;
+    }
+    window.parseJSONLoose = parseLoose;
+    const TEXTKEYS = ['say', 'text', 'content', 'reply', 'comment', 'diary', 'message', 'title', 'caption'];
+    function pickText(j) {
+        if (Array.isArray(j)) { for (const x of j) { const v = typeof x === 'string' ? x : pickText(x); if (v) return v; } return ''; }
+        if (j && typeof j === 'object') { for (const k of TEXTKEYS) if (typeof j[k] === 'string' && j[k].trim()) return j[k]; }
+        return '';
+    }
+    // 解析失败时各处拿原文当正文用：现在会先把里面的 JSON / 推理 / 代码块去掉，只留人话
+    window.oneLine = function (t) {
+        t = cleanText(t);
+        if (/[{\[]/.test(t) && /["“]\s*:/.test(t)) {
+            const j = parseLoose(t), v = j && pickText(j);
+            if (v) t = v;
+            else { const m = /"(?:say|text|content|reply|comment|diary|title|caption)"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t); if (m) { try { t = JSON.parse('"' + m[1] + '"'); } catch (e) { t = m[1]; } } }
+        }
+        return String(t).replace(/^[\s"“”「]+|[\s"“”」]+$/g, '').replace(/\s*\n+\s*/g, ' ').trim();
+    };
+    function cleanDeep(v) {
+        if (typeof v === 'string') return strip(v).replace(/^```\w*|```$/g, '').trim();
+        if (Array.isArray(v)) return v.map(cleanDeep);
+        if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach((k) => { o[k] = cleanDeep(v[k]); }); return o; }
+        return v;
+    }
+    const _cc = window.chatCompletion;
+    if (typeof _cc === 'function' && !_cc._v37) {
+        const w = async function (messages, temperature) {
+            const last = (messages || []).slice().reverse().find((m) => m.role === 'user');
+            const want = !!(last && typeof last.content === 'string' && /JSON/i.test(last.content) && !/(?:不要|别|不用|无需|禁止|不能)[^。\n]{0,8}JSON/i.test(last.content));
+            let out = cleanText(await _cc.call(this, messages, temperature));
+            if (!want) return out;
+            let j = parseLoose(out);
+            if (j == null) {   // 格式不对：带着上一次的回复，让它只重发合法 JSON，最多一次
+                try {
+                    const fix = messages.concat([{ role: 'assistant', content: out.slice(0, 1800) || '（空）' }, { role: 'user', content: '刚才的格式不对。请重新输出：只输出一个合法的 JSON，不要任何解释、推理过程、前后缀文字或代码块。' }]);
+                    const o2 = cleanText(await _cc.call(this, fix, Math.min(temperature == null ? 0.7 : temperature, 0.7)));
+                    const j2 = parseLoose(o2); if (j2 != null) { j = j2; out = o2; }
+                } catch (e) { }
+            }
+            return j == null ? out : JSON.stringify(cleanDeep(j));
+        };
+        w._v37 = 1; window.chatCompletion = w;
+    }
+    const _ask = window.askAI;
+    if (typeof _ask === 'function' && !_ask._v37) {
+        const w = async function () { const r = await _ask.apply(this, arguments); return typeof r === 'string' ? cleanText(r) : r; };
+        w._v37 = 1; window.askAI = w;
+    }
+
+    /* ================= ② 真·清空 ================= */
+    const hasLife = () => typeof lifeUpdate === 'function';
+    function wipeMemory(charId, o) {
+        o = o || {};
+        const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c) return false;
+        const n = (c.chatHistory || []).length, pin = (c.memBook && c.memBook.pin) || '';
+        c.memory = { text: '', textOff: '', upTo: n, ts: Date.now() };
+        c.memBook = { items: [], pin: pin, up: n };          // 「永远记住」是你亲手写的，保留
+        c.notebook = []; c.callMemo = []; c.activity = [];   // TA 记得的关于你的事 / 通话 / 最近发生的事（含买东西、点外卖）
+        saveChars(cs);
+        if (o.records) {
+            try { if (hasLife()) lifeUpdate(charId, (L) => { L.buys = []; L.orders = []; }); } catch (e) { }
+            try { const a = JSON.parse(sget('shopOrders', '[]')) || []; sset('shopOrders', JSON.stringify(a.filter((x) => !(x.cid === charId || (!x.cid && x.cname && x.cname === c.name))))); } catch (e) { }
+        }
+        try { const el = $('memText'); if (el) el.value = ''; const e2 = $('memTextOff'); if (e2) e2.value = ''; } catch (e) { }
+        try { if (window.XMem) { const b = $('xmList'); if (b) b.innerHTML = ''; } } catch (e) { }
+        return true;
+    }
+    async function clearMemoryFlow(charId) {
+        if (!charId) return;
+        const v = await uiChoose('清空记忆：TA 会忘掉长期记忆、近期记忆册、记得的关于你的事、最近发生的事（买东西 / 点外卖 / 通话等）。「永远记住」里你亲手写的会保留。', [
+            { label: '清空记忆（购买 / 外卖列表保留）', v: 'mem', primary: true },
+            { label: '记忆 + 购买 / 外卖记录全部清掉', v: 'all' },
+            { label: '取消', v: null }]);
+        if (!v) return;
+        wipeMemory(charId, { records: v === 'all' });
+        try { renderChatList(); } catch (e) { }
+        uiAlert(v === 'all' ? '记忆和购买记录都清空了，TA 不记得了' : '记忆已清空，TA 忘掉了', 2200);
+    }
+    function clearChatChoice() {
+        return uiChoose('清空聊天记录？', [
+            { label: '只清聊天记录（TA 的记忆还在）', v: 'chat' },
+            { label: '聊天 + 记忆 + 购买记录，全部清空', v: 'all', primary: true },
+            { label: '取消', v: null }]);
+    }
+
+    /* ================= ③ 线上 / 线下 ================= */
+    const offOf = (m) => m.off !== undefined ? !!m.off : ((String(m.content || '').length > 110 || (String(m.content || '').length > 55 && /[「」]/.test(String(m.content || '')))) && !/^\[(?:语音|图片|表情包)/.test(String(m.content || '')));
+    const curChar = () => (typeof currentGroupId !== 'undefined' && !currentGroupId && currentChatCharId) ? getChar(currentChatCharId) : null;
+    const viewSplit = () => sget('modeView', 'split') !== 'all';
+    function setSync(charId, sync) { const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c) return; c.memSync = !!sync; saveChars(cs); }
+
+    // 模式条
+    function bar() {
+        let b = $('modeBar'); if (b) return b;
+        const box = $('chatBox'); if (!box) return null;
+        b = document.createElement('div'); b.id = 'modeBar'; b.className = 'mode-bar';
+        b.onclick = () => openModeSheet();
+        box.parentNode.insertBefore(b, box); return b;
+    }
+    function updateBar() {
+        const room = $('chatRoomApp'), b = bar(), c = curChar(); if (!room || !b) return;
+        room.classList.toggle('view-split', viewSplit());
+        if (!c) { b.style.display = 'none'; return; }
+        const on = !!c.offline, sync = c.memSync !== false;
+        b.style.display = ''; b.className = 'mode-bar ' + (on ? 'is-off' : 'is-on');
+        b.innerHTML = '<b>' + (on ? '线下 · 面对面' : '线上 · 手机聊天') + '</b><span>记忆' + (sync ? '同步' : '独立') + (viewSplit() ? ' · 分开显示' : ' · 合在一起') + '</span><i>设置</i>';
+    }
+    async function openModeSheet() {
+        const c = curChar(); if (!c) return;
+        const sync = c.memSync !== false;
+        const v = await uiChoose('线上 / 线下设置\n· 同步：TA 在两边都记得对方发生的事\n· 独立：线上、线下各记各的，互相不知道', [
+            { label: (sync ? '✓ ' : '') + '记忆同步', v: 'sync' },
+            { label: (!sync ? '✓ ' : '') + '记忆独立', v: 'ind' },
+            { label: viewSplit() ? '聊天界面：改成合在一起显示' : '聊天界面：改成线上线下分开显示', v: 'view' },
+            { label: '关闭', v: null }]);
+        if (v === 'sync') setSync(c.id, true); else if (v === 'ind') setSync(c.id, false);
+        else if (v === 'view') { sset('modeView', viewSplit() ? 'all' : 'split'); try { renderChatMessages(); } catch (e) { } }
+        updateBar(); fillDetail();
+    }
+    const _sou = window.syncOfflineUI;
+    if (typeof _sou === 'function' && !_sou._v37) { const w = function () { const r = _sou.apply(this, arguments); try { updateBar(); } catch (e) { } return r; }; w._v37 = 1; window.syncOfflineUI = w; }
+
+    // 切换按钮：第一次切换时让你选记忆方式；切换后重画，让两种模式的消息各归各位
+    const _tog = window.toggleOffline;
+    (function rebind() {
+        const b = $('offlineBtn'); if (!b || typeof _tog !== 'function') return;
+        const nb = b.cloneNode(true); b.parentNode.replaceChild(nb, b);
+        nb.addEventListener('click', async () => {
+            if (currentGroupId || !currentChatCharId || currentAbort) return;
+            const c = getChar(currentChatCharId); if (!c) return;
+            if (c.memSync === undefined) {
+                const v = await uiChoose('线上聊天和线下相处的记忆，要怎么处理？\n（以后可以点聊天顶部的模式条随时改）', [
+                    { label: '同步：TA 两边都记得', v: 'sync', primary: true },
+                    { label: '独立：线上线下各记各的', v: 'ind' }]);
+                setSync(c.id, v !== 'ind');
+            }
+            _tog(); try { renderChatMessages(); } catch (e) { } updateBar();
+        });
+    })();
+
+    // 每条消息归到线上 / 线下，模式变化处画分隔线
+    let lastMode = null;
+    const _rcm = window.renderChatMessages;
+    if (typeof _rcm === 'function' && !_rcm._v37) { const w = function () { lastMode = null; const r = _rcm.apply(this, arguments); try { updateBar(); } catch (e) { } return r; }; w._v37 = 1; window.renderChatMessages = w; }
+    const _rhm = window.renderHistMsg;
+    if (typeof _rhm === 'function' && !_rhm._v37) {
+        const w = function (m) {
+            const el = _rhm.apply(this, arguments);
+            try {
+                if (el && m && !currentGroupId && (m.role === 'user' || m.role === 'assistant') && el.classList) {
+                    const off = offOf(m); el.classList.add(off ? 'm-off' : 'm-on');
+                    if (lastMode !== null && lastMode !== off && el.parentNode) {
+                        const d = document.createElement('div'); d.className = 'mode-div ' + (off ? 'to-off' : 'to-on'); d.textContent = off ? '线下 · 面对面' : '线上 · 手机聊天';
+                        el.parentNode.insertBefore(d, el);
+                    }
+                    lastMode = off;
+                }
+            } catch (e) { }
+            return el;
+        };
+        w._v37 = 1; window.renderHistMsg = w;
+    }
+
+    // 聊天详情页：记忆方式 + 线下长期记忆
+    function fillDetail() {
+        const c = curChar(); const sel = $('msSync'); if (!sel || !c) return;
+        sel.value = c.memSync === false ? 'ind' : 'sync';
+        const t = $('memTextOff'); if (t) { t.parentNode.style.display = c.memSync === false ? '' : 'none'; if (document.activeElement !== t) t.value = (c.memory && c.memory.textOff) || ''; }
+        const v = $('msView'); if (v) v.checked = viewSplit();
+    }
+    function buildDetail() {
+        const anchor = $('memText'); if (!anchor || $('msBox')) return;
+        const box = document.createElement('div'); box.id = 'msBox';
+        box.innerHTML = '<p class="section-title">线上 / 线下的记忆</p><div class="cell-group">'
+            + '<div class="cell-item"><span>记忆方式</span><select id="msSync" class="input-text" style="width:auto;margin:0"><option value="sync">同步（两边互通）</option><option value="ind">独立（各记各的）</option></select></div>'
+            + '<div class="cell-item"><span>线上线下分开显示</span><input type="checkbox" id="msView" class="ios-switch"></div></div>'
+            + '<p class="hint-line">同步：线上说过的，线下 TA 也记得；线下发生的，线上 TA 也记得。独立：长期记忆、记忆册、通话各记各的，TA 在这一边不知道另一边的事（购买 / 外卖等生活记录、你的个人信息笔记两边共用）。</p>'
+            + '<div id="msOffWrap" style="display:none"><p class="section-title">线下的长期记忆（独立模式）</p><textarea id="memTextOff" class="input-textarea" placeholder="线下相处的摘要会自动写在这里，也可以自己改。上面那一栏是线上的。"></textarea></div>';
+        anchor.parentNode.insertBefore(box, anchor.previousElementSibling && anchor.previousElementSibling.classList.contains('section-title') ? anchor.previousElementSibling : anchor);
+        const offW = $('msOffWrap'); const t = $('memTextOff'); t.parentNode.style.display = 'none';
+        $('msSync').onchange = (e) => { const id = currentChatCharId; if (!id) return; setSync(id, e.target.value !== 'ind'); fillDetail(); updateBar(); };
+        $('msView').onchange = (e) => { sset('modeView', e.target.checked ? 'split' : 'all'); try { renderChatMessages(); } catch (x) { } updateBar(); };
+        t.addEventListener('change', () => { const id = currentChatCharId; const cs = getChars(), c = cs.find((x) => x.id === id); if (!c) return; c.memory = Object.assign({ text: '' }, c.memory || {}, { textOff: t.value.trim().slice(0, 1600) }); saveChars(cs); });
+        fillDetail();
+    }
+    // 「保存记忆」按钮只存了线上那栏，不会碰线下那栏（textOff 在上面单独保存）
+    const app = $('chatDetailApp');
+    if (app) { new MutationObserver(() => { if (!app.classList.contains('hidden')) { buildDetail(); fillDetail(); } }).observe(app, { attributes: true, attributeFilter: ['class'] }); if (!app.classList.contains('hidden')) buildDetail(); }
+    buildDetail();
+    try { updateBar(); } catch (e) { }
+
+    window.XV37 = { wipeMemory: wipeMemory, clearMemoryFlow: clearMemoryFlow, clearChatChoice: clearChatChoice, parseLoose: parseLoose, cleanText: cleanText };
+})();
+
+// ---- v3.7.2：键盘盖住最新消息 / 「＋」面板卡住退不出去 ----
+(function () {
+    'use strict';
+    var $ = function (i) { return document.getElementById(i); };
+    function init() {
+        var app = $('chatRoomApp'), box = $('chatBox'), inp = $('userInput'), btn = $('attachBtn'), panel = $('attachPanel');
+        if (!app || !box) return;
+
+        // 1) 聊天区高度一变（键盘弹出/收起动画、面板开合），只要原来贴在底部，就继续贴着底部
+        var stick = true, lastH = box.clientHeight, locking = 0;
+        function atBottom() { return box.scrollHeight - box.scrollTop - box.clientHeight < 90; }
+        function pin() { box.scrollTop = box.scrollHeight; }
+        box.addEventListener('scroll', function () { if (!locking) stick = atBottom(); }, { passive: true });
+        function onSize() {
+            var h = box.clientHeight;
+            if (h !== lastH) {
+                lastH = h;
+                if (stick || document.activeElement === inp) { locking++; pin(); requestAnimationFrame(function () { pin(); locking = Math.max(0, locking - 1); }); }
+            }
+        }
+        if (window.ResizeObserver) new ResizeObserver(onSize).observe(box);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(onSize, 0); setTimeout(onSize, 300); });
+        if (inp) inp.addEventListener('focus', function () {
+            stick = true; closePanel();
+            // iOS 键盘动画约 250~400ms，分几次对齐
+            [0, 120, 300, 500].forEach(function (t) { setTimeout(function () { if (document.activeElement === inp) pin(); }, t); });
+        });
+
+        // 2) 「＋」面板：打开时先收键盘（键盘+面板同时出现会把面板顶出屏幕）；输入框聚焦 / 点聊天区 / 再点＋ 都能收起
+        function closePanel() { if (panel && !panel.classList.contains('hidden')) { panel.classList.add('hidden'); app.classList.remove('att-open'); } }
+        function openPanel() {
+            if (inp && document.activeElement === inp) inp.blur();
+            panel.classList.remove('hidden'); app.classList.add('att-open');
+            stick = true; [0, 150, 350].forEach(function (t) { setTimeout(pin, t); });
+        }
+        if (btn && panel) {
+            // 捕获阶段接管（script.js 里原来那个 toggle 不再执行）
+            btn.addEventListener('click', function (e) {
+                e.stopImmediatePropagation(); e.preventDefault();
+                if (panel.classList.contains('hidden')) openPanel(); else closePanel();
+            }, true);
+            box.addEventListener('click', closePanel);
+            panel.addEventListener('click', function (e) { if (e.target.closest('.attach-item')) setTimeout(closePanel, 0); });
+            // 离开聊天页（或别处调用 closeAttachPanel 隐藏面板）时同步状态
+            new MutationObserver(function () { if (panel.classList.contains('hidden')) app.classList.remove('att-open'); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+            new MutationObserver(function () { if (app.classList.contains('hidden')) closePanel(); }).observe(app, { attributes: true, attributeFilter: ['class'] });
+        }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+// ---- v3.8.1：模型把中文「思考过程」直接写进回复（没带 <think> 标签）→ 变成一堆气泡 ----
+(function () {
+    'use strict';
+    const HEAD = /^[\s>#*\-•·]*\**\s*(?:自检|检查[^\n：:]{0,12}|思考(?:过程)?|分析|推理|草稿|草拟|核对|复核|校对|微调|回复前[^\n：:]{0,6}|思路|规划|计划|人设[^\n：:]{0,6}|角色设定[^\n：:]{0,6})\s*\**\s*[:：]/;
+    const BUL = /^\s*[-•·*]\s*\**\s*(?:标点|表达倾向|表达|格式|长度|语气|人设|心声|时间|对方|用户[^\n：:]{0,8}|角色|背景|输入|要点|风格|称呼|内容|字数|情绪|状态|场景|是否|有没有|符合|检查)[^\n：:]{0,8}\**\s*[:：]/;
+    const ECHO = /^\s*[-•·*]?\s*(?:时间|对方|用户上一条消息|用户上一句|用户最后一条消息|当前时间|最近消息|本条表达倾向)\s*[:：]/;
+    const FINAL = /^[\s>#*\-•·]*\**\s*(?:最终(?:版本|回复|输出)?|成稿|定稿|正式回复|修改后|微调后|输出)\s*\**\s*[:：]\s*(.*)$/;
+    function stripCnLeak(t) {
+        t = String(t == null ? '' : t);
+        if (t.length < 8 || !/[:：]/.test(t)) return t;
+        const L = t.replace(/\r/g, '').split('\n');
+        let hasHead = false, n = 0; const isR = L.map((x) => { const h = HEAD.test(x), r = h || BUL.test(x) || ECHO.test(x); if (h) hasHead = true; if (r) n++; return r; });
+        if (!hasHead || n < 2) return t;                       // 要「有标题行 + 至少两条这种行」才认定为思考过程，避免误伤正常聊天
+        // 1) 有「最终 / 成稿 / 输出：」→ 取最后一个之后的内容
+        for (let i = L.length - 1; i >= 0; i--) { const m = FINAL.exec(L[i]); if (m) { const rest = [m[1]].concat(L.slice(i + 1)).join('\n').trim(); if (rest) return rest; break; } }
+        // 2) 否则：取最后一条思考行之后的内容；没有就取第一条思考行之前的内容
+        let first = -1, last = -1; isR.forEach((r, i) => { if (r) { if (first < 0) first = i; last = i; } });
+        const after = L.slice(last + 1).join('\n').trim(); if (after) return after;
+        return L.slice(0, first).join('\n').trim();
+    }
+    window.XV37 = window.XV37 || {}; window.XV37.stripCnLeak = stripCnLeak;
+})();

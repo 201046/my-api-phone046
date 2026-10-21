@@ -116,8 +116,8 @@
     // ---------- 让 TA 在聊天里知道（可选） ----------
     if (typeof window.contextTail === 'function') {
         const o = window.contextTail;
-        window.contextTail = function (c) {
-            let s = o(c); try { const d = D(); if (!d.share || !d.logs.length) return s; const ph = phase(d), p = predict(d), left = p ? diff(p.next, T()) : 99;
+        window.contextTail = function (c, scene) {
+            let s = o(c, scene); try { const d = D(); if (!d.share || !d.logs.length) return s; const ph = phase(d), p = predict(d), left = p ? diff(p.next, T()) : 99;
                 if (ph.name === '月经期') s += '\n\n【我的身体状况（私密，别频繁提起）】我现在在经期第' + ph.day + '天，可能不舒服、情绪敏感。请体贴一点、多心疼我，但不要每句话都提，也不要讲生理知识。';
                 else if (left >= 0 && left <= 3) s += '\n\n【我的身体状况（私密，别频繁提起）】我的经期大概' + (left === 0 ? '今天' : left + '天后') + '会来，情绪可能有点敏感，请温柔一点，不要刻意点破。'; } catch (e) {}
             return s;

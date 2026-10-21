@@ -1,0 +1,4 @@
+/* v3.8：消息弹窗可划走 */
+.phone-banner.show, .peek-banner.show { pointer-events: auto; cursor: pointer; }
+.xn-swipe { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.phone-banner.xn-swipe::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 28px; height: 3px; margin-left: -14px; border-radius: 2px; background: currentColor; opacity: .22; }

@@ -155,12 +155,15 @@
         const FOLD_AT = 14, FOLD_N = 8;
 
         // 写进每次聊天的提示词（短、有上限，不会越积越长把聊天拖慢）
-        function promptFor(c) {
+        // 记忆册每一条都带「线上 / 线下」标记（md）；独立模式下只带当前模式的（没有标记的老条目两边都带）
+        const mdOk = (c, x, scene) => !scene || c.memSync !== false || !x.md || x.md === 'both' || x.md === (scene === 'offline' ? 'off' : 'on');
+        function promptFor(c, scene) {
             if (!c) return '';
             const b = book(c); let t = '';
             if (b.pin.trim()) t += '\n【永远记住（我特意交代的，一定不能忘）】' + b.pin.trim().slice(0, 500);
-            const stars = b.items.filter((x) => x.star).slice(-6), rest = b.items.filter((x) => !x.star).slice(-8), use = stars.concat(rest);
-            if (use.length) t += '\n【近期记忆册（你自己记得的事，越靠后越新；自然地用上，不要逐条复述，也别说「我的记忆里」）】\n' + use.map((x) => '- ' + (x.range || fmt(x.ts)) + '：' + x.text).join('\n').slice(0, 1700);
+            const items = b.items.filter((x) => mdOk(c, x, scene));
+            const stars = items.filter((x) => x.star).slice(-6), rest = items.filter((x) => !x.star).slice(-8), use = stars.concat(rest);
+            if (use.length) t += '\n【近期记忆册（你自己记得的事，越靠后越新；自然地用上，不要逐条复述，也别说「我的记忆里」）】\n' + use.map((x) => '- ' + (x.md === 'off' ? '【线下】' : x.md === 'on' ? '【线上】' : '') + (x.range || fmt(x.ts)) + '：' + x.text).join('\n').slice(0, 1700);
             return t;
         }
 
@@ -171,14 +174,14 @@
             return saveChars(cs);
         }
 
-        async function noteOf(c, slice) {
+        async function noteOf(c, slice, md) {
             const first = slice[0], last = slice[slice.length - 1];
             const range = first.ts && last.ts ? fmt(first.ts) + (new Date(first.ts).toDateString() === new Date(last.ts).toDateString() ? '–' + pad(new Date(last.ts).getHours()) + ':' + pad(new Date(last.ts).getMinutes()) : ' 至 ' + fmt(last.ts)) : '';
             let chunk = slice.map((m) => (m.role === 'user' ? '我' : c.name) + '：' + plain(m)).join('\n');
             if (chunk.length > 3600) chunk = chunk.slice(0, 3600);
             const out = await chatCompletion([
                 { role: 'system', content: '你是对话记忆整理助手，只输出整理结果本身，不要解释。' },
-                { role: 'user', content: '下面是「我」和' + c.name + '的一段聊天记录' + (range ? '（' + range + '）' : '') + '。请整理成一条「近期记忆」：第三人称，100字以内，只记以后值得想起来的内容——发生了什么事、约定与承诺、情绪和关系的变化、我透露的个人信息与喜好、' + c.name + '说过的重要的话。寒暄闲聊不要记。如果这段几乎没有值得记的内容，只输出一个字：无\n\n聊天记录：\n' + chunk }
+                { role: 'user', content: '下面是「我」和' + c.name + '的一段' + (md === 'off' ? '线下面对面相处（小说式叙述）的记录' : md === 'on' ? '线上手机聊天记录' : '聊天记录') + (range ? '（' + range + '）' : '') + '。请整理成一条「近期记忆」：第三人称，100字以内，只记以后值得想起来的内容——发生了什么事、约定与承诺、情绪和关系的变化、我透露的个人信息与喜好、' + c.name + '说过的重要的话。寒暄闲聊不要记。如果这段几乎没有值得记的内容，只输出一个字：无\n\n聊天记录：\n' + chunk }
             ], 0.4);
             let t = String(out || '').replace(/^[\s\S]*?近期记忆[:：]\s*/, '').replace(/\s+/g, ' ').trim();
             if (!t || /^无[。.!！]?$/.test(t)) return { range: range, text: '' };
@@ -187,17 +190,19 @@
 
         async function fold(charId) {   // 记忆册太长了：把最老的几条并进「长期记忆」
             const c = getChar(charId); if (!c) return;
-            const b = book(c), old = b.items.filter((x) => !x.star).slice(0, FOLD_N); if (old.length < 4) return;
+            const b = book(c); let pool = b.items.filter((x) => !x.star), field = 'text';
+            if (c.memSync === false) { const offs = pool.filter((x) => x.md === 'off'), ons = pool.filter((x) => x.md !== 'off'); if (offs.length > ons.length) { pool = offs; field = 'textOff'; } else pool = ons; }
+            const old = pool.slice(0, FOLD_N); if (old.length < 4) return;
             let text = '';
             try {
                 text = String(await chatCompletion([
                     { role: 'system', content: '你是对话记忆整理助手，只输出整理结果本身。' },
-                    { role: 'user', content: '已有的长期记忆：\n' + ((c.memory && c.memory.text) || '（无）') + '\n\n要并进去的较早的记忆：\n' + old.map((x) => '- ' + (x.range || fmt(x.ts)) + '：' + x.text).join('\n') + '\n\n请合并成一份新的长期记忆：第三人称，条理清楚，保留重要事件、约定与承诺、关系变化、我的个人信息和喜好，去重，不超过900字。只输出记忆内容。' }
+                    { role: 'user', content: '已有的长期记忆：\n' + ((c.memory && c.memory[field]) || '（无）') + '\n\n要并进去的较早的记忆：\n' + old.map((x) => '- ' + (x.range || fmt(x.ts)) + '：' + x.text).join('\n') + '\n\n请合并成一份新的长期记忆：第三人称，条理清楚，保留重要事件、约定与承诺、关系变化、我的个人信息和喜好，去重，不超过900字。只输出记忆内容。' }
                 ], 0.4) || '').trim();
             } catch (e) { text = ''; }
             if (!text) return;
             const ids = old.map((x) => x.id);
-            await save(charId, (bb, cc) => { bb.items = bb.items.filter((x) => ids.indexOf(x.id) < 0); cc.memory = Object.assign({}, cc.memory || {}, { text: text.slice(0, 1600), ts: Date.now() }); });
+            await save(charId, (bb, cc) => { bb.items = bb.items.filter((x) => ids.indexOf(x.id) < 0); const o = {}; o[field] = text.slice(0, 1600); cc.memory = Object.assign({}, cc.memory || {}, o, { ts: Date.now() }); });
         }
 
         async function summarize(charId, force) {
@@ -211,10 +216,15 @@
                     if (target - up < (force ? 3 : every())) { if (up !== b.up) await save(charId, (bb) => { bb.up = up; }); break; }
                     const end = Math.min(target, up + 40);                   // 一次最多整理 40 条，攒了很多的话分几次
                     const slice = hist.slice(up, end).filter((m) => m.role === 'user' || m.role === 'assistant');
-                    let n = null; try { n = slice.length ? await noteOf(c, slice) : { range: '', text: '' }; } catch (e) { break; }
+                    // 独立模式：线上 / 线下的聊天分开各整理各的；同步模式：一起整理，条目也标上主要来自哪边
+                    const isOff = (m) => m.off === true;
+                    const groups = c.memSync === false ? [['on', slice.filter((m) => !isOff(m))], ['off', slice.filter(isOff)]].filter((g) => g[1].length) : [[slice.some(isOff) && slice.some((m) => !isOff(m)) ? 'both' : (slice.some(isOff) ? 'off' : 'on'), slice]];
+                    const notes = []; let failed = false;
+                    for (const g of groups) { try { const n = await noteOf(c, g[1], g[0]); notes.push({ md: g[0], n: n, sl: g[1] }); } catch (e) { failed = true; break; } }
+                    if (failed) break;
                     await save(charId, (bb) => {
                         bb.up = end;
-                        if (n.text) { bb.items.push({ id: 'mb' + Date.now().toString(36) + round, ts: (slice[slice.length - 1] && slice[slice.length - 1].ts) || Date.now(), range: n.range, text: n.text }); made++; }
+                        notes.forEach((o, gi) => { if (o.n.text) { bb.items.push({ id: 'mb' + Date.now().toString(36) + round + gi, ts: (o.sl[o.sl.length - 1] && o.sl[o.sl.length - 1].ts) || Date.now(), range: o.n.range, text: o.n.text, md: o.md }); made++; } });
                     });
                     if (!force && end >= target) break;
                 }
@@ -234,7 +244,7 @@
             if (document.activeElement !== $('xmPin')) $('xmPin').value = b.pin;
             const pend = Math.max(0, (c.chatHistory || []).length - 30 - Math.min(b.up, (c.chatHistory || []).length));
             $('xmStat').textContent = '记忆册 ' + b.items.length + ' 条 · 还有 ' + pend + ' 条聊天没整理' + (busy[c.id] ? ' · 正在整理…' : '');
-            list.innerHTML = b.items.length ? b.items.slice().reverse().map((x) => '<div class="xm-item' + (x.star ? ' star' : '') + '" data-id="' + esc(x.id) + '"><div class="xm-t"><span>' + esc(x.range || fmt(x.ts)) + '</span><span class="xm-ops"><button data-a="star" title="钉住：不会被并进长期记忆，每次都带上">' + (x.star ? '★' : '☆') + '</button><button data-a="edit">改</button><button data-a="del">删</button></span></div><div class="xm-x">' + esc(x.text) + '</div></div>').join('')
+            list.innerHTML = b.items.length ? b.items.slice().reverse().map((x) => '<div class="xm-item' + (x.star ? ' star' : '') + '" data-id="' + esc(x.id) + '"><div class="xm-t"><span>' + (x.md === 'off' ? '<em class="xm-md off">线下</em>' : x.md === 'on' ? '<em class="xm-md on">线上</em>' : '') + esc(x.range || fmt(x.ts)) + '</span><span class="xm-ops"><button data-a="star" title="钉住：不会被并进长期记忆，每次都带上">' + (x.star ? '★' : '☆') + '</button><button data-a="edit">改</button><button data-a="del">删</button></span></div><div class="xm-x">' + esc(x.text) + '</div></div>').join('')
                 : '<p class="hint-line">还没有记忆册。聊到一定条数后 TA 会自动整理，也可以点下面「立即整理」。</p>';
         }
         function build() {
@@ -267,7 +277,7 @@
         if (app) { new MutationObserver(() => { if (!app.classList.contains('hidden')) { build(); renderPanel(); } }).observe(app, { attributes: true, attributeFilter: ['class'] }); if (!app.classList.contains('hidden')) build(); }
         // 接进聊天：提示词里带上钉住的 + 近期记忆册；回复完自动总结（替换原来只有一条摘要的版本）
         const _ct = window.contextTail;
-        if (typeof _ct === 'function' && !_ct._v35) { const w = function (c) { let t = _ct.apply(this, arguments); try { t += promptFor(c); } catch (e) { } return t; }; w._v35 = 1; window.contextTail = w; }
+        if (typeof _ct === 'function' && !_ct._v35) { const w = function (c) { let t = _ct.apply(this, arguments); try { t += promptFor(c, arguments[1]); } catch (e) { } return t; }; w._v35 = 1; window.contextTail = w; }
         window.maybeSummarize = function (charId) { if (!auto()) return; return summarize(charId, false); };
         document.addEventListener('visibilitychange', () => { if (document.hidden && auto()) { try { const id = typeof currentChatCharId !== 'undefined' ? currentChatCharId : null; if (id) summarize(id, false); } catch (e) { } } });
         return { summarize: summarize, promptFor: promptFor, book: book };

@@ -166,6 +166,7 @@
     // ---------- 帖子详情 ----------
     function openPost(id) {
         const d0 = D(), p0 = d0.posts.find(x => x.id === id); if (!p0) return; openedPost = id;
+        let replyTarget = null;   // 点了某条评论 = 回复 TA / 某位网友
         stageOpen('帖子', (b) => {
             const draw = () => {
                 const d = D(), p = d.posts.find(x => x.id === id); if (!p) return; const a = acct(p.by, d), fol = d.follows.indexOf(key(p.by)) >= 0, g = GR[(p.g || 0) % GR.length];
@@ -175,13 +176,14 @@
                     + (p.title ? '<h3 class="fm-dt">' + esc(p.title) + '</h3>' : '') + '<p class="fm-dx">' + esc(p.text).replace(/\n/g, '<br>') + '</p>' + (p.tags && p.tags.length ? '<div class="fm-tags">' + p.tags.map(t => '<span>#' + esc(t) + '</span>').join('') + '</div>' : '') + '<small class="fm-time">' + agoText(p.ts) + '</small>'
                     + '<div class="fm-act"><button id="pLike" class="' + (p.liked ? 'on' : '') + '">' + svg('heart', 18) + ' ' + num((p.likeN || 0) + (p.liked ? 1 : 0)) + '</button><button id="pShare">' + svg('send', 18) + ' 分享</button>' + (a.self ? '<button id="pDel">删除</button>' : '') + '</div>'
                     + '<div class="stg-sub">评论 ' + cm.length + '</div>' + (cm.length ? cm.map(c => '<div class="fm-cm"><span class="fm-cmn">' + esc(c.name) + (c.by && c.by.t === 'char' ? ' <i class="fm-tag">TA</i>' : c.by && c.by.t === 'me' ? ' <i class="fm-tag me">我</i>' : '') + '</span><p>' + esc(c.text) + '</p></div>').join('') : '<div class="stg-empty" style="padding:10px">还没有评论，来说第一句吧</div>')
-                    + '<div class="fm-cin"><input id="pCin" class="input-text" placeholder="说点什么…" maxlength="120"><button id="pCgo">发送</button></div>';
+                    + '<div class="fm-cin"><input id="pCin" class="input-text" placeholder="' + (replyTarget ? '回复 ' + esc(replyTarget.name) + '：' : '说点什么…（点一条评论可以回复 TA）') + '" maxlength="120"><button id="pCgo">发送</button></div>';
                 $('pLike').onclick = () => { const dd = D(), pp = dd.posts.find(x => x.id === id); pp.liked = !pp.liked; S(dd); draw(); };
                 if ($('pFol')) $('pFol').onclick = () => { const dd = D(), k = key(p.by), i = dd.follows.indexOf(k); if (i >= 0) dd.follows.splice(i, 1); else dd.follows.push(k); S(dd); draw(); };
                 if ($('pDel')) $('pDel').onclick = async () => { if (await uiConfirm('删除这条帖子吗？')) { const dd = D(); dd.posts = dd.posts.filter(x => x.id !== id); S(dd); stageClose(); } };
                 $('pShare').onclick = () => (window.__fmx ? window.__fmx.share(id) : shareToChar(id));
                 if (window.__fmx) b.querySelectorAll('.fm-dh .fm-av,.fm-dh b').forEach(x => x.onclick = () => window.__fmx.profile(p.by));
-                const send = () => { const t = $('pCin').value.trim(); if (!t) return; const dd = D(), pp = dd.posts.find(x => x.id === id); pp.comments.push({ id: uid(), by: { t: 'me', id: 'me' }, name: myAcct(dd).nick, text: t, ts: Date.now() }); S(dd); draw(); replyTo(id, t); };
+                b.querySelectorAll('.fm-cm').forEach((el, i) => { el.style.cursor = 'pointer'; el.onclick = () => { const cc = cm[i]; if (!cc || (cc.by && cc.by.t === 'me')) return; replyTarget = (replyTarget && replyTarget.id === cc.id) ? null : cc; const iv = $('pCin') ? $('pCin').value : ''; draw(); if ($('pCin')) { $('pCin').value = iv; $('pCin').focus(); } }; });
+                const send = () => { const t = $('pCin').value.trim(); if (!t) return; const tg = replyTarget; replyTarget = null; const dd = D(), pp = dd.posts.find(x => x.id === id); pp.comments.push({ id: uid(), by: { t: 'me', id: 'me' }, name: myAcct(dd).nick, text: (tg ? '回复 ' + tg.name + '：' : '') + t, ts: Date.now() }); S(dd); draw(); replyTo(id, t, tg); };
                 $('pCgo').onclick = send; $('pCin').onkeydown = (e) => { if (e.key === 'Enter') send(); };
             };
             draw(); b._draw = draw; b.__fm = id;
@@ -203,12 +205,34 @@
         if (c && c.forum && API_KEY && Math.random() < .9) { try { const t = oneLine(await callPersona(c.id, '我在论坛（用户名' + myAcct(d).nick + '）发了一条帖子：「' + (p.title ? p.title + '。' : '') + p.text + '」。你刷到了，请以角色本人的口吻评论一句：口语、有你的语气、有感情，像对象那样，不超过40字。只输出评论。', 1.0)); if (t) out.push({ id: uid(), by: { t: 'char', id: c.id }, name: c.forum.nick, text: t, ts: now + 9000, showAt: now + rnd(8, 25) * 1000 }); charLike = true; } catch (e) {} }
         const dd = D(), pp = dd.posts.find(x => x.id === postId); if (!pp) return; pp.comments = pp.comments.concat(out); pp.likeN = (pp.likeN || 0) + rnd(1, 9); S(dd); schedulePoll(); try { addIntimacy(cid(), 1); } catch (e) {}
     }
-    async function replyTo(postId, text) {
+    // 评论区回复：把「帖子 + 已有评论 + 我这句话」都交给对方，保证回得上话
+    async function replyTo(postId, text, target) {
         const d = D(), p = d.posts.find(x => x.id === postId); if (!p) return; const now = Date.now(), out = [];
-        const c = getChar(cid());
-        if (p.by.t === 'char' && c && p.by.id === c.id && API_KEY) { try { const t = oneLine(await callPersona(c.id, '这是你在论坛发的帖子：「' + (p.title ? p.title + '。' : '') + p.text + '」。我评论说：「' + text + '」。请你以角色本人的口吻回复我一句，像在评论区和对象互动，口语、俏皮或温柔，不超过40字。只输出回复。', 1.0)); if (t) out.push({ id: uid(), by: { t: 'char', id: c.id }, name: c.forum ? c.forum.nick : c.name, text: '回复 ' + myAcct(d).nick + '：' + t, ts: now, showAt: now + rnd(5, 18) * 1000 }); } catch (e) {} }
-        else if (Math.random() < .55) { const n = pick(d.npcs); out.push({ id: uid(), by: { t: 'npc', id: n.id }, name: n.nick, text: pick(['哈哈哈同感', '确实！', '我也这么觉得', '+1', '懂你']), ts: now, showAt: now + rnd(8, 40) * 1000 }); }
-        if (!out.length) return; const dd = D(), pp = dd.posts.find(x => x.id === postId); pp.comments = pp.comments.concat(out); S(dd); schedulePoll();
+        const c = getChar(cid()), me = myAcct(d), pa = acct(p.by, d);
+        const thread = p.comments.filter(vis).sort((x, y) => x.ts - y.ts).slice(-10).map(x => x.name + '：' + x.text).join('\n');
+        const ctx = '【帖子】作者「' + pa.nick + '」：' + (p.title ? '《' + p.title + '》' : '') + p.text.slice(0, 220) + (thread ? '\n【评论区（最新在最后）】\n' + thread : '') + '\n';
+        const toWhom = target ? '，这是在回复「' + target.name + '」的评论「' + String(target.text).replace(/^回复 [^：]*：/, '').slice(0, 60) + '」' : '';
+        const charIn = c && c.forum && ((p.by.t === 'char' && p.by.id === c.id) || (target && target.by && target.by.t === 'char' && target.by.id === c.id) || (!target && p.comments.some(x => x.by && x.by.t === 'char' && x.by.id === c.id)));
+        if (charIn && API_KEY) {
+            try {
+                const t = oneLine(await callPersona(c.id, '你在论坛（类似小红书）上，账号「' + (c.forum.nick || c.name) + '」。\n' + ctx + '我（账号「' + me.nick + '」）刚在评论区说：「' + text + '」' + toWhom + '。请你以角色本人的口吻，紧扣我这句话和帖子内容回复我一句，像在评论区和对象互动，口语、有感情，不超过40字，不要答非所问。只输出回复。', 1.0));
+                if (t) out.push({ id: uid(), by: { t: 'char', id: c.id }, name: c.forum.nick || c.name, text: '回复 ' + me.nick + '：' + t.replace(/^回复[^：:]*[：:]/, ''), ts: now, showAt: now + rnd(5, 18) * 1000 });
+            } catch (e) { }
+        } else if (!(target && target.by && target.by.t === 'char')) {
+            // 路人网友：帖子作者是路人 → 作者回；点了某个路人的评论 → 那个路人回；否则偶尔有人接话
+            let npc = null;
+            if (target && target.by && target.by.t === 'npc') npc = d.npcs.find(n => n.id === target.by.id);
+            else if (p.by.t === 'npc') npc = d.npcs.find(n => n.id === p.by.id);
+            else if (Math.random() < .6) npc = pick(d.npcs);
+            if (npc) {
+                let t = '';
+                if (API_KEY) { try { const o = parseJSONLoose(await chatCompletion([{ role: 'system', content: NPCsys }, { role: 'user', content: ctx + '我（「' + me.nick + '」）在评论区说：「' + text + '」' + toWhom + '。请让网友「' + npc.nick + '」（' + (npc.bio || '普通网友') + '）回复我：必须紧扣我这句话和帖子内容具体回应，口吻像真人，6~30 字，不要“哈哈同感/确实/+1”这种泛泛的话。输出 JSON：{"text":"回复内容"}' }], 1.0)); t = o && o.text ? String(o.text) : ''; } catch (e) { } }
+                t = oneLine(t || '').replace(/^回复[^：:]*[：:]/, '').slice(0, 60);
+                if (!t && !API_KEY && Math.random() < .55) t = pick(['哈哈哈同感', '确实！', '我也这么觉得', '+1', '懂你']);
+                if (t) out.push({ id: uid(), by: { t: 'npc', id: npc.id }, name: npc.nick, text: '回复 ' + me.nick + '：' + t, ts: now, showAt: now + rnd(8, 30) * 1000 });
+            }
+        }
+        if (!out.length) return; const dd = D(), pp = dd.posts.find(x => x.id === postId); if (!pp) return; pp.comments = pp.comments.concat(out); S(dd); schedulePoll();
     }
     let poll = null;
     function schedulePoll() { if (poll) return; poll = setInterval(() => { try { const d = D(), now = Date.now(); let pending = false; d.posts.forEach(p => p.comments.forEach(c => { if (c.showAt && c.showAt > now) pending = true; else if (c.showAt && !c.shown) { c.shown = true; if (c.by && c.by.t === 'char') { const ch = getChar(c.by.id); if (ch) showBanner(ch, '在广场评论了你：' + c.text.slice(0, 26)); } } })); S(d); redraw(); if (!pending) { clearInterval(poll); poll = null; } } catch (e) { clearInterval(poll); poll = null; } }, 3000); }
@@ -232,6 +256,19 @@
         }); dd.posts = dd.posts.slice(0, 120); S(dd); render();
     }
 
+    // 给一条帖子生成贴合内容的网友评论（异步补上；失败就补两条万能句，保证不空）
+    async function npcCommentsFor(postId) {
+        let list = [];
+        try {
+            const d = D(), p = d.posts.find(x => x.id === postId); if (!p) return;
+            const t = await chatCompletion([{ role: 'system', content: NPCsys }, { role: 'user', content: '有人发了一条帖子：「' + (p.title ? p.title + '。' : '') + p.text + '」。请生成 2 条不同网友的评论，口吻各异、像真人，每条 6~30 字，必须针对帖子里的具体内容回应，不要万能句。可以用这些昵称：' + d.npcs.map(n => n.nick).join('、') + '。输出 JSON：{"comments":[{"nick":"昵称","text":"评论"}]}' }], 1.0);
+            const o = parseJSONLoose(t); if (o && Array.isArray(o.comments)) list = o.comments.slice(0, 3).filter(c => c && c.text);
+        } catch (e) { }
+        const dd = D(), pp = dd.posts.find(x => x.id === postId); if (!pp) return;
+        if (!list.length) list = dd.npcs.slice().sort(() => Math.random() - .5).slice(0, 2).map(n => ({ nick: n.nick, text: pick(CMT0) }));
+        list.forEach((c, i) => { const n = dd.npcs.find(x => x.nick === c.nick) || pick(dd.npcs); pp.comments.push({ id: uid(), by: { t: 'npc', id: n.id }, name: n.nick, text: String(c.text).slice(0, 60), ts: Date.now() + i * 1000 }); });
+        S(dd); try { redraw(); } catch (e) { }
+    }
     // ---------- TA 发帖 / 推荐 / 分享 ----------
     async function charPost(charId, auto, atTs) {
         const c = getChar(charId); if (!c || !API_KEY) return false; if (!c.forum) return false;
@@ -241,7 +278,8 @@
             const o = parseJSONLoose(t); if (!o || !o.text) return false;
             const d = D(), p = { id: uid(), by: { t: 'char', id: charId }, title: String(o.title || '').slice(0, 24), text: String(o.text).slice(0, 400), tags: (o.tags || []).slice(0, 3), ts: atTs || Date.now(), likeN: rnd(20, 400), liked: false, comments: [], g: rnd(0, 5) };
             const names = d.npcs.slice().sort(() => Math.random() - .5).slice(0, 2); names.forEach((n, i) => p.comments.push({ id: uid(), by: { t: 'npc', id: n.id }, name: n.nick, text: pick(CMT0), ts: p.ts + (i + 1) * 60000 }));
-            d.posts.unshift(p); S(d); if (auto) showBanner(c, '发了一条新帖子：' + (p.title || p.text).slice(0, 20)); try { addFeed(charId, '在广场发了帖子：' + (p.title || p.text.slice(0, 20)), '论坛'); } catch (e) {} return p;
+            if (API_KEY) p.comments = [];   // 有接口就让网友按帖子内容写评论，不用万能句
+            d.posts.unshift(p); S(d); if (API_KEY) npcCommentsFor(p.id); if (auto) showBanner(c, '发了一条新帖子：' + (p.title || p.text).slice(0, 20)); try { addFeed(charId, '在广场发了帖子：' + (p.title || p.text.slice(0, 20)), '论坛'); } catch (e) {} return p;
         } catch (e) { return false; }
     }
     async function charRecommend() {
