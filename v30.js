@@ -90,7 +90,7 @@
             out += t.sel + '{' + bg + 'color:' + tx + ' !important;' + (r != null ? 'border-radius:' + r + 'px !important;' : '') + '}\n';
             if (t.ic) {
                 out += t.sel + ' .mc-ic{background:color-mix(in srgb,' + tx + ' 16%,transparent) !important;}\n';
-                const ic = Array.from(String(o.ic || '')).slice(0, 3).join('');
+                const ic = (k === 'location') ? Array.from(String(o.ic || '')).slice(0, 3).join('') : '';
                 if (ic) out += t.sel + ' .mc-ic{font-size:0 !important;}\n' + t.sel + ' .mc-ic::before{content:"' + cssStr(ic) + '";font-size:19px;line-height:1;color:' + tx + ';}\n';
             }
         });
@@ -110,9 +110,11 @@
     }
     function preview() {
         const box = $('csPreview'); if (!box) return;
-        const h = { transfer: '<div class="msg-card card-transfer"><span class="mc-ic"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.500h13l-3-3M19 15.500H6l3 3"/></svg></span><div class="mc-body"><div class="mc-t1">¥88.00</div><div class="mc-t2">转账</div></div></div>',
-            redpacket: '<div class="msg-card card-redpacket"><span class="mc-ic"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.500" width="14" height="17" rx="2"/><path d="M5 9c4 3 10 3 14 0"/><circle cx="12" cy="11.500" r="1.500"/></svg></span><div class="mc-body"><div class="mc-t1">恭喜发财，大吉大利</div><div class="mc-t2">领取红包</div></div></div>',
-            location: '<div class="msg-card card-location"><span class="mc-ic">(・∀・)</span><div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">星光广场 3 号街</div></div></div>',
+        // 图标一律走 LI()（带 class="ln" 的线条样式）：以前这里手写 <svg class="li">，线条图标没套上「只描边不填充」的样式，预览里会变成一团黑色实心
+        const ic = (n) => '<span class="mc-ic">' + (window.LI ? LI(n) : '') + '</span>';
+        const h = { transfer: '<div class="msg-card card-transfer">' + ic('transfer') + '<div class="mc-body"><div class="mc-t1">¥88.00</div><div class="mc-t2">转账</div></div></div>',
+            redpacket: '<div class="msg-card card-redpacket">' + ic('redpacket') + '<div class="mc-body"><div class="mc-t1">恭喜发财，大吉大利</div><div class="mc-t2">领取红包</div></div></div>',
+            location: '<div class="msg-card card-location">' + ic('pin') + '<div class="mc-body"><div class="mc-t1">我的位置</div><div class="mc-t2">星光广场 3 号街</div></div></div>',
             voice: '<div class="user-message" style="display:flex;justify-content:flex-end"><div class="bubble card-voice"><span class="voice-wave"><i></i><i></i><i></i><i></i></span> 5"</div></div>' };
         box.innerHTML = h[curT];
     }
@@ -122,7 +124,8 @@
         set('csType', curT); set('csStyle', STYLES.indexOf(o.style) >= 0 ? o.style : 'default');
         set('csC1', okColor(o.c1) || t.c1); set('csC2', okColor(o.c2) || t.c2); set('csTx', okColor(o.tx) || t.tx);
         set('csIc', o.ic || ''); const r = (o.r == null || !isFinite(+o.r)) ? 14 : +o.r; set('csR', r); const rv = $('csRV'); if (rv) rv.textContent = r;
-        const icRow = $('csIcRow'); if (icRow) icRow.style.display = t.ic ? '' : 'none';
+        const icRow = $('csIcRow'); if (icRow) icRow.style.display = (curT === 'location') ? '' : 'none';
+        try { document.dispatchEvent(new CustomEvent('cs-filled', { detail: curT })); } catch (e) { }
         preview();
     }
     function readForm(forceStyle) {
@@ -153,4 +156,5 @@
         if (sa) new MutationObserver(() => { if (!sa.classList.contains('hidden')) { renderPresets(); const t = $('taBuyModeSel'); if (t) t.value = store.getItem('taBuyMode') === 'chat' ? 'chat' : 'card'; fill(); } }).observe(sa, { attributes: true, attributeFilter: ['class'] });
     }
     init();
+    window.xsjCardPreview = preview;
 })();

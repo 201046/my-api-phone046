@@ -1609,7 +1609,7 @@ async function maybeSummarize(charId) {
         const chunk = hist.slice(upTo, target).filter(m => m.role === 'user' || m.role === 'assistant').map(m => (m.role === 'user' ? '我' : c.name) + '：' + String(m.content)).join('\n');
         const text = await chatCompletion([
             { role: 'system', content: '你是对话记忆整理助手。' },
-            { role: 'user', content: '已有的长期记忆：\n' + (mem.text || '（无）') + '\n\n新的聊天记录：\n' + chunk + '\n\n请把已有记忆和新聊天里值得长期记住的内容合并成一份新的记忆，用第三人称简洁记录：重要事件、我们之间的约定与关系变化、我透露的个人信息和喜好、TA的承诺与情绪变化。不超过400字，直接输出记忆内容，不要加标题。' }
+            { role: 'user', content: '已有的长期记忆：\n' + (mem.text || '（无）') + '\n\n新的聊天记录：\n' + chunk + '\n\n请把已有记忆和新聊天里值得长期记住的内容合并成一份新的记忆，用第三人称简洁记录：重要事件、我们之间的约定与关系变化、我透露的个人信息和喜好、TA的承诺与情绪变化。不超过400字，直接输出记忆内容，不要加标题。' + memGuardText(c) }
         ], 0.5);
         const chars = getChars(), cc = chars.find(x => x.id === charId);
         if (cc && String(text).trim()) { cc.memory = { text: String(text).trim().slice(0, 800), upTo: target, ts: Date.now() }; saveChars(chars); }
@@ -1942,14 +1942,16 @@ on('autoCharPostBtn', 'click', async () => {
     btn.textContent = 'TA正在思考...';
     try {
         const c = getChar(charId);
-        const reply = await askAI("请以你的角色身份，发一条朋友圈动态。内容要符合你的性格。直接输出动态内容即可。", true, charId);
-        const moments = getMoments();
+        const reply = await askAI("请以你的角色身份，发一条朋友圈动态。内容要符合你的性格和人设身份。直接输出动态内容即可。" + (window.postImgHint ? postImgHint() : ''), true, charId);
+        const sp = window.XPostImg ? XPostImg.split(reply) : { text: reply, gen: '' };
+        const moments = getMoments(), mid = 'm_' + Date.now();
         moments.unshift({
-            id: 'm_' + Date.now(), author: charId, authorName: c.name, authorAvatar: c.avatarData || null,
-            text: reply, image: null, ts: Date.now(), likes: [], comments: []
+            id: mid, author: charId, authorName: c.name, authorAvatar: c.avatarData || null,
+            text: sp.text, image: null, gen: sp.gen || undefined, ts: Date.now(), likes: [], comments: []
         });
         saveMoments(moments);
         renderMomentsFeed();
+        if (sp.gen && window.XPostImg) XPostImg.runMoment(mid, charId, sp.gen);
     } catch (error) { uiAlert('出错了：' + error.message); }
     btn.textContent = '让TA自己发一条动态';
 });
@@ -1964,7 +1966,7 @@ function renderMomentsFeed() {
     const orphanTip = orphans ? '<div class="moment-orphan"><span>有 ' + orphans + ' 条动态来自已删除的角色</span><button class="btn-small" data-mclean="1">一键清理</button></div>' : '';
     if (!moments.length) { box.innerHTML = orphanTip + '<p class="empty-tip">还没有朋友圈动态，发一条试试</p>'; return; }
     box.innerHTML = orphanTip + moments.map(m => {
-        const imgHTML = m.image ? '<img src="' + m.image + '" style="width:100%;border-radius:10px;margin-top:8px;">' : '';
+        const imgHTML = (window.XPostImg && (m.gen || m.imageUrl)) ? XPostImg.momentPic(m) : (m.image ? '<img src="' + m.image + '" style="width:100%;border-radius:10px;margin-top:8px;">' : '');
         const avatar = m.authorAvatar ? '<img src="' + m.authorAvatar + '" style="width:100%;height:100%;object-fit:cover;">' : DEFAV();
         const timeAgo = agoText(m.ts);
         const likeHTML = m.likes.length ? '<div class="moment-likes">♡ ' + m.likes.map(n => escapeHtml(n)).join('、') + '</div>' : '';
@@ -3313,7 +3315,7 @@ function timeSenseText(c) {
         if (t) parts.push('你们在一起的第 ' + Math.max(1, Math.round((Date.now() - new Date(t.date + 'T00:00:00').getTime()) / 864e5) + 1) + ' 天');
         else if (c.createdTs) parts.push('你们相识已经 ' + Math.max(1, Math.round((Date.now() - c.createdTs) / 864e5)) + ' 天');
     } catch (e) {}
-    parts.push((day === 0 || day === 6) ? '今天是周末' : '今天是工作日');
+    parts.push('今天是' + ['周日','周一','周二','周三','周四','周五','周六'][day] + '（这只是日历信息，不代表你要上班或上课；你的身份、职业、作息一律以角色设定为准）');
     if (h >= 0 && h < 5) parts.push('现在是深夜/凌晨，一般人这时候早该睡了；如果我还醒着，可以心疼、催我睡或好奇我为什么没睡');
     else if (h >= 5 && h < 7) parts.push('现在天刚亮，很早');
     const hist = c.chatHistory || [], t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -3355,7 +3357,18 @@ function contextTail(c, scene) {
     try { const vm = visibleMomentsText(c); if (vm) t += '\n【我最近发的朋友圈（你能看到）】\n' + vm + '\n（如果自然，可以聊到；你看不到的内容不要说出来）'; } catch (e) {}
     try { t += genderTail(c); } catch (e) {}
     try { if (!/^(0|false)$/.test(String(store.getItem('liveOn') || '1'))) t += varietySeed(); } catch (e) {}
+    try { if (window.linkContextFor) t += window.linkContextFor(c); } catch (e) { }
+    t += identityGuard(c);
     return t;
+}
+// 人设优先：记忆 / 聊天记录 / 日历信息 都不能改掉角色的身份（例如大学生突然说自己在上班）
+function identityGuard(c) {
+    return '\n【设定优先·身份不变】你的身份、职业 / 学业、年龄、所在城市、作息，一律以上面的角色设定为准。记忆、聊天记录、日期（工作日 / 周末）只是补充信息，不能用来改变你的身份；如果它们和设定冲突（比如设定是大学生，却出现你在上班、加班、同事之类的内容），当作没看到，按设定来；设定里没写的日常细节，要符合设定身份地编，不要自己换一种人生。';
+}
+// 总结记忆时用：给总结助手看的人设摘要 + 防串戏规则（只用来核对，不写进记忆）
+function memGuardText(c) {
+    let card = ''; try { card = buildCharacterCard(c).replace(/\s+/g, ' ').slice(0, 420); } catch (e) { }
+    return '\n\n【防串戏规则】只记录聊天里「明确发生过」的事，不要推断、不要脑补、不要补全细节；不要新增或改动角色的身份、职业、学业、年龄、住处等设定。若聊天里角色的某句话和下面的角色设定冲突（例如设定是大学生却说自己在上班），那是误说，不要记进记忆。角色设定摘要（仅供核对，不要抄进记忆）：' + card;
 }
 function personaSystem(c) {
     let s = buildCharacterCard(c);
@@ -3581,7 +3594,7 @@ async function generateDiary(charId, force) {
     if (mcpTab === 'diary') renderDiary();
     try {
         const m = getMood(c);
-        const text = await callPersona(charId, timeContext() + '\n写今天的日记，70-150字。输出JSON：{"mood":"心情","diary":"日记","whisper":"悄悄话"}', 0.95);
+        const text = await callPersona(charId, timeContext() + '\n写今天的日记，70-150字。日记里的小事必须符合你的人设身份与作息（设定是学生就写上课、自习、社团、食堂这类，设定里没有的身份——比如上班、加班、同事——一律不要写），不要编造我们之间没发生过的事。输出JSON：{"mood":"心情","diary":"日记","whisper":"悄悄话"}', 0.95);
         const j = parseJSONLoose(text);
         const entry = j && j.diary ? { date: today, mood: j.mood || moodLabel(m), text: String(j.diary), whisper: String(j.whisper || ''), ts: Date.now() }
             : { date: today, mood: moodLabel(m), text: oneLine(text), whisper: '', ts: Date.now() };

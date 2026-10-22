@@ -172,7 +172,7 @@
                 const d = D(), p = d.posts.find(x => x.id === id); if (!p) return; const a = acct(p.by, d), fol = d.follows.indexOf(key(p.by)) >= 0, g = GR[(p.g || 0) % GR.length];
                 const cm = p.comments.filter(vis).sort((x, y) => x.ts - y.ts);
                 b.innerHTML = '<div class="fm-dh">' + avHtml(a, 38) + '<div><b>' + esc(a.nick) + '</b><small>@' + esc(a.handle) + '</small></div>' + (a.self ? '' : a.char ? '<i class="fm-tag">TA</i>' : '<button class="fm-fol' + (fol ? ' on' : '') + '" id="pFol">' + (fol ? '已关注' : '关注') + '</button>') + '</div>'
-                    + (p.img ? '<img class="fm-dimg" src="' + p.img + '">' : '<div class="fm-dcover" style="background:linear-gradient(150deg,' + g[0] + ',' + g[1] + ')">' + esc((p.title || p.text).slice(0, 36)) + '</div>')
+                    + (p.img ? '<img class="fm-dimg" src="' + p.img + '">' : '<div class="fm-dcover" style="background:linear-gradient(150deg,' + g[0] + ',' + g[1] + ')">' + esc((p.title || p.text).slice(0, 36)) + '</div>') + (window.XPostImg && p.gen ? XPostImg.forumPic(p) : '')
                     + (p.title ? '<h3 class="fm-dt">' + esc(p.title) + '</h3>' : '') + '<p class="fm-dx">' + esc(p.text).replace(/\n/g, '<br>') + '</p>' + (p.tags && p.tags.length ? '<div class="fm-tags">' + p.tags.map(t => '<span>#' + esc(t) + '</span>').join('') + '</div>' : '') + '<small class="fm-time">' + agoText(p.ts) + '</small>'
                     + '<div class="fm-act"><button id="pLike" class="' + (p.liked ? 'on' : '') + '">' + svg('heart', 18) + ' ' + num((p.likeN || 0) + (p.liked ? 1 : 0)) + '</button><button id="pShare">' + svg('send', 18) + ' 分享</button>' + (a.self ? '<button id="pDel">删除</button>' : '') + '</div>'
                     + '<div class="stg-sub">评论 ' + cm.length + '</div>' + (cm.length ? cm.map(c => '<div class="fm-cm"><span class="fm-cmn">' + esc(c.name) + (c.by && c.by.t === 'char' ? ' <i class="fm-tag">TA</i>' : c.by && c.by.t === 'me' ? ' <i class="fm-tag me">我</i>' : '') + '</span><p>' + esc(c.text) + '</p></div>').join('') : '<div class="stg-empty" style="padding:10px">还没有评论，来说第一句吧</div>')
@@ -274,12 +274,13 @@
         const c = getChar(charId); if (!c || !API_KEY) return false; if (!c.forum) return false;
         try {
             const f = c.forum, h = atTs ? new Date(atTs).getHours() : new Date().getHours();
-            const t = await callPersona(charId, '你在论坛（类似小红书）上的账号叫「' + f.nick + '」，简介「' + (f.bio || '') + '」，常发话题：' + ((f.tags || []).join('、') || '日常') + '。请你以角色本人的身份发一条帖子，这条是' + h + '点发的，要贴合那个时间你可能在做的事和心情。可以是你自己的生活、想法、心得、小发现，口语、有你的语气和细节；不要编造和我共同经历过但其实没发生的事；不要提自己是 AI。只输出 JSON：{"title":"标题（≤16字）","text":"正文 40~140 字","tags":["话题1","话题2"]}', 1.0);
+            const t = await callPersona(charId, '你在论坛（类似小红书）上的账号叫「' + f.nick + '」，简介「' + (f.bio || '') + '」，常发话题：' + ((f.tags || []).join('、') || '日常') + '。请你以角色本人的身份发一条帖子，这条是' + h + '点发的，要贴合那个时间你可能在做的事和心情。可以是你自己的生活、想法、心得、小发现，口语、有你的语气和细节；不要编造和我共同经历过但其实没发生的事；不要提自己是 AI。只输出 JSON：{"title":"标题（≤16字）","text":"正文 40~140 字","tags":["话题1","话题2"]' + (window.postImgHint && postImgOn() ? ',"img":"配图的画面描述（具体写清楚拍的是什么，30字内；这条不适合配图就写空字符串）"' : '') + '}', 1.0);
             const o = parseJSONLoose(t); if (!o || !o.text) return false;
             const d = D(), p = { id: uid(), by: { t: 'char', id: charId }, title: String(o.title || '').slice(0, 24), text: String(o.text).slice(0, 400), tags: (o.tags || []).slice(0, 3), ts: atTs || Date.now(), likeN: rnd(20, 400), liked: false, comments: [], g: rnd(0, 5) };
+            if (o.img && String(o.img).trim() && window.postImgOn && postImgOn()) p.gen = String(o.img).trim().slice(0, 80);
             const names = d.npcs.slice().sort(() => Math.random() - .5).slice(0, 2); names.forEach((n, i) => p.comments.push({ id: uid(), by: { t: 'npc', id: n.id }, name: n.nick, text: pick(CMT0), ts: p.ts + (i + 1) * 60000 }));
             if (API_KEY) p.comments = [];   // 有接口就让网友按帖子内容写评论，不用万能句
-            d.posts.unshift(p); S(d); if (API_KEY) npcCommentsFor(p.id); if (auto) showBanner(c, '发了一条新帖子：' + (p.title || p.text).slice(0, 20)); try { addFeed(charId, '在广场发了帖子：' + (p.title || p.text.slice(0, 20)), '论坛'); } catch (e) {} return p;
+            d.posts.unshift(p); S(d); if (p.gen && window.XPostImg) XPostImg.runForum(p.id, charId); if (API_KEY) npcCommentsFor(p.id); if (auto) showBanner(c, '发了一条新帖子：' + (p.title || p.text).slice(0, 20)); try { addFeed(charId, '在广场发了帖子：' + (p.title || p.text.slice(0, 20)), '论坛'); } catch (e) {} return p;
         } catch (e) { return false; }
     }
     async function charRecommend() {
@@ -303,7 +304,7 @@
     // =====================================================================
     //  TA 自己发（论坛 + 朋友圈）：打开网页时按节奏发，离开一阵再回来会补上这段时间发的
     // =====================================================================
-    function momentsPost(c, text, ts) { const ms = getMoments(); ms.unshift({ id: 'm_' + ts + Math.random().toString(36).slice(2, 4), author: c.id, authorName: c.name, authorAvatar: c.avatarData || null, text, image: null, ts, likes: [], comments: [] }); saveMoments(ms); if ($('wechatTabMoments') && !$('wechatTabMoments').classList.contains('hidden')) try { renderMomentsFeed(); } catch (e) {} }
+    function momentsPost(c, text, ts, gen) { const ms = getMoments(), mid = 'm_' + ts + Math.random().toString(36).slice(2, 4); ms.unshift({ id: mid, author: c.id, authorName: c.name, authorAvatar: c.avatarData || null, text, image: null, gen: gen || undefined, ts, likes: [], comments: [] }); saveMoments(ms); if (gen && window.XPostImg) XPostImg.runMoment(mid, c.id, gen); if ($('wechatTabMoments') && !$('wechatTabMoments').classList.contains('hidden')) try { renderMomentsFeed(); } catch (e) {} }
     function schedTs(gap) { const now = Date.now(); let ts = now - rnd(0, Math.min(gap, 10 * 36e5)); const h = new Date(ts).getHours(); if (h < 8 || h >= 24) ts = now; return Math.min(ts, now); }
     async function autoTick() {
         if (!API_KEY) return; const hr = new Date().getHours(); if (hr < 8 && hr >= 1) return; const now = Date.now();
@@ -315,8 +316,9 @@
                 if (!ch.nextMomentAt) { const cs = getChars(), x = cs.find(y => y.id === ch.id); x.nextMomentAt = Math.max(now, last) + (last ? rnd(6, 16) : rnd(1, 3)) * 36e5; saveChars(cs); if (last) continue; }
                 else if (now >= ch.nextMomentAt) {
                     const ts = schedTs(now - Math.max(last, ch.nextMomentAt - 20 * 36e5)), h = new Date(ts).getHours();
-                    try { const t = oneLine(await callPersona(ch.id, '现在你想发一条朋友圈。这条是' + h + '点发的，请贴合那个时间你可能在做的事和心情：吃饭、通勤、工作、发呆、看到的小东西、想起的事都行。要求：像真人发朋友圈，口语、有生活细节和你的语气，15~60 字；不要编造和我共同经历过但其实没发生的事；不要提自己是 AI；不要加引号。只输出正文。', 1.0));
-                        if (t) { momentsPost(ch, t, ts); if (now - ts < 3 * 36e5) showBanner(ch, '发了一条朋友圈：' + t.slice(0, 22)); } } catch (e) {}
+                    try { const t0 = oneLine(await callPersona(ch.id, '现在你想发一条朋友圈。这条是' + h + '点发的，请贴合那个时间你可能在做的事和心情：吃饭、上课 / 上班（按你自己的身份）、通勤、发呆、看到的小东西、想起的事都行，但你的身份和作息必须符合角色设定，设定里没有的身份不要自己编。要求：像真人发朋友圈，口语、有生活细节和你的语气，15~60 字；不要编造和我共同经历过但其实没发生的事；不要提自己是 AI；不要加引号。只输出正文。' + (window.postImgHint ? postImgHint() : ''), 1.0));
+                        const sp = window.XPostImg ? XPostImg.split(t0) : { text: t0, gen: '' }, t = sp.text || (sp.gen ? '' : t0);
+                        if (t || sp.gen) { momentsPost(ch, t, ts, sp.gen); if (now - ts < 3 * 36e5) showBanner(ch, '发了一条朋友圈：' + t.slice(0, 22)); } } catch (e) {}
                     const cs = getChars(), x = cs.find(y => y.id === ch.id); if (x) { x.nextMomentAt = now + rnd(8, 20) * 36e5; saveChars(cs); }
                 }
             }

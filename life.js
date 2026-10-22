@@ -96,7 +96,7 @@
                 b.innerHTML = '<h3 class="stg-h">' + (today ? '今天的日记' : '让' + esc(name()) + '写今天的日记') + '</h3>' + (today ? paper(today) : '<div class="stg-btns"><button id="dyGo">' + LI('pencil', 16) + ' 开始写</button></div>') + '<div class="stg-sub">往日</div>' + (ds.filter(x => x.date !== todayStr()).slice(0, 6).map(paper).join('') || '<div class="stg-empty">还没有往日的日记</div>');
                 if ($('dyGo')) $('dyGo').onclick = async () => {
                     $('dyGo').disabled = true; $('dyGo').textContent = name() + ' 在写…';
-                    const r = await ai('请以角色身份写一篇今天的日记，第一人称，120字以内，要有今天具体发生的小事和对我的想念，语气符合你的性格。直接输出正文，不要标题。', 1.0);
+                    const r = await ai('请以角色身份写一篇今天的日记，第一人称，120字以内，要有今天具体发生的小事和对我的想念，语气符合你的性格。小事必须符合你的人设身份与作息（设定是学生就写上课、自习、社团、食堂这类；设定里没有的身份——上班、加班、同事——一律不要写），不要编造我们之间没发生过的事。直接输出正文，不要标题。', 1.0);
                     if (!r) { $('dyGo').disabled = false; $('dyGo').innerHTML = LI('pencil', 16) + ' 开始写'; return; }
                     lifeUpdate(cid(), (L) => { L.diary = L.diary || []; L.diary.push({ id: lifeId(), ts: Date.now(), date: todayStr(), text: r.trim() }); }); addLog('diary', '日记', r.trim().slice(0, 40) + '…'); addIntimacy(cid(), 2); draw();
                 };

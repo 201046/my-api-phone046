@@ -181,7 +181,7 @@
             if (chunk.length > 3600) chunk = chunk.slice(0, 3600);
             const out = await chatCompletion([
                 { role: 'system', content: '你是对话记忆整理助手，只输出整理结果本身，不要解释。' },
-                { role: 'user', content: '下面是「我」和' + c.name + '的一段' + (md === 'off' ? '线下面对面相处（小说式叙述）的记录' : md === 'on' ? '线上手机聊天记录' : '聊天记录') + (range ? '（' + range + '）' : '') + '。请整理成一条「近期记忆」：第三人称，100字以内，只记以后值得想起来的内容——发生了什么事、约定与承诺、情绪和关系的变化、我透露的个人信息与喜好、' + c.name + '说过的重要的话。寒暄闲聊不要记。如果这段几乎没有值得记的内容，只输出一个字：无\n\n聊天记录：\n' + chunk }
+                { role: 'user', content: '下面是「我」和' + c.name + '的一段' + (md === 'off' ? '线下面对面相处（小说式叙述）的记录' : md === 'on' ? '线上手机聊天记录' : '聊天记录') + (range ? '（' + range + '）' : '') + '。请整理成一条「近期记忆」：第三人称，100字以内，只记以后值得想起来的内容——发生了什么事、约定与承诺、情绪和关系的变化、我透露的个人信息与喜好、' + c.name + '说过的重要的话。寒暄闲聊不要记。如果这段几乎没有值得记的内容，只输出一个字：无' + (window.memGuardText ? memGuardText(c) : '') + '\n\n聊天记录：\n' + chunk }
             ], 0.4);
             let t = String(out || '').replace(/^[\s\S]*?近期记忆[:：]\s*/, '').replace(/\s+/g, ' ').trim();
             if (!t || /^无[。.!！]?$/.test(t)) return { range: range, text: '' };
@@ -197,7 +197,7 @@
             try {
                 text = String(await chatCompletion([
                     { role: 'system', content: '你是对话记忆整理助手，只输出整理结果本身。' },
-                    { role: 'user', content: '已有的长期记忆：\n' + ((c.memory && c.memory[field]) || '（无）') + '\n\n要并进去的较早的记忆：\n' + old.map((x) => '- ' + (x.range || fmt(x.ts)) + '：' + x.text).join('\n') + '\n\n请合并成一份新的长期记忆：第三人称，条理清楚，保留重要事件、约定与承诺、关系变化、我的个人信息和喜好，去重，不超过900字。只输出记忆内容。' }
+                    { role: 'user', content: '已有的长期记忆：\n' + ((c.memory && c.memory[field]) || '（无）') + '\n\n要并进去的较早的记忆：\n' + old.map((x) => '- ' + (x.range || fmt(x.ts)) + '：' + x.text).join('\n') + '\n\n请合并成一份新的长期记忆：第三人称，条理清楚，保留重要事件、约定与承诺、关系变化、我的个人信息和喜好，去重，不超过900字。只输出记忆内容。如果已有的长期记忆里有和角色设定冲突的身份 / 职业说法（例如设定是大学生却写成上班），把它改回设定，不要保留。' + (window.memGuardText ? memGuardText(c) : '') }
                 ], 0.4) || '').trim();
             } catch (e) { text = ''; }
             if (!text) return;
@@ -401,13 +401,8 @@
             paint();
         }
         window.openMoneySheet = openSheet;
-        function build() {
-            const anchor = $('thoughtToggle') || $('chatSplitToggle'); if (!anchor || $('mcRow')) return;
-            const row = anchor.closest('.cell-item'); if (!row) return;
-            const d = document.createElement('div'); d.className = 'cell-item'; d.id = 'mcRow'; d.style.cursor = 'pointer'; d.innerHTML = '<span>转账 / 红包外观（图标 / 图片 / 颜色）</span><span class="cell-arrow">›</span>'; d.onclick = openSheet;
-            const after = (anchor.id === 'thoughtToggle' && row.nextElementSibling) ? row.nextElementSibling : row; after.parentNode.insertBefore(d, after.nextSibling);
-        }
-        build(); const sa = $('settingsApp'); if (sa) new MutationObserver(build).observe(sa, { attributes: true, attributeFilter: ['class'] });
+        // v4.2：「转账 / 红包外观」不再单独占一行设置，图标（图案 / 文字 / 图片）并进了「卡片美化」里（v42.js），这里只把接口露出去
+        window.XMoneyCfg = { PATHS: PATHS, DEF: DEF, cfg: cfg, save: save, apply: apply, iconHtml: iconHtml };
         new MutationObserver(() => apply()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     })();
 })();

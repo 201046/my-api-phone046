@@ -1,0 +1,24 @@
+/* v4.2 —— 生图「重画」按钮 / 朋友圈与广场的配图 / 卡片美化里的图标面板 / 链接解读设置 */
+.gen-rr{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:3px 10px;border-radius:999px;border:.5px solid rgba(127,127,127,.35);background:rgba(255,255,255,.55);color:inherit;font-size:11px;line-height:1.4;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gen-rr .ln{width:12px;height:12px}
+.gen-img .gen-rr{margin:4px 0 2px 4px}
+.gen-card .gen-rr{background:rgba(255,255,255,.7);color:#444}
+.moment-pic{position:relative;margin-top:8px}
+.moment-pic img{width:100%;border-radius:10px;display:block;margin:0;background:rgba(127,127,127,.15);min-height:80px}
+.moment-pic .bubble.gen-card{max-width:none;width:100%;box-sizing:border-box;padding:22px 14px}
+.moment-pic .gen-rr{margin-top:6px}
+.fm-dpic .gen-rr{margin:8px 0 0}
+.fm-dpic .bubble.gen-card{max-width:none;width:100%;box-sizing:border-box;padding:30px 14px;border-radius:12px}
+.fm-dpic img{width:100%;display:block;border-radius:12px}
+/* 卡片美化 · 图标面板 */
+#csIconBox{padding:4px 16px 12px}
+#csIconBox h5{margin:10px 0 6px;font-size:13px;font-weight:600;opacity:.8}
+#csIconBox .mc-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 8px}
+#csIconBox .mc-ico{border:1px solid var(--border-color,rgba(128,128,128,.25));background:none;color:inherit;border-radius:12px;padding:7px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+#csIconBox .mc-ico .ln{font-size:22px}
+#csIconBox .mc-ico small{font-size:10px;opacity:.7;white-space:nowrap}
+#csIconBox .mc-ico.on{border-color:var(--theme-color,#e8a0b8);background:color-mix(in srgb,var(--theme-color,#e8a0b8) 16%,transparent)}
+#csIconBox .ci-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+#csIconBox .ci-row button{padding:6px 12px;border-radius:10px;border:.5px solid var(--border-color,#ccc);background:none;color:inherit;font-size:13px}
+#csIconBox .ci-tx{width:90px;padding:7px 8px;border-radius:10px;border:.5px solid var(--border-color,#ccc);background:var(--bg-color,#fff);color:var(--text-main,#333);font-size:14px;text-align:center}
+.xl-link-box textarea{width:100%;box-sizing:border-box}

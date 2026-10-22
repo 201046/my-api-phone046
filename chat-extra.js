@@ -132,20 +132,30 @@
 
     // ---------- 渲染 ----------
     function hue(s) { var h = 0; s = String(s); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
-    function cardHtml(desc, busyNow) {
+    function rrBtn(ts) {   // 「重画」小按钮：卡片模式没有真图，就不显示
+        if (sget('imgGenMode', 'card') === 'card' || !ts) return '';
+        return '<button type="button" class="gen-rr" data-rr="' + ts + '" title="只重画这张图，不影响文字">' + (window.LI ? LI('refresh') : '↻') + ' 重画</button>';
+    }
+    function cardHtml(desc, busyNow, failed, ts) {
         var h = hue(desc);
-        return '<div class="bubble gen-card" style="background:linear-gradient(135deg,hsl(' + h + ',75%,90%),hsl(' + ((h + 50) % 360) + ',70%,82%))"><div class="gc-ic">'+LI('camera')+'</div><div class="gc-t">' + esc(desc) + '</div><div class="gc-s">' + (busyNow ? '显影中…' : 'TA 拍的照片') + '</div></div>';
+        return '<div class="bubble gen-card" style="background:linear-gradient(135deg,hsl(' + h + ',75%,90%),hsl(' + ((h + 50) % 360) + ',70%,82%))"><div class="gc-ic">'+LI('camera')+'</div><div class="gc-t">' + esc(desc) + '</div><div class="gc-s">' + (busyNow ? '显影中…' : failed ? '没画出来' : 'TA 拍的照片') + '</div>' + (busyNow ? '' : rrBtn(ts)) + '</div>';
     }
     function genHtml(m) {
         var src = m.img || m.imgUrl;
-        if (src && !m.genFail) return '<div class="bubble gen-img"><img src="' + esc(src) + '" data-d="' + esc(m.gen) + '" onerror="ChatX.imgFail(this)"><div class="gen-cap">' + esc(clip(m.gen, 60)) + '</div></div>';
-        return cardHtml(m.gen, false);
+        if (m.rolling) return cardHtml(m.gen, true);
+        if (src && !m.genFail) return '<div class="bubble gen-img"><img src="' + esc(src) + '" data-d="' + esc(m.gen) + '" data-ts="' + esc(m.ts) + '" onerror="ChatX.imgFail(this)"><div class="gen-cap">' + esc(clip(m.gen, 60)) + '</div>' + rrBtn(m.ts) + '</div>';
+        return cardHtml(m.gen, false, !!m.genFail, m.ts);
     }
     function imgFail(img) {
         var p = img.closest('.bubble'); if (!p) return;
-        var t = document.createElement('div'); t.innerHTML = cardHtml(img.getAttribute('data-d') || '照片', false);
+        var t = document.createElement('div'); t.innerHTML = cardHtml(img.getAttribute('data-d') || '照片', false, true, +img.getAttribute('data-ts') || 0);
         p.replaceWith(t.firstChild);
     }
+    document.addEventListener('click', function (e) {   // 抢在「点气泡弹菜单」前处理
+        var b = e.target.closest && e.target.closest('.gen-rr[data-rr]'); if (!b) return;
+        e.stopPropagation(); e.preventDefault();
+        if (typeof currentChatCharId !== 'undefined' && currentChatCharId) reroll(currentChatCharId, +b.getAttribute('data-rr'));
+    }, true);
     function recalledRow(m, isUser) {
         var box = document.getElementById('chatBox'); if (!box) return null;
         var d = document.createElement('div'); d.className = 'sys-msg recalled';
@@ -216,10 +226,10 @@
         fn(m); saveChars(cs);
         if (charId === currentChatCharId && !currentGroupId) renderChatMessages();
     }
-    function compress(b64, cb) {
+    function compress(b64, cb, maxPx) {
         var img = new Image();
         img.onload = function () {
-            try { var sc = Math.min(1, 768 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); var cx = cv.getContext('2d'); try { cx.imageSmoothingQuality = 'high'; } catch (_) { } cx.drawImage(img, 0, 0, cv.width, cv.height); var d = cv.toDataURL('image/webp', 0.9); if (d.indexOf('webp') < 0) d = cv.toDataURL('image/jpeg', 0.88); cb(d); } catch (e) { cb(b64); }
+            try { var sc = Math.min(1, (maxPx || 768) / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); var cx = cv.getContext('2d'); try { cx.imageSmoothingQuality = 'high'; } catch (_) { } cx.drawImage(img, 0, 0, cv.width, cv.height); var d = cv.toDataURL('image/webp', 0.9); if (d.indexOf('webp') < 0) d = cv.toDataURL('image/jpeg', 0.88); cb(d); } catch (e) { cb(b64); }
         };
         img.onerror = function () { cb(b64); }; img.src = b64;
     }
@@ -238,26 +248,24 @@
         var bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]), arr = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], { type: m[1] || 'image/png' });
     }
-    function handleGenJson(charId, m, j) {
-        var d = j && j.data && j.data[0]; if (!d) throw new Error('empty');
-        if (d.b64_json) compress('data:image/png;base64,' + d.b64_json, function (u) { updateMsg(charId, m.ts, function (x) { x.img = u; }); });
-        else if (d.url) updateMsg(charId, m.ts, function (x) { x.imgUrl = d.url; });
-        else throw new Error('empty');
+    function toResult(j, maxPx) {   // 接口返回 → {img:dataURL} 或 {imgUrl:url}
+        var d = j && j.data && j.data[0]; if (!d) return Promise.reject(new Error('empty'));
+        if (d.b64_json) return new Promise(function (ok) { compress('data:image/png;base64,' + d.b64_json, function (u) { ok({ img: u }); }, maxPx); });
+        if (d.url) return Promise.resolve({ imgUrl: d.url });
+        return Promise.reject(new Error('empty'));
     }
-    function job(charId, m) {
-        var key = charId + ':' + m.ts; if (busy[key]) return; busy[key] = 1;
+    // 通用生图（聊天照片 / 朋友圈 / 广场都用这一个）：card 模式没有真图，返回 null；free / api 返回 {img} 或 {imgUrl}；失败会 reject
+    // seed：同一句描述想「再来一张」就换一个 seed
+    function request(charId, desc, seed, maxPx) {
+        var m = { gen: String(desc || ''), ts: seed || Date.now() };
         var mode = sget('imgGenMode', 'card'), c = (typeof getChar === 'function' && getChar(charId)) || {}, ref = (mode === 'api' && c.lookRef) || '', refMode = sget('imgGenRef', 'edits');
         if (refMode === 'off') ref = '';
+        if (mode === 'card') return Promise.resolve(null);
         var prompt = buildPrompt(charId, m, !!ref);
-        if (mode === 'free') {
-            var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=768&height=768&nologo=true&seed=' + (m.ts % 99999);
-            updateMsg(charId, m.ts, function (x) { x.imgUrl = url; });
-            return;
-        }
+        if (mode === 'free') return Promise.resolve({ imgUrl: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=768&height=768&nologo=true&seed=' + (Math.abs(m.ts) % 99999) });
         var base = String(sget('imgGenUrl', '') || '').trim().replace(/\/+$/, ''), key2 = sget('imgGenKey', '') || (typeof API_KEY !== 'undefined' ? API_KEY : '');
-        if (!base) { updateMsg(charId, m.ts, function (x) { x.genFail = true; }); return; }
+        if (!base) return Promise.reject(new Error('no-url'));
         var root = base.replace(/\/images\/(generations|edits)$/, ''), model = sget('imgGenModel', '') || 'dall-e-3';
-        var fail = function () { updateMsg(charId, m.ts, function (x) { x.genFail = true; }); };
         var plain = function (withImageField) {
             var body = { model: model, prompt: prompt, n: 1, size: '1024x1024', response_format: 'b64_json' };
             if (withImageField && ref) body.image = ref;
@@ -272,7 +280,29 @@
                 .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
         };
         var run = ref ? (refMode === 'field' ? plain(true).catch(function () { return plain(false); }) : viaEdits().catch(function () { return plain(false); })) : plain(false);
-        run.then(function (j) { handleGenJson(charId, m, j); }).catch(fail);
+        return run.then(function (j) { return toResult(j, maxPx); });
+    }
+    function seedOf(m) { return (m.ts || 0) + (m.rr || 0) * 7919; }
+    function job(charId, m) {
+        var key = charId + ':' + m.ts; if (busy[key]) return; busy[key] = 1;
+        if (sget('imgGenMode', 'card') === 'card') { delete busy[key]; return; }
+        var done = function () { delete busy[key]; };
+        request(charId, m.gen, seedOf(m)).then(function (r) {
+            done(); if (!r) return;
+            updateMsg(charId, m.ts, function (x) { delete x.genFail; delete x.img; delete x.imgUrl; if (r.img) x.img = r.img; else x.imgUrl = r.imgUrl; });
+        }).catch(function () { done(); updateMsg(charId, m.ts, function (x) { x.genFail = true; }); });
+    }
+    // 单独重 roll：只重画这一张图，不重新生成整段回复
+    function reroll(charId, ts) {
+        var c = getChar(charId), m = c && (c.chatHistory || []).find(function (x) { return x.ts === ts && x.gen; }); if (!m) return;
+        if (sget('imgGenMode', 'card') === 'card') { if (typeof uiAlert === 'function') uiAlert('现在是「卡片」模式，只有文字描述，没有真实生图。到 设置 → TA 发照片 里切到「免费在线生图」或「我自己的生图接口」就能重画啦~'); return; }
+        var key = charId + ':' + ts; if (busy[key]) return;
+        updateMsg(charId, ts, function (x) { x.rr = (x.rr || 0) + 1; delete x.img; delete x.imgUrl; delete x.genFail; x.rolling = 1; });
+        var m2 = getChar(charId).chatHistory.find(function (x) { return x.ts === ts && x.gen; }); busy[key] = 1;
+        request(charId, m2.gen, seedOf(m2)).then(function (r) {
+            delete busy[key];
+            updateMsg(charId, ts, function (x) { delete x.rolling; if (r && r.img) x.img = r.img; else if (r) x.imgUrl = r.imgUrl; else x.genFail = true; });
+        }).catch(function () { delete busy[key]; updateMsg(charId, ts, function (x) { delete x.rolling; x.genFail = true; }); });
     }
     function afterReply(charId) {
         if (sget('imgGenMode', 'card') === 'card') return;
@@ -296,7 +326,7 @@
         });
     }
 
-    window.ChatX = { stripActions: stripActions, voiceText: voiceText, playVoice: playVoice, splitQuote: splitQuote, imgTag: imgTag, isRecall: isRecall, live: live, recallLastAi: recallLastAi, addQuote: addQuote, takeQuote: takeQuote, clearQuote: clearQuote, genHtml: genHtml, imgFail: imgFail, recalledRow: recalledRow, sheet: sheet, hint: hint, askPhoto: askPhoto, afterReply: afterReply, briefOf: briefOf };
+    window.ChatX = { request: request, reroll: reroll, cardHtml: cardHtml, rrBtn: rrBtn, stripActions: stripActions, voiceText: voiceText, playVoice: playVoice, splitQuote: splitQuote, imgTag: imgTag, isRecall: isRecall, live: live, recallLastAi: recallLastAi, addQuote: addQuote, takeQuote: takeQuote, clearQuote: clearQuote, genHtml: genHtml, imgFail: imgFail, recalledRow: recalledRow, sheet: sheet, hint: hint, askPhoto: askPhoto, afterReply: afterReply, briefOf: briefOf };
     window.chatxHint = hint;
     bar(); bindSettings();
 })();
