@@ -276,3 +276,30 @@
     }
     init();
 })();
+
+// ---- v4.2.4 状态栏 / 顶栏高度（设置 → 屏幕与桌面）----
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id), root = document.documentElement;
+    const lg = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const ls = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, String(v)); } catch (e) { } };
+    const num = (v, lo, hi, d) => { v = Math.round(+v); return (isFinite(v) && v >= lo && v <= hi) ? v : d; };
+    function apply(a, h, save) {
+        a = num(a, 0, 40, 0); h = num(h, 40, 72, 40);
+        if (a) root.style.setProperty('--sb-add', a + 'px'); else root.style.removeProperty('--sb-add');
+        if (h !== 40) root.style.setProperty('--hd-h', h + 'px'); else root.style.removeProperty('--hd-h');
+        if (save) { ls('xsj_sbadd', a || null); ls('xsj_hdh', h === 40 ? null : h); }
+        const ra = $('sbAddRange'), rh = $('hdHRange'), va = $('sbAddVal'), vh = $('hdHVal');
+        if (ra) ra.value = a; if (rh) rh.value = h;
+        if (va) va.textContent = a ? '+' + a + 'px' : '标准'; if (vh) vh.textContent = h !== 40 ? '+' + (h - 40) + 'px' : '标准';
+    }
+    function cur() { return [num(lg('xsj_sbadd'), 0, 40, 0), num(lg('xsj_hdh'), 40, 72, 40)]; }
+    function init() {
+        const ra = $('sbAddRange'), rh = $('hdHRange'); if (!ra || !rh) return;
+        const c = cur(); apply(c[0], c[1], false);
+        ra.addEventListener('input', () => apply(ra.value, rh.value, true));
+        rh.addEventListener('input', () => apply(ra.value, rh.value, true));
+        const rs = $('hhReset'); if (rs) rs.addEventListener('click', () => apply(0, 40, true));
+    }
+    init();
+})();
