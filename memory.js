@@ -32,6 +32,7 @@
         ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
         el.querySelectorAll('.mm-tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
         $('mmAdd').onclick = () => { if (tab === 'cap') sheet('me'); else genNote(); };
+        if (window.mountCharBar) mountCharBar('memoApp', () => render());
         new MutationObserver(() => { if (!el.classList.contains('hidden')) { const n = new Date(); if (vy == null) { vy = n.getFullYear(); vm = n.getMonth(); } render(); } }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }
     function render() {

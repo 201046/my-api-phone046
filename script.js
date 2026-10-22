@@ -4751,7 +4751,45 @@ const PET_STAGES = ['蛋', '幼崽', '少年', '成年'], PLANT_STAGES = ['种�
 const PET_STATS = [['food', '饱食', '✿', 4], ['mood', '心情', '♡', 3], ['clean', '清洁', '○', 2], ['energy', '精力', 'ϟ', 2]];
 const PLANT_STATS = [['water', '水分', '◦', 5], ['sun', '阳光', '☼', 3], ['nutri', '养分', '❀', 1.5]];
 const nestLvExp = (lv) => 40 + lv * 30;
-function nestOf(c) { return lifeOf(c).nest || null; }
+// 通用「换人」条：给没有角色选择器的 App 用。≥2 个角色时才显示；选择会同步全局当前角色（和其他 App 顶部的下拉一致）
+function mountCharBar(appId, onChange, guard) {
+    const el = document.getElementById(appId); if (!el || el.querySelector(':scope > .app-charbar')) return;
+    const hd = el.querySelector(':scope > .app-header'); if (!hd) return;
+    const bar = document.createElement('div'); bar.className = 'app-charbar hidden'; hd.after(bar);
+    const paint = () => {
+        const cs = getChars(), cur = getActiveCharId(); bar.classList.toggle('hidden', cs.length < 2);
+        bar.innerHTML = '<em>和谁</em>' + cs.map(c => '<button type="button" class="' + (c.id === cur ? 'on' : '') + '" data-id="' + escapeHtml(c.id) + '"><span class="av">' + charAvatarInner(c) + '</span>' + escapeHtml(c.name) + '</button>').join('');
+        const on_ = bar.querySelector('button.on'); if (on_ && bar.scrollWidth > bar.clientWidth) { try { bar.scrollLeft = Math.max(0, on_.offsetLeft - 60); } catch (e) {} }
+    };
+    bar.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-id]'); if (!b || b.dataset.id === getActiveCharId()) return;
+        if (guard && guard() === false) return;
+        setActiveCharId(b.dataset.id); try { renderAllPickers(); } catch (e2) {} paint();
+        try { onChange && onChange(b.dataset.id); } catch (e3) { console.error(e3); }
+    });
+    new MutationObserver(() => { if (!el.classList.contains('hidden')) paint(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
+    paint();
+}
+window.mountCharBar = mountCharBar;
+// 小窝自己记「和谁一起养」：不影响全局当前角色；没选过就跟随当前角色。每个角色各有一份 L.nest，互不冲突
+function nestCid() { const s = store.getItem('nestChar'); return (s && getChar(s)) ? s : getActiveCharId(); }
+function nestResetTransient() { // 切换角色 / 重新进入时清掉上一个角色遗留的临时状态
+    clearInterval(_ballT); const b = document.getElementById('nestBall'); if (b) b.remove();
+    const cr = document.getElementById('nestCreature'); if (cr) cr.style.transform = '';
+    const bub = document.getElementById('nestBubble'); if (bub) bub.classList.remove('show');
+    clearTimeout(_nestSayT); window._nestCd = {};
+}
+function renderNestPick() {
+    const box = $('nestPick'); if (!box) return; const cs = getChars(), cur = nestCid();
+    if (!cs.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    box.innerHTML = cs.map(c => { const n = nestOf(c); return '<button type="button" class="nest-pk' + (c.id === cur ? ' on' : '') + '" data-id="' + escapeHtml(c.id) + '"><span class="av">' + charAvatarInner(c) + '</span><b>' + escapeHtml(c.name) + '</b><i>' + (n ? escapeHtml(n.name) : '还没养') + '</i></button>'; }).join('');
+}
+function nestSwitchTo(id) {
+    if (!id || !getChar(id) || id === nestCid()) return; store.setItem('nestChar', id);
+    nestResetTransient(); window._nestType = null; const ni = $('nestNameInput'); if (ni) ni.value = ''; enterNest();
+}
+function nestOf(c) { return c ? (lifeOf(c).nest || null) : null; }
 function nestKind(n) { return n.kind === 'plant' ? { list: NEST_PLANTS, stats: PLANT_STATS } : { list: NEST_PETS, stats: PET_STATS }; }
 function nestType(n) { return nestKind(n).list.find(x => x.id === n.type) || nestKind(n).list[0]; }
 function nestStage(n) { const lv = n.lv || 1; if (n.kind === 'plant') return Math.min(4, Math.floor((lv - 1) / 2)); return Math.min(3, Math.floor((lv - 1) / 2)); }
@@ -4840,7 +4878,7 @@ function renderNestSetup() {
     $('nestTypeGrid').innerHTML = list.map(t => '<div class="nest-type' + (t.id === sel ? ' on' : '') + '" data-t="' + t.id + '"><span>' + nestArtPreview(kind, t.id) + '</span><i>' + t.n + '</i></div>').join('');
 }
 function enterNest() {
-    const id = getActiveCharId(), c = id ? getChar(id) : null;
+    const id = nestCid(), c = id ? getChar(id) : null; renderNestPick();
     if (!c) { $('nestSetup').classList.add('hidden'); $('nestMain').classList.add('hidden'); $('nestEmpty').classList.remove('hidden'); return; }
     $('nestEmpty').classList.add('hidden'); $('nestWho').textContent = c.name;
     nestCatchUp(id);
@@ -4848,7 +4886,7 @@ function enterNest() {
     $('nestSetup').classList.add('hidden'); $('nestMain').classList.remove('hidden'); renderNest();
 }
 function renderNest(talk) {
-    const id = getActiveCharId(), c = getChar(id); if (!c) return; const n = nestOf(c); if (!n) return;
+    const id = nestCid(), c = getChar(id); if (!c) return; const n = nestOf(c); if (!n) return;
     const t = nestType(n), st = nestStage(n), info = nestKind(n);
     const stageName = (n.kind === 'plant' ? PLANT_STAGES : PET_STAGES)[st];
     $('nestScene').className = 'nest-scene ' + n.kind + ' s' + st + (nestAvg(n) < 30 ? ' sad' : '');
@@ -4862,7 +4900,7 @@ function renderNest(talk) {
     $('nestActs').innerHTML = acts.map(a => '<button data-act="' + a[0] + '"><span>' + a[1] + '</span>' + a[2] + '</button>').join('');
     $('nestCare').textContent = '你照顾了 ' + ((n.care || {}).me || 0) + ' 次 · ' + c.name + ' 照顾了 ' + ((n.care || {}).ta || 0) + ' 次 · 一起 ' + Math.max(1, Math.floor((Date.now() - n.born) / 864e5) + 1) + ' 天';
     $('nestLog').innerHTML = (n.log || []).slice(0, 12).map(l => '<div class="nest-log-i ' + l.who + '"><span>' + (l.who === 'ta' ? escapeHtml(c.name) : '我') + '</span>' + escapeHtml(l.text) + '<em>' + fmtTs(l.ts) + '</em></div>').join('') || '<p class="empty-tip">还没有照顾记录～</p>';
-    if (talk) nestSay(talk);
+    renderNestPick(); if (talk) nestSay(talk);
 }
 let _nestSayT = null;
 function nestSay(text) { const b = $('nestBubble'); b.textContent = text; b.classList.add('show'); clearTimeout(_nestSayT); _nestSayT = setTimeout(() => b.classList.remove('show'), 3200); }
@@ -4875,7 +4913,7 @@ function nestCelebrate(n, who) {
     nestFx(['✧', '✧', '★', '✦'], 12); uiAlert('✧ ' + n.name + ' 升到 Lv.' + n.lv + ' 了！' + (nestStage(n) !== (nestStage(Object.assign({}, n, { lv: n.lv - 1 }))) ? '\n它进化成「' + (n.kind === 'plant' ? PLANT_STAGES : PET_STAGES)[nestStage(n)] + '」啦！' : ''), 3500);
 }
 function nestDo(act) {
-    const id = getActiveCharId(); let up = false, said = '', fx = ['♡'];
+    const id = nestCid(); let up = false, said = '', fx = ['♡'];
     const cd = window._nestCd = window._nestCd || {}; const now = Date.now();
     if (cd[act] && now - cd[act] < 1500) return; cd[act] = now;
     const r = lifeUpdate(id, (L, c) => {
@@ -4898,16 +4936,16 @@ function nestDo(act) {
 function bumpMoodSilent(c, d) { c.mood = clamp(((typeof c.mood === 'number') ? c.mood : 60) + d, 0, 100); c.moodTs = Date.now(); }
 // 摸摸 / 戳一戳
 on('nestCreature', 'click', () => {
-    const id = getActiveCharId(), c = getChar(id); const n = c && nestOf(c); if (!n) return; const t = nestType(n); let up = false;
+    const id = nestCid(), c = getChar(id); const n = c && nestOf(c); if (!n) return; const t = nestType(n); let up = false;
     lifeUpdate(id, (L) => { const m = L.nest; nestTick(m, Date.now()); if (m.kind === 'pet') m.s.mood = clamp(m.s.mood + 3, 0, 100); m.pokes = (m.pokes || 0) + 1; if (m.pokes % 5 === 0) { nestLog(m, 'me', '摸了摸' + m.name); up = nestGain(m, 3, 1, 'me'); } });
     nestBounce(); nestFx(['♡', '♥'], 3); nestSay(t.say[Math.floor(Math.random() * t.say.length)]); renderNest(); if (up) nestCelebrate(nestOf(getChar(id)));
 });
 // 逗玩小游戏：在 7 秒内点到小球 5 次
 let _ballT = null;
 function nestPlay() {
-    const sc = $('nestScene'), id = getActiveCharId(); const n = nestOf(getChar(id)); if (!n || n.kind !== 'pet') return;
+    const sc = $('nestScene'), id = nestCid(); const n = nestOf(getChar(id)); if (!n || n.kind !== 'pet') return;
     if (n.s.energy < 15) { nestSay('太累了，想先睡一觉…'); return; }
-    let ball = $('nestBall'); if (ball) ball.remove(); ball = document.createElement('div'); ball.id = 'nestBall'; ball.textContent = '●'; sc.appendChild(ball);
+    clearInterval(_ballT); let ball = $('nestBall'); if (ball) ball.remove(); ball = document.createElement('div'); ball.id = 'nestBall'; ball.textContent = '●'; sc.appendChild(ball);
     let hits = 0, end = Date.now() + 8000; const place = () => { ball.style.left = (12 + Math.random() * 70) + '%'; ball.style.top = (14 + Math.random() * 40) + '%'; $('nestCreature').style.transform = 'translateX(' + ((parseFloat(ball.style.left) - 45) * 1.6) + '%)'; };
     place(); nestSay('接住球球！点 5 次～');
     const finish = (ok) => {
@@ -4919,7 +4957,7 @@ function nestPlay() {
     _ballT = setInterval(() => { if (Date.now() > end) finish(false); }, 300);
 }
 async function nestCallTa() {
-    const id = getActiveCharId(), c = getChar(id); const n = c && nestOf(c); if (!n) return;
+    const id = nestCid(), c = getChar(id); const n = c && nestOf(c); if (!n) return;
     if (needKey()) return; const info = nestKind(n); let up = false;
     const btn = document.querySelector('#nestActs [data-act=ta]'); if (btn) btn.disabled = true; nestSay('正在叫 ' + c.name + ' 过来…');
     try {
@@ -4928,15 +4966,14 @@ async function nestCallTa() {
         const t = await callPersona(id, timeContext() + '\n我们一起养的' + (n.kind === 'plant' ? '植物' : '宠物') + '叫「' + n.name + '」（' + nestType(n).n + '，Lv.' + (n.lv || 1) + '），现在状态：' + stateTxt + '（满分100）。我叫你过来一起照顾它。请你用自己的语气，先说一句你的反应并做一件最需要的照顾动作。只输出JSON：{"say":"你说的话(30字内)","act":"你做了什么(10字内)"}', 1.0);
         const j = parseJSONLoose(t) || { say: oneLine(t).slice(0, 40), act: '照顾了它' };
         lifeUpdate(id, (L) => { const m = L.nest; nestTick(m, Date.now()); m.s[low[0]] = clamp(m.s[low[0]] + 45, 0, 100); m.s[info.stats[1] ? info.stats[1][0] : low[0]] = clamp(m.s[info.stats[1] ? info.stats[1][0] : low[0]] + 8, 0, 100); nestLog(m, 'ta', String(j.act || '照顾了它') + '：「' + String(j.say || '') + '」'); up = nestGain(m, 10, 5, 'ta'); });
-        bumpMood(id, 4); addIntimacy(id, 2); renderNest(); nestFx(['♡', '♡', '✧'], 8); nestBounce(); uiAlert(c.name + '：「' + String(j.say || '') + '」', 3500);
-        if (up) nestCelebrate(nestOf(getChar(id)));
+        bumpMood(id, 4); addIntimacy(id, 2); uiAlert(c.name + '：「' + String(j.say || '') + '」', 3500);
+        if (nestCid() === id) { renderNest(); nestFx(['♡', '♡', '✧'], 8); nestBounce(); if (up) nestCelebrate(nestOf(getChar(id))); }
     } catch (e) { uiAlert('TA 没赶过来：' + e.message); }
-    if (btn) btn.disabled = false;
+    { const b2 = document.querySelector('#nestActs [data-act=ta]'); if (b2) b2.disabled = false; }
 }
 async function nestTalkPlant() {
-    const txt = await uiPrompt('对它说点什么（植物也会感受到哦）：', ''); if (!txt) return;
-    const id = getActiveCharId(); let up = false;
-    const n0 = nestOf(getChar(id)); if (n0.talkTs && Date.now() - n0.talkTs < 60000) { nestSay('让它安静一会儿吧～'); return; }
+    const id = nestCid(); const txt = await uiPrompt('对它说点什么（植物也会感受到哦）：', ''); if (!txt || nestCid() !== id) return; let up = false;
+    const n0 = nestOf(getChar(id)); if (!n0 || n0.kind !== 'plant') return; if (n0.talkTs && Date.now() - n0.talkTs < 60000) { nestSay('让它安静一会儿吧～'); return; }
     lifeUpdate(id, (L) => { const m = L.nest; nestTick(m, Date.now()); m.talkTs = Date.now(); nestLog(m, 'me', '对' + m.name + '说：「' + txt.slice(0, 30) + '」'); up = nestGain(m, 5, 2, 'me'); });
     renderNest('叶子轻轻晃了晃～'); nestFx(['♡', '❀'], 5); nestBounce(); if (up) nestCelebrate(nestOf(getChar(id)));
 }
@@ -4947,24 +4984,25 @@ on('nestActs', 'click', (e) => {
 on('nestKindSeg', 'click', (e) => { const b = e.target.closest('button[data-k]'); if (!b) return; window._nestKind = b.dataset.k; window._nestType = null; renderNestSetup(); });
 on('nestTypeGrid', 'click', (e) => { const t = e.target.closest('.nest-type'); if (!t) return; window._nestType = t.dataset.t; renderNestSetup(); });
 on('nestStartBtn', 'click', () => {
-    const id = getActiveCharId(); if (!id) return; const kind = window._nestKind || 'pet'; const list = kind === 'plant' ? NEST_PLANTS : NEST_PETS;
+    const id = nestCid(); if (!id) return; if (nestOf(getChar(id))) { enterNest(); return; } const kind = window._nestKind || 'pet'; const list = kind === 'plant' ? NEST_PLANTS : NEST_PETS;
     const name = $('nestNameInput').value.trim(); if (!name) { uiAlert('给它起个名字吧～'); return; }
     const s = kind === 'plant' ? { water: 80, sun: 80, nutri: 80 } : { food: 80, mood: 80, clean: 80, energy: 80 };
     lifeUpdate(id, (L, c) => { L.nest = { kind: kind, type: window._nestType || list[0].id, name: name, lv: 1, exp: 0, coins: 0, born: Date.now(), ts: Date.now(), s: s, care: { me: 0, ta: 0 }, log: [] }; nestLog(L.nest, 'me', '和 ' + c.name + ' 一起迎来了「' + name + '」'); });
     $('nestNameInput').value = ''; enterNest(); nestFx(['✧', '✧', '♡'], 10); uiAlert('「' + name + '」来到你们身边啦！');
 });
 on('nestNameAiBtn', 'click', async () => {
-    const id = getActiveCharId(); if (!id || needKey()) return; $('nestNameAiBtn').disabled = true;
-    try { const kind = window._nestKind === 'plant' ? '植物' : '宠物'; const t = await callPersona(id, '我们要一起养一只' + kind + '，请你给它起个可爱的名字，2-3个字。只输出名字。', 1.1); $('nestNameInput').value = oneLine(t).replace(/[「」"“”。.!！]/g, '').slice(0, 6); }
+    const id = nestCid(); if (!id || needKey()) return; $('nestNameAiBtn').disabled = true;
+    try { const kind = window._nestKind === 'plant' ? '植物' : '宠物'; const t = await callPersona(id, '我们要一起养一只' + kind + '，请你给它起个可爱的名字，2-3个字。只输出名字。', 1.1); if (nestCid() === id) $('nestNameInput').value = oneLine(t).replace(/[「」"“”。.!！]/g, '').slice(0, 6); }
     catch (e) { uiAlert('出错了：' + e.message); }
     $('nestNameAiBtn').disabled = false;
 });
+on('nestPick', 'click', (e) => { const b = e.target.closest('button[data-id]'); if (b) nestSwitchTo(b.dataset.id); });
 on('nestResetBtn', 'click', async () => {
-    const id = getActiveCharId(); const n = nestOf(getChar(id)); if (!n) return;
+    const id = nestCid(); const n = nestOf(getChar(id)); if (!n) return;
     if (!(await uiConfirm('确定要和「' + n.name + '」告别吗？之后可以重新领养一个新的。', { ok: '告别' }))) return;
     lifeUpdate(id, (L) => { L.nest = null; }); enterNest();
 });
-setInterval(() => { const a = $('nestApp'); if (a && !a.classList.contains('hidden') && nestOf(getChar(getActiveCharId()) || {life:{}})) { const id = getActiveCharId(); lifeUpdate(id, (L) => { nestTick(L.nest, Date.now()); }); renderNest(); } }, 60000);
+setInterval(() => { const a = $('nestApp'); if (a && !a.classList.contains('hidden') && nestOf(getChar(nestCid()) || {life:{}})) { const id = nestCid(); lifeUpdate(id, (L) => { nestTick(L.nest, Date.now()); }); renderNest(); } }, 60000);
 
 // ---------- 31. 主屏幕：小组件 + 自定义图标 ----------
 const HOME_APPS = [
@@ -5076,7 +5114,7 @@ function widgetHtml(w) {
         if (arr.length) { const x = arr[0]; body = '<div class="hw-sub">' + escapeHtml(x.d.name) + '</div><div class="hw-big">' + (x.i.diff === 0 ? '今天' : x.i.diff) + '<small>' + (x.i.diff === 0 ? '✧' : ' 天') + '</small></div><div class="hw-sub">' + escapeHtml(x.d.date) + '</div>'; }
         else body = '<div class="hw-sub">纪念日</div><div class="hw-big" style="font-size:16px">还没有<br>点我去添加</div>';
     } else if (c && w.kind === 'pet') {
-        const n = nestOf(c); body = n ? '<div class="hw-petemo">' + nestArt(n) + '</div><div class="hw-row2"><b>' + escapeHtml(n.name) + '</b><span>Lv.' + (n.lv || 1) + '</span></div><div class="hw-sub">' + (nestAvg(n) < 40 ? '需要照顾了～' : '状态不错') + '</div>' : '<div class="hw-petemo">' + nestEggArt0() + '</div><div class="hw-sub">去小窝领养一个</div>';
+        const pc = getChar(nestCid()) || c, n = nestOf(pc); body = n ? '<div class="hw-petemo">' + nestArt(n) + '</div><div class="hw-row2"><b>' + escapeHtml(n.name) + '</b><span>Lv.' + (n.lv || 1) + '</span></div><div class="hw-sub">' + (nestAvg(n) < 40 ? '需要照顾了～' : '状态不错') + '</div>' : '<div class="hw-petemo">' + nestEggArt0() + '</div><div class="hw-sub">去小窝领养一个</div>';
     } else if (c && w.kind === 'streak') {
         const ci = lifeOf(c).checkin; body = '<div class="hw-sub">打卡连续</div><div class="hw-two"><div><b>' + streakOf(ci.morning) + '</b><span>早安</span></div><div><b>' + streakOf(ci.night) + '</b><span>晚安</span></div></div>';
     } else if (w.kind === 'note') {

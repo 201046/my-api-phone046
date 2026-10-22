@@ -60,6 +60,7 @@
         ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
         el.querySelectorAll('.fm-tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
         $('fmNew').onclick = () => compose();
+        if (window.mountCharBar) mountCharBar('forumApp', () => render());
         new MutationObserver(() => { if (!el.classList.contains('hidden')) { render(); firstRun(); } }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }
     function render() {

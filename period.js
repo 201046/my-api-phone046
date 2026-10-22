@@ -40,6 +40,7 @@
         el.innerHTML = '<div class="app-header"><button onclick="goHome()">‹ 返回</button><span>经期记录</span><button class="hdr-btn" id="pdSet">设置</button></div><div class="scroll-area padded" id="pdBody"></div>';
         ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
         $('pdSet').onclick = openSettings;
+        if (window.mountCharBar) mountCharBar('periodApp', () => render());
         new MutationObserver(() => { if (!el.classList.contains('hidden')) { const n = new Date(); if (vy == null) { vy = n.getFullYear(); vm = n.getMonth(); } render(); } }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }
     function render() {

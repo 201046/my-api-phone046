@@ -50,6 +50,7 @@
             + '<div class="mm-tabs mp-tabs"><button data-t="places" class="on">我们的地图</button><button data-t="date">约会规划</button><button data-t="play">足迹玩法</button></div><div class="scroll-area padded" id="mpBody"></div>';
         ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
         el.querySelectorAll('.mp-tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+        if (window.mountCharBar) mountCharBar('mapApp', () => { curPlan = null; render(); setTimeout(() => { try { if (map) map.invalidateSize(); } catch (e) {} }, 60); });
         $('mpTile').onclick = () => { const ks = Object.keys(TILES), k = ks[(ks.indexOf(tileKey()) + 1) % ks.length]; store.setItem('mapTile', k); setTile(); drawPlaces(); if (curPlan && tab === 'date') drawPlan(curPlan); uiAlert('底图：' + TILES[k].name + '。哪个加载得出来就用哪个', 2400); };
         new MutationObserver(() => { if (!el.classList.contains('hidden')) open(); else stopWalk(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }

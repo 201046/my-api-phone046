@@ -62,6 +62,7 @@
         $('agBack').onclick = () => goHome();
         $('agFab').onclick = () => editSheet(null);
         $('agSet').onclick = settings;
+        if (window.mountCharBar) mountCharBar('agendaApp', () => render());
         $('agTabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; view.t = b.dataset.tab; if (view.t === 'cal' && !calY) { const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); calSel = T(); } render(); $('agBody').scrollTop = 0; };
         new MutationObserver(() => { if (!el.classList.contains('hidden')) { view = { t: 'today', list: '' }; const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); calSel = T(); render(); } }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }
@@ -172,7 +173,7 @@
         if (it) g('aeDel').onclick = async () => { if (!(await uiConfirm('删除这条提醒？'))) return; const dd = D(); dd.items = dd.items.filter(z => z.id !== id); S(dd); m.remove(); render(); };
         g('aeOk').onclick = () => {
             const t = g('aeT').value.trim(); if (!t) { uiAlert('写个标题吧'); return; }
-            const dd = D(), o = { title: t, note: g('aeN').value.trim(), date: g('aeD').value, time: g('aeD').value ? g('aeTm').value : '', repeat: g('aeR').value, pri: +g('aeP').value, list: g('aeL').value, ta: g('aeTa').checked };
+            const dd = D(), o = { title: t, note: g('aeN').value.trim(), date: g('aeD').value, time: g('aeD').value ? g('aeTm').value : '', repeat: g('aeR').value, pri: +g('aeP').value, list: g('aeL').value, ta: g('aeTa').checked, cid: g('aeTa').checked ? (getActiveCharId() || '') : '' };
             if (g('aeTa').checked && typeof Notification !== 'undefined' && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (e) { } }
             if (it) { const z = dd.items.find(q => q.id === id); Object.assign(z, o, { fired: '' }); } else dd.items.push(Object.assign({ id: uid(), done: false }, o));
             lastList = o.list; S(dd); m.remove(); render();
@@ -199,7 +200,7 @@
         const msg = '提醒：' + it.title + (it.time ? '（' + it.time + '）' : '');
         let sent = false;
         if (it.ta) {
-            const c = getChar(getActiveCharId());
+            const c = getChar(it.cid) || getChar(getActiveCharId());
             if (c) {
                 let text = '到点啦，「' + it.title + '」，别忘了哦～';
                 if (typeof API_KEY !== 'undefined' && API_KEY) { try { text = oneLine(await callPersona(c.id, timeContext() + '\n现在到了我设的提醒：「' + it.title + '」' + (it.note ? '（备注：' + it.note + '）' : '') + '。请你用你自己的口吻，像真人一样提醒我去做这件事，一两句话，要带点关心。只输出这句话。', 1.0)) || text; } catch (e) { } }

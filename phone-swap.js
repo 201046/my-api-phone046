@@ -51,6 +51,7 @@
         ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
         $('swBack').onclick = () => { if (thread != null) { thread = null; renderPage(); } else if (page) { page = null; render(); } else leave(); };
         $('swFlip').onclick = () => { if (busy) return; mode = mode === 'ta' ? 'me' : 'ta'; page = null; thread = null; render(); if (mode === 'ta') ask(); };
+        if (window.mountCharBar) mountCharBar('swapApp', () => { page = null; thread = null; sess.chosen = false; secret = false; reacts = 0; onShow(); }, () => { if (busy) { uiAlert('TA 正在翻手机，等一下再换人～', 1600); return false; } });
         new MutationObserver(() => { if (!el.classList.contains('hidden')) onShow(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }
     function leave() { try { if (typeof switchToolkitTab === 'function') { openApp('toolkit'); switchToolkitTab('peek'); return; } } catch (e) {} goHome(); }

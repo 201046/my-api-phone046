@@ -79,6 +79,7 @@
         el.innerHTML = '<div class="app-header"><button onclick="goHome()">‹ 返回</button><span>倒数日</span><button class="hdr-btn" id="cdMore">更多</button></div><div class="scroll-area xa-body" id="cdBody"></div><button class="xa-fab" id="cdFab">＋</button>';
         ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
         $('cdFab').onclick = () => edit(null); $('cdMore').onclick = more;
+        if (window.mountCharBar) mountCharBar('countdownApp', () => render());
         new MutationObserver(() => { if (!el.classList.contains('hidden')) render(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }
     function sheet(html) { const app = $('countdownApp'), m = document.createElement('div'); m.className = 'xa-mask'; m.innerHTML = '<div class="xa-sheet">' + html + '</div>'; m.addEventListener('mousedown', (e) => { if (e.target === m) m.remove(); }); app.appendChild(m); return m; }
