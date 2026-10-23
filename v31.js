@@ -46,7 +46,10 @@
             box = document.createElement('div'); box.id = 'cdApiBox';
             box.innerHTML = '<p class="section-title">这个角色用的接口</p><div class="cell-group"><div class="cell-item"><span>聊天接口预设</span><select id="cdApiSel" class="input-text" style="width:auto;max-width:58%;margin:0"></select></div></div><p class="hint-line" id="cdApiHint"></p>';
             const area = app.querySelector('.scroll-area'); if (!area) return;
-            const ref = Array.from(area.querySelectorAll('.section-title')).find((e) => /长期记忆/.test(e.textContent));
+            // v4.2.10：以前是「插到第一个含『长期记忆』的标题前」，结果插进了「线下的长期记忆（独立模式）」的隐藏容器里，
+            //          同步模式下整栏看不见。现在插到「线上 / 线下的记忆」前面，找不到就退到「长期记忆」前，再不行放最后；而且绝不放进隐藏容器。
+            const ts = Array.from(area.querySelectorAll('.section-title')).filter((e) => !e.closest('#msOffWrap'));
+            const ref = ts.find((e) => /^\s*线上\s*\/\s*线下的记忆/.test(e.textContent)) || ts.find((e) => /^\s*长期记忆\s*$/.test(e.textContent));
             if (ref) ref.parentNode.insertBefore(box, ref); else area.appendChild(box);
             $('cdApiSel').addEventListener('change', () => {
                 const cs = getChars(), ch = cs.find((x) => x.id === currentChatCharId); if (!ch) return;
