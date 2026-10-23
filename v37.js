@@ -305,9 +305,40 @@
     const BUL = /^\s*[-•·*]\s*\**\s*(?:标点|表达倾向|表达|格式|长度|语气|人设|心声|时间|对方|用户[^\n：:]{0,8}|角色|背景|输入|要点|风格|称呼|内容|字数|情绪|状态|场景|是否|有没有|符合|检查)[^\n：:]{0,8}\**\s*[:：]/;
     const ECHO = /^\s*[-•·*]?\s*(?:时间|对方|用户上一条消息|用户上一句|用户最后一条消息|当前时间|最近消息|本条表达倾向)\s*[:：]/;
     const FINAL = /^[\s>#*\-•·]*\**\s*(?:最终(?:版本|回复|输出)?|成稿|定稿|正式回复|修改后|微调后|输出)\s*\**\s*[:：]\s*(.*)$/;
+    // v4.2.5：Gemini 风格的「编号 Markdown 思考」：  1. **小标题:**  /  * 用户说：… / * 当前时间：… / * 语言：日语 / * Line 1: … / * 注意标点：…
+    //   没有「自检：」这种标题行，旧规则认不出来。这里按「长相」认：一堆 N. **标题 / ** 标题 / * 项目 行，并且带着典型的思考关键词。
+    //   三种写法都认：①≥2 条标题 + ≥2 条项目；②只有项目（≥4 条，≥2 条带关键词）；③1 条标题 + ≥3 条项目（≥2 条带关键词）。
+    const NUMH = /^\s*\d{1,2}\s*[.．、)）]\s*\*\*/;
+    const BOLDH = /^\s*(?:\d{1,2}\s*[.．、)）]\s*)?\*\*[^\n]*$/;
+    const BULL = /^\s*[*\-•·]\s+\S/;
+    const KEYW = /用[户戶](?:说|最后|最後|上一|刚|发|的|想|提|问)|当前时间|目前时间|语言\s*[:：]|注意标点|原文严禁|Line\s*\d+\s*[:：]|Draft|Constraint|Analy[sz]e|Final\s*(?:check|polish|output|decision|reply)|Persona|Thinking|Self-?correct|Language\s*:|Context\s*:|Tone\s*:|Request\b|Input\b|Output\b|思考|推理|草稿|自检|检查|分析|语气|人设|字数|标点|格式/i;
+    function stripNumLeak(t) {
+        t = String(t == null ? '' : t);
+        const L = t.replace(/\r/g, '').split('\n'), ne = L.filter((x) => x.trim());
+        if (ne.length < 4) return null;
+        let nh = 0, nb = 0, nk = 0; const isR = L.map((x) => {
+            if (!x.trim()) return false;
+            if (NUMH.test(x) || BOLDH.test(x)) { nh++; if (KEYW.test(x)) nk++; return true; }
+            if (BULL.test(x)) { nb++; if (KEYW.test(x.slice(0, 60))) nk++; return true; }
+            return /^\s{3,}\S/.test(x);        // 缩进的续行也算思考的一部分
+        });
+        const ratio = isR.filter(Boolean).length / ne.length;
+        const hit = (nh >= 2 && nb >= 2 && nk >= 1 && ratio >= 0.7) || (nb >= 4 && nh === 0 && nk >= 2 && ratio >= 0.85) || (nh === 1 && nb >= 3 && nk >= 2 && ratio >= 0.85);
+        if (!hit) return null;
+        for (let i = L.length - 1; i >= 0; i--) { const m = FINAL.exec(L[i]); if (m) { const rest = [m[1]].concat(L.slice(i + 1)).join('\n').trim(); if (rest) return rest; break; } }
+        let last = -1; isR.forEach((r, i) => { if (r) last = i; });
+        return L.slice(last + 1).join('\n').trim();      // 思考行之后还有正文就留正文；全是思考就是空（上层会提示「没有收到回复」，不会再发一堆气泡）
+    }
+    // 流式时：开头就像思考过程（「1. **…」「**…」「* 用户说…」）就先别往屏幕上画，等整段到齐再判断
+    function leakStart(t) {
+        const f = String(t == null ? '' : t).split('\n').find((x) => x.trim()); if (!f) return false;
+        return /^\s*(?:\d{1,2}\s*[.．、)）]\s*)?\*\*/.test(f) || /^\s*[*\-•·]\s+(?:用[户戶]|当前时间|目前时间|语言|Line\s*\d|注意标点|\*\*)/i.test(f);
+    }
     function stripCnLeak(t) {
         t = String(t == null ? '' : t);
-        if (t.length < 8 || !/[:：]/.test(t)) return t;
+        if (t.length < 8 || !/[:：*]/.test(t)) return t;
+        const num = stripNumLeak(t); if (num !== null) return num;
+        if (!/[:：]/.test(t)) return t;
         const L = t.replace(/\r/g, '').split('\n');
         let hasHead = false, n = 0; const isR = L.map((x) => { const h = HEAD.test(x), r = h || BUL.test(x) || ECHO.test(x); if (h) hasHead = true; if (r) n++; return r; });
         if (!hasHead || n < 2) return t;                       // 要「有标题行 + 至少两条这种行」才认定为思考过程，避免误伤正常聊天
@@ -318,5 +349,28 @@
         const after = L.slice(last + 1).join('\n').trim(); if (after) return after;
         return L.slice(0, first).join('\n').trim();
     }
-    window.XV37 = window.XV37 || {}; window.XV37.stripCnLeak = stripCnLeak;
+    window.XV37 = window.XV37 || {}; window.XV37.stripCnLeak = stripCnLeak; window.XV37.stripNumLeak = stripNumLeak; window.XV37.leakStart = leakStart;
+})();
+
+// ---- v4.2.5：把「思考过程外泄」的过滤放到最底下的接口返回处，所有走接口的功能（真心话 / 通话 / 默契问答 / 朋友圈 / 私信…）都受保护，不只是聊天 ----
+(function () {
+    'use strict';
+    const _af = window.apiFetch;
+    if (typeof _af !== 'function' || _af._v425) return;
+    const w = async function (url, init) {
+        const r = await _af.apply(this, arguments);
+        try {
+            if (!r || !r.ok || !/json/i.test(r.headers.get('content-type') || '')) return r;
+            let body = null; try { body = JSON.parse(init && init.body); } catch (e) { return r; }
+            if (!body || !body.messages || body.stream) return r;
+            const txt = await r.clone().text();
+            if (!/\*\*|\\n\s*[*•\-·]\s/.test(txt)) return r;
+            const j = JSON.parse(txt), m = j && j.choices && j.choices[0] && j.choices[0].message;
+            if (!m || typeof m.content !== 'string' || !window.XV37 || !XV37.stripNumLeak) return r;
+            const c2 = XV37.stripNumLeak(m.content); if (c2 === null || c2 === m.content) return r;
+            m.content = c2;
+            return new Response(JSON.stringify(j), { status: r.status, statusText: r.statusText, headers: { 'Content-Type': 'application/json' } });
+        } catch (e) { return r; }
+    };
+    w._v425 = 1; window.apiFetch = w;
 })();

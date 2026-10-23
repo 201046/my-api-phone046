@@ -1,3 +1,8 @@
+/* v4.2.7：手机框任何时候都不许被横向 / 纵向推走（悬浮窗缩进去、键盘、聚焦滚动都可能触发）。clip 不可被程序滚动；老系统不认 clip 就退回 hidden，再由 v41.js 的归位兜底 */
+.phone { overflow: hidden; overflow: clip; }
+/* 悬浮窗放在一个只裁剪、不拦截点击的图层里：缩进去那一半被图层裁掉，不会再撑宽手机框 */
+#xnFloatLayer { position: absolute; inset: 0; z-index: 880; overflow: hidden; overflow: clip; contain: paint; pointer-events: none; }
+#xnFloatLayer #xnFloat { pointer-events: auto; }
 /* v41.css —— 悬浮窗（快速切换接口预设）。默认很小、贴边、停几秒自动缩进去，不盖住别的东西 */
 #xnFloat { position: absolute; z-index: 880; top: 0; right: 4px; left: auto; display: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .28s ease, opacity .28s ease; will-change: transform; }
 #xnFloat.on { display: block; }

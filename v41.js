@@ -49,17 +49,28 @@
     }
 
     // ---------------- 元素 ----------------
-    let el = null, btn = null, pop = null, popMode = 'global', idleT = 0, drag = null;
+    let el = null, layer = null, btn = null, pop = null, popMode = 'global', idleT = 0, drag = null;
     const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h13l-3-3M19 15H6l3 3"/></svg>';
     const CHECK = '<svg class="xf-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.500"/></svg>';
 
+    // 兜底：手机框 / 页面一旦被横向推走（露出右边空隙、返回按钮跑出屏幕），立刻归位。不只悬浮窗，别的元素撑宽也一样被拉回来
+    function guardScroll(ph) {
+        const fix = () => { try { if (ph.scrollLeft || ph.scrollTop) { ph.scrollLeft = 0; ph.scrollTop = 0; } const se = document.scrollingElement; if (se && se.scrollLeft) se.scrollLeft = 0; } catch (e) { } };
+        ph.addEventListener('scroll', fix, { passive: true });
+        window.addEventListener('scroll', fix, { passive: true });
+        document.addEventListener('focusout', () => setTimeout(fix, 60));
+        window.addEventListener('resize', fix); window.addEventListener('orientationchange', () => setTimeout(fix, 200));
+    }
     function build() {
         const ph = document.querySelector('.phone'); if (!ph || el) return !!el;
         el = document.createElement('div'); el.id = 'xnFloat'; el.setAttribute('data-side', pos.side);
         btn = document.createElement('button'); btn.type = 'button'; btn.className = 'xf-btn'; btn.setAttribute('aria-label', '切换接口预设');
         el.appendChild(btn);
         pop = document.createElement('div'); pop.id = 'xnFloatPop';
-        ph.appendChild(el); ph.appendChild(pop);
+        // v4.2.7：悬浮窗放进只裁剪的图层里（缩进去的一半不会撑宽手机框，也就不会把页面横向推走）
+        layer = document.createElement('div'); layer.id = 'xnFloatLayer'; layer.appendChild(el);
+        ph.appendChild(layer); ph.appendChild(pop);
+        guardScroll(ph);
         btn.addEventListener('pointerdown', onDown);
         btn.addEventListener('pointermove', onMove);
         btn.addEventListener('pointerup', onUp);

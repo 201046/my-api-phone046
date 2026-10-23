@@ -98,6 +98,6 @@
     setTimeout(function () {
         try { var chars = JSON.parse(store.getItem('characters') || '[]'); if (!chars.length) return; var last = Number(store.getItem('lastBackupTs') || 0), today = new Date().toDateString(); if (store.getItem('bkNudge') === today) return; if (!last || Date.now() - last > 7 * 86400000) { store.setItem('bkNudge', today); toast('已经有一阵子没备份啦，去「设置」最上面导出一份吧', 4500); } } catch (e) {}
     }, 9000);
-    inject(); setTimeout(snapshot, 6000);
+    inject(); setTimeout(function () { try { (window.requestIdleCallback || function (f) { return setTimeout(f, 0); })(function () { snapshot(); }, { timeout: 30000 }); } catch (e) { snapshot(); } }, 15000);   // v4.2.8：每天一次的整库快照等浏览器空闲再做，不在刚打开的时候卡一下
     window.xsjBackup = { export: exportAll, snapshot: snapshot };
 })();
