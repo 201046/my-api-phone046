@@ -177,7 +177,7 @@
     }
     function importTa() {
         const c = getChar(getActiveCharId()); if (!c) { uiAlert('先创建并选择一个角色'); return; }
-        const L = lifeOf(c), days = (L.days || []).filter(x => x && x.date && x.name); if (!days.length) { uiAlert('和 ' + c.name + ' 还没有设置纪念日（在「生活」里添加）'); return; }
+        const L = lifeOf(c), days = (L.days || []).filter(x => x && x.date && x.name); if (!days.length) { uiAlert('和 ' + c.name + ' 还没有设置纪念日（在「TA的生活 → 纪念日」里添加）'); return; }
         const dd = D(); let n = 0;
         days.forEach(x => { if (dd.items.some(z => z.title === x.name && z.date === x.date)) return; dd.items.push({ id: uid(), title: x.name, date: x.date, mode: /在一起|认识|相识|恋爱|开始/.test(x.name) ? 'up' : 'down', cat: '纪念日', repeat: /在一起|认识|相识|恋爱|开始/.test(x.name) ? 'none' : 'year', note: '来自和 ' + c.name + ' 的纪念日', color: PAL[n % PAL.length], pin: false }); n++; });
         S(dd); uiAlert(n ? '导入了 ' + n + ' 个纪念日' : '都已经导入过啦'); render();
@@ -188,5 +188,15 @@
         m.querySelector('#mrEx').onclick = () => { const txt = D().items.map(i => { const c = calc(i); return i.title + '｜' + (i.mode === 'up' ? '已经 ' + c.n + ' 天（起始 ' + i.date + '）' : c.past ? '已过 ' + c.n + ' 天（' + c.date + '）' : '还有 ' + c.n + ' 天（' + c.date + '）'); }).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = '倒数日.txt'; document.body.appendChild(a); a.click(); a.remove(); m.remove(); };
     }
     ensure();
-    window.COUNTDOWN = { calc: calc, items: () => D().items };
+    // 对外接口（「MCP · 工具」用）：新增走这里，和手动添加同一份数据
+    window.COUNTDOWN = {
+        calc: calc, items: () => D().items,
+        add: (o) => {
+            o = o || {}; const title = String(o.title || '').trim().slice(0, 40), date = String(o.date || '').trim();
+            if (!title) return { err: '没有标题' }; if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date + 'T00:00:00'))) return { err: '日期格式不对，需要 YYYY-MM-DD' };
+            const d = D(); if (d.items.some(z => z.title === title && z.date === date)) return { err: '这个倒数日已经有了' };
+            const it = { id: uid(), title, date, mode: o.mode === 'up' ? 'up' : 'down', cat: CATS.indexOf(o.category) >= 0 ? o.category : '其他', repeat: REP[o.repeat] && o.repeat !== 'none' ? o.repeat : 'none', note: '', color: PAL[Math.floor(Math.random() * PAL.length)], pin: false };
+            d.items.push(it); S(d); const a = $('countdownApp'); if (a && !a.classList.contains('hidden')) render(); return { item: it };
+        }
+    };
 })();

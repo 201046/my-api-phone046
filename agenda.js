@@ -221,5 +221,19 @@
         } catch (e) { }
     }
     ensure(); setInterval(tick, 15000); setTimeout(tick, 2500);
-    window.AGENDA = { count: () => smart(D(), 'today').length };
+    // 对外接口（「MCP · 工具」让 TA 在聊天里加 / 看日程用）：和手动添加走同一份数据，不另存一份
+    const isD = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00')), isTm = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+    window.AGENDA = {
+        count: () => smart(D(), 'today').length,
+        add: (o) => {
+            o = o || {}; const title = String(o.title || '').trim().slice(0, 60); if (!title) return { err: '没有标题' };
+            const date = o.date ? String(o.date).trim() : ''; if (date && !isD(date)) return { err: '日期格式不对，需要 YYYY-MM-DD' };
+            const time = date && o.time ? String(o.time).trim() : ''; if (time && !isTm(time)) return { err: '时间格式不对，需要 HH:MM' };
+            const rep = REPEAT[o.repeat] && o.repeat !== 'none' ? o.repeat : 'none', d = D(), ta = !!o.ta && !!o.cid;
+            if (d.items.some(x => !x.done && x.title === title && (x.date || '') === date && (x.time || '') === time)) return { err: '这条日程已经有了' };
+            const it = { id: uid(), title, note: String(o.note || '').slice(0, 200), date, time, repeat: rep, pri: 0, list: d.lists[0].id, done: false, ta, cid: ta ? o.cid : '' };
+            d.items.push(it); S(d); const a = $('agendaApp'); if (a && !a.classList.contains('hidden')) render(); return { item: it };
+        },
+        list: (scope) => { const d = D(), t = T(); let a = d.items.filter(i => !i.done); if (scope === 'upcoming') a = a.filter(i => i.date && i.date > t); else if (scope !== 'all') a = a.filter(i => i.date && i.date <= t); return a.slice().sort(cmp); }
+    };
 })();

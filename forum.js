@@ -347,9 +347,9 @@
     // 朋友圈页：自动发的开关 + 立刻让 TA 发一条
     function injectMoments() {
         const pk = $('momentsPicker'); if (!pk || $('autoMomRow')) return;
-        const row = document.createElement('div'); row.id = 'autoMomRow'; row.className = 'fm-set'; row.style.margin = '8px 14px 0';
-        row.innerHTML = '<label><span>TA 会主动发朋友圈</span><input type="checkbox" id="autoMomChk"' + (store.getItem('autoMomentOn') === 'false' ? '' : ' checked') + '></label><p class="hint-line">TA 会按自己的作息发动态；你不在的时候，回来也会看到 TA 这段时间发的。</p>';
-        pk.parentNode.insertBefore(row, pk.nextSibling); $('autoMomChk').onchange = (e) => store.setItem('autoMomentOn', e.target.checked ? 'true' : 'false');
+        const row = document.createElement('div'); row.id = 'autoMomRow'; row.className = 'fm-set'; row.title = 'TA 会按自己的作息发动态；你不在的时候，回来也会看到 TA 这段时间发的。';
+        row.innerHTML = '<label><span>TA 主动发圈</span><input type="checkbox" id="autoMomChk"' + (store.getItem('autoMomentOn') === 'false' ? '' : ' checked') + '></label>';
+        const host = $('mmHead') || pk.parentNode; host.appendChild(row); $('autoMomChk').onchange = (e) => store.setItem('autoMomentOn', e.target.checked ? 'true' : 'false');
     }
     ensure(); injectMoments();
     window.forumOpenPost = openPost; window.forumAutoTick = autoTick;

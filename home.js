@@ -75,7 +75,7 @@
         let lvl = 0.86, chg = false;
         const draw = () => { el.innerHTML = '<svg class="sb-ic" width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>'
             + '<svg class="sb-ic" width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1 4.2a11 11 0 0 1 15 0M3.6 7a7 7 0 0 1 9.8 0"/><circle cx="8.5" cy="10" r="1.2" fill="currentColor" stroke="none"/></svg>'
-            + '<span class="sb-bat"><i style="width:' + Math.max(8, Math.round(lvl * 100)) + '%"></i></span>' + (chg ? '<small>ϟ</small>' : '') + '<span class="sb-pct">' + Math.round(lvl * 100) + '</span>'; };
+            + '<span class="sb-bat"><i style="width:' + Math.max(8, Math.round(lvl * 100)) + '%"></i></span>' + '<span class="sb-pct">' + Math.round(lvl * 100) + '</span>'; };
         draw();
         const sync = () => { try { const b = window.batteryNow && window.batteryNow(); if (b) { lvl = b.level / 100; chg = b.charging; draw(); } } catch (e) {} }; sync(); document.addEventListener('batterychange', sync); setTimeout(sync, 1500);
     })();
@@ -85,8 +85,8 @@
         let b = $('hmBar');
         if (!b) {
             b = document.createElement('div'); b.id = 'hmBar'; b.className = 'hm-bar hidden';
-            b.innerHTML = '<span>长按图标后拖动排列 · 叠到图标上合并成文件夹 · 拖到边缘换页</span><button id="hmDelPg">删本页</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
-            desk.appendChild(b); $('hmDone').onclick = exit; $('hmDelPg').onclick = delPage; $('hmMore').onclick = () => { exit(); origOpenEdit(); };
+            b.innerHTML = '<span>长按图标后拖动排列 · 叠到图标上合并成文件夹 · 拖到边缘换页</span><button id="hmAdd">＋组件</button><button id="hmDelPg">删本页</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
+            desk.appendChild(b); $('hmDone').onclick = exit; $('hmDelPg').onclick = delPage; $('hmMore').onclick = () => { exit(); origOpenEdit(); }; $('hmAdd').onclick = () => { if (window.CW) window.CW.openAdd(); };
         }
         return b;
     }
@@ -96,7 +96,7 @@
     new MutationObserver(() => { if (editing && desk.classList.contains('hidden')) { editing = false; desk.classList.remove('editing'); bar().classList.add('hidden'); } }).observe(desk, { attributes: true, attributeFilter: ['class'] });
 
     function decorate() {
-        desk.querySelectorAll('.hw[data-w]').forEach(el => { const it = (getHome().items.find(x => x.id === el.dataset.w)) || {}; el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="del">✕</button>' + (it.kind === 'photo' ? '' : '<button class="hm-sz" data-act="size">' + ZL[it.size || 'half'] + ' ⤢</button>')); });
+        desk.querySelectorAll('.hw[data-w]').forEach(el => { const it = (getHome().items.find(x => x.id === el.dataset.w)) || {}; el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="del">✕</button>' + (it.kind === 'photo' ? '' : it.kind === 'custom' ? '<button class="hm-sz" data-act="design">✎ 设计</button>' : '<button class="hm-sz" data-act="size">' + ZL[it.size || 'half'] + ' ⤢</button>')); });
         $('desktopGrid').querySelectorAll('.app-icon').forEach(el => el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="hide">−</button>'));
         $('desktopDock').querySelectorAll('.dock-icon').forEach(el => el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="undock">−</button>'));
     }
@@ -107,6 +107,8 @@
         if (Date.now() - dragEndAt < 450) return;
         const fo0 = e.target.closest('[data-fo]');
         if (fo0 && !e.target.closest('.hm-x')) { if (window.HOMEFOLDER) HOMEFOLDER.open(fo0.dataset.fo, true); return; }
+        const cw0 = e.target.closest('.hw-custom[data-w]');   // 自定义组件：编辑状态下点一下 = 打开设计面板
+        if (cw0 && !e.target.closest('.hm-x')) { if (window.CW) window.CW.edit(cw0.dataset.w); return; }
         const b = e.target.closest('.hm-x,.hm-sz'); if (!b) return;
         if (fo0) { if (window.HOMEFOLDER) HOMEFOLDER.dissolve(fo0.dataset.fo); return; }
         const item = b.closest('[data-app],[data-w]'); if (!item) return;

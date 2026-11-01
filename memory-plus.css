@@ -1,0 +1,8 @@
+/* memory-plus.css —— 记忆账本 */
+.mp-list{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.mp-item{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;background:var(--card-bg);border:.5px solid var(--border-color);border-radius:12px;padding:8px 10px}
+.mp-item.pin{border-color:var(--theme-color)}
+.mp-t{flex:1;min-width:0;font-size:13.5px;line-height:1.5;color:var(--theme-dark)}
+.mp-t em{font-style:normal;font-size:10.5px;background:var(--accent-soft);color:var(--theme-dark);border-radius:8px;padding:1px 7px;margin-right:5px}
+.mp-t em.off{background:#e8d7ff}.mp-t em.on{background:#d7ecff}
+.mp-ops{display:flex;gap:2px;flex-shrink:0}.mp-ops button{border:none;background:none;color:var(--accent-text);font-size:13px;padding:2px 6px;cursor:pointer}

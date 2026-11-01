@@ -432,7 +432,7 @@ on('applyCustomThemeBtn', 'click', () => {
 });
 
 // ---- 美化设置 ----
-const UI_DEFAULTS = { myBubble: null, aiBubble: null, chatBg: null, bubbleRadius: 18, fontSize: 15, avatarSize: 42, avatarShape: 'round', iconRadius: 18, wallpaper: 'wp0', wallpaperData: null };
+const UI_DEFAULTS = { myBubble: null, aiBubble: null, chatBg: null, bubbleRadius: 18, fontSize: 15, avatarSize: 42, avatarShape: 'round', iconRadius: 18, wallpaper: 'wp0', wallpaperData: null, lockColor: null, lockFont: 'apple', lockTimeSize: 78, lockWeather: true, lockChar: true, lockHint: true, sbPct: true, lockWallpaperData: null };
 const WALLPAPERS = [
     { id: 'wp0', css: 'linear-gradient(165deg, #1a1a1e 0%, #2a1e24 42%, #7a3a4e 100%)' },
     { id: 'wp1', css: 'linear-gradient(160deg, #2a1e24 0%, #1a1a1e 55%, #5a2a3e 100%)' },
@@ -539,9 +539,34 @@ function applyUI() {
         r.setProperty('--wallpaper', ui.wallpaper === 'wp0' && tm === 'cream' ? CREAM_WP : ui.wallpaper === 'wp0' && tm === 'mono' ? MONO_WP : ui.wallpaper === 'wp0' && tm === 'monodark' ? RAIN_WP : wp.css);
     }
     const dkEl = document.getElementById('desktop'); if (dkEl) dkEl.classList.toggle('wp-default', ui.wallpaper === 'wp0' && !/^(mono|cream)/.test(store.getItem('themeMode') || ''));
+    // 锁屏自定义
+    const lk = document.getElementById('lockScreen');
+    if (lk) {
+        if (ui.lockColor) { r.setProperty('--lock-color', ui.lockColor); lk.classList.add('lk-custom'); } else { r.removeProperty('--lock-color'); lk.classList.remove('lk-custom'); }
+        ['apple', 'thin', 'round', 'serif', 'mono', 'app'].forEach(f => lk.classList.toggle('lk-f-' + f, (ui.lockFont || 'apple') === f));
+        r.setProperty('--lock-time-size', (ui.lockTimeSize || 78) + 'px');
+        if (ui.lockWallpaperData) { r.setProperty('--lock-wallpaper', 'url("' + ui.lockWallpaperData + '")'); } else { r.removeProperty('--lock-wallpaper'); }
+        lk.classList.toggle('lk-nowx', ui.lockWeather === false);
+        lk.classList.toggle('lk-nochar', ui.lockChar === false);
+        lk.classList.toggle('lk-nohint', ui.lockHint === false);
+    }
+    document.documentElement.classList.toggle('sb-nopct', ui.sbPct === false);
+    try { applyCustomCss(); } catch (e) {}
     try { fixBubbleContrast(); } catch (e) {}
 }
 
+const LOCK_COLORS = [['跟随主题', ''], ['白色', '#ffffff'], ['深灰', '#4d4650'], ['黑色', '#111111'], ['粉色', '#ff8fab'], ['浅蓝', '#8ecae6'], ['奶黄', '#ffd166'], ['薄荷', '#7fd8be'], ['紫色', '#b79ced']];
+function lockThemeColor() { try { const lk = document.getElementById('lockScreen'); lk.classList.remove('lk-custom'); const c = getComputedStyle(lk).color; const m = c.match(/\d+/g).slice(0, 3).map(Number); return '#' + m.map(v => v.toString(16).padStart(2, '0')).join(''); } catch (e) { return '#ffffff'; } }
+// ---- 自定义 CSS ----
+function applyCustomCss() {
+    try {
+        let st = document.getElementById('customCssStyle');
+        if (!st) { st = document.createElement('style'); st.id = 'customCssStyle'; }
+        document.head.appendChild(st);   // 每次都挪到 <head> 最后，保证盖得过其它样式
+        const off = store.getItem('customCssOff') === '1' || /[?&]nocss=1/.test(location.search);
+        st.textContent = off ? '' : (store.getItem('customCss') || '');
+    } catch (e) { }
+}
 let uiControlsBound = false;
 function renderUIControls() {
     const ui = getUI();
@@ -555,6 +580,14 @@ function renderUIControls() {
     set('uiAvatarSize', ui.avatarSize); label('uiAvatarSizeVal', ui.avatarSize);
     set('uiAvatarShape', ui.avatarShape);
     set('uiIconRadius', ui.iconRadius); label('uiIconRadiusVal', ui.iconRadius);
+    set('uiLockColor', ui.lockColor || lockThemeColor());
+    set('uiLockFont', ui.lockFont || 'apple');
+    const sw = document.getElementById('lockColorSwatches');
+    if (sw) sw.innerHTML = LOCK_COLORS.map(c => '<div class="lk-sw' + ((ui.lockColor || '') === (c[1] || '') ? ' active' : '') + '" data-c="' + (c[1] || '') + '" style="background:' + (c[1] || 'linear-gradient(135deg,#fff 50%,#4d4650 50%)') + '" title="' + c[0] + '"></div>').join('');
+    set('uiLockTimeSize', ui.lockTimeSize || 78); label('uiLockTimeSizeVal', ui.lockTimeSize || 78);
+    [['uiLockWeather', 'lockWeather'], ['uiLockChar', 'lockChar'], ['uiLockHint', 'lockHint'], ['uiSbPct', 'sbPct']].forEach(([id, k]) => { const el = document.getElementById(id); if (el) el.checked = ui[k] !== false; });
+    { const t = document.getElementById('uiCssText'); if (t && document.activeElement !== t) t.value = store.getItem('customCss') || ''; const o = document.getElementById('uiCssOn'); if (o) o.checked = store.getItem('customCssOff') !== '1'; }
+    const lp = document.getElementById('lockWpPreview'); if (lp) { lp.style.backgroundImage = ui.lockWallpaperData ? 'url("' + ui.lockWallpaperData + '")' : 'var(--wallpaper)'; }
 
     const box = document.getElementById('wallpaperOptions');
     if (box) {
@@ -578,6 +611,30 @@ function renderUIControls() {
     bind('uiAvatarSize', 'avatarSize', true, 'uiAvatarSizeVal');
     bind('uiAvatarShape', 'avatarShape');
     bind('uiIconRadius', 'iconRadius', true, 'uiIconRadiusVal');
+    bind('uiLockColor', 'lockColor'); bind('uiLockFont', 'lockFont');
+    on('lockColorSwatches', 'click', (e) => { const d = e.target.closest('[data-c]'); if (!d) return; const u = getUI(); u.lockColor = d.dataset.c || null; saveUI(u); applyUI(); renderUIControls(); }); bind('uiLockTimeSize', 'lockTimeSize', true, 'uiLockTimeSizeVal');
+    [['uiLockWeather', 'lockWeather'], ['uiLockChar', 'lockChar'], ['uiLockHint', 'lockHint'], ['uiSbPct', 'sbPct']].forEach(([id, k]) => {
+        const el = document.getElementById(id); if (!el) return;
+        el.addEventListener('change', () => { const u = getUI(); u[k] = el.checked; saveUI(u); applyUI(); });
+    });
+    { const t = document.getElementById('uiCssText'); let tm = null;
+      if (t) t.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { try { store.setItem('customCss', t.value); } catch (e) { uiAlert('保存失败：CSS 太大了'); } applyCustomCss(); }, 350); });
+      const o = document.getElementById('uiCssOn'); if (o) o.addEventListener('change', () => { if (o.checked) store.removeItem('customCssOff'); else store.setItem('customCssOff', '1'); applyCustomCss(); }); }
+    on('uiCssImportBtn', 'click', () => document.getElementById('uiCssFile').click());
+    on('uiCssFile', 'change', (e) => {
+        const f = e.target.files[0]; if (!f) return; const r = new FileReader();
+        r.onload = () => { try { store.setItem('customCss', String(r.result || '')); store.removeItem('customCssOff'); } catch (er) { uiAlert('保存失败：文件太大了'); } applyCustomCss(); renderUIControls(); };
+        r.readAsText(f); e.target.value = '';
+    });
+    on('uiCssClearBtn', 'click', async () => { if (!(await uiConfirm('清空自定义 CSS 吗？'))) return; store.removeItem('customCss'); applyCustomCss(); renderUIControls(); });
+    on('uiLockWpUploadBtn', 'click', () => document.getElementById('uiLockWpInput').click());
+    on('uiLockWpInput', 'change', (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        readImageCompressed(file, (data) => { const u = getUI(); u.lockWallpaperData = data; saveUI(u); applyUI(); renderUIControls(); }, 1600);
+        e.target.value = '';
+    });
+    on('uiLockWpClearBtn', 'click', () => { const u = getUI(); u.lockWallpaperData = null; saveUI(u); applyUI(); renderUIControls(); });
+    on('uiLockColorResetBtn', 'click', () => { const u = getUI(); u.lockColor = null; saveUI(u); applyUI(); renderUIControls(); });
     on('wallpaperOptions', 'click', (e) => {
         const sw = e.target.closest('[data-wp]');
         if (!sw) return;
@@ -608,7 +665,8 @@ function updateTime() {
     const el = document.getElementById('statusTime');
     const lockEl = document.getElementById('lockTime');
     if (el && el.textContent !== timeStr) el.textContent = timeStr;   // 文字没变就不写：以前每秒重写，白白触发观察器（v4.2.9）
-    if (lockEl && lockEl.textContent !== timeStr) lockEl.textContent = timeStr;
+    if (lockEl && lockEl.textContent !== timeStr) { lockEl.textContent = timeStr; lockEl.dataset.t = timeStr; }   // data-t 给 v44 的毛玻璃数字层用
+    if (lockEl && !lockEl.dataset.t) lockEl.dataset.t = timeStr;
     const dateEl = document.getElementById('lockDate');
     if (dateEl) {
         const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
@@ -655,7 +713,7 @@ setTimeout(() => {
 }, 500);
 
 // ---------- 6. 界面切换 ----------
-const allApps = ['chat', 'chatRoom', 'chatDetail', 'contacts', 'contactDetail', 'character', 'takeout', 'peek', 'mcp', 'worldbook', 'shopping', 'intimate', 'games', 'toolkit', 'theme', 'settings', 'groupPick', 'groupDetail', 'chatSearch', 'nest', 'homeEdit', 'period'];
+const allApps = ['tarot', 'chat', 'chatRoom', 'chatDetail', 'contacts', 'contactDetail', 'character', 'takeout', 'peek', 'mcp', 'worldbook', 'shopping', 'intimate', 'games', 'toolkit', 'theme', 'settings', 'groupPick', 'groupDetail', 'chatSearch', 'nest', 'homeEdit', 'period', 'flight'];
 
 function openApp(appName) {
     document.getElementById('desktop').classList.add('hidden');
@@ -673,6 +731,8 @@ function openApp(appName) {
     if (appName === 'nest') enterNest();
     if (appName === 'intimate') refreshIntimatePanel();
     if (appName === 'worldbook') showWBList();
+    if (appName === 'tarot' && typeof window.renderTarotApp === 'function') window.renderTarotApp();
+    if (appName === 'flight' && typeof window.renderFlightApp === 'function') window.renderFlightApp();
 }
 function goHome() {
     allApps.forEach(app => {
@@ -710,7 +770,7 @@ document.querySelectorAll('#wechatTabs .tab').forEach(t => {
 function renderAllPickers() {
     const chars = getChars();
     const activeId = getActiveCharId();
-    const selectors = ['momentsCharSelect', 'mcpCharSelect', 'intimateCharSelect', 'toolkitCharSelect', 'gamesCharSelect', 'takeoutCharSelect', 'shoppingCharSelect'];
+    const selectors = ['momentsCharSelect', 'mcpCharSelect', 'intimateCharSelect', 'toolkitCharSelect', 'gamesCharSelect', 'takeoutCharSelect', 'shoppingCharSelect', 'flightCharSelect'];
     selectors.forEach(sid => {
         const sel = document.getElementById(sid);
         if (!sel) return;
@@ -718,7 +778,7 @@ function renderAllPickers() {
         sel.innerHTML = chars.map(c => '<option value="' + escapeHtml(c.id) + '"' + (c.id === activeId ? ' selected' : '') + '>' + escapeHtml(c.name) + '</option>').join('');
     });
 }
-['momentsCharSelect', 'mcpCharSelect', 'intimateCharSelect', 'toolkitCharSelect', 'gamesCharSelect', 'takeoutCharSelect', 'shoppingCharSelect'].forEach(sid => {
+['momentsCharSelect', 'mcpCharSelect', 'intimateCharSelect', 'toolkitCharSelect', 'gamesCharSelect', 'takeoutCharSelect', 'shoppingCharSelect', 'flightCharSelect'].forEach(sid => {
     on(sid, 'change', (e) => {
         setActiveCharId(e.target.value);
         renderAllPickers();
@@ -851,8 +911,8 @@ function chatTimeSep(box, ts) {
 function markGroupTail(box, msgDiv, senderName) {
     const prev = msgDiv.previousElementSibling;
     msgDiv.dataset.sn = senderName || '';
-    msgDiv.classList.add('grp-last');
-    if (prev && prev.classList.contains('message') && prev.className.split(' ').indexOf(msgDiv.classList.contains('user-message') ? 'user-message' : 'ai-message') >= 0 && (prev.dataset.sn || '') === (senderName || '')) prev.classList.remove('grp-last');
+    msgDiv.classList.add('grp-last', 'grp-first');
+    if (prev && prev.classList.contains('message') && prev.className.split(' ').indexOf(msgDiv.classList.contains('user-message') ? 'user-message' : 'ai-message') >= 0 && (prev.dataset.sn || '') === (senderName || '')) { prev.classList.remove('grp-last'); msgDiv.classList.remove('grp-first'); }
 }
 const readText = (r) => r ? '已读' : '未读';
 function appendMessage(text, className, customAvatar, isHtml, senderName, ts, read) {
@@ -1197,7 +1257,7 @@ function flattenMidSystem(messages) {
     const out = messages.map((m, i) => (i > 0 && m.role === 'system') ? { role: 'user', content: '（系统提示）' + m.content } : m);
     return mergeSameRole(out.slice(1)).reduce((a, m) => a.concat(m), [out[0]]);
 }
-function chatTemp() { const v = parseFloat(store.getItem('chatTemp')); return v >= 0.2 && v <= 1.6 ? v : 1.0; }
+function chatTemp() { const v = parseFloat(store.getItem('chatTemp')); return v >= 0.2 && v <= 1.6 ? v : 0.85; }   // 默认 0.85：1.0 太发散，容易前言不搭后语
 async function fetchChat(messages, stream, signal) {
     const go = (msgs) => apiFetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY }, body: JSON.stringify({ model: API_MODEL, messages: msgs, stream: stream, temperature: chatTemp() }), signal: signal });
     let r = await go(messages);
@@ -2405,7 +2465,7 @@ bindButton('nightBtn', 'lifekitContent', "现在是晚上，跟我说晚安。�
 bindButton('mealBtn', 'lifekitContent', "到饭点了，告诉我你吃了什么，关心我吃了没。直接输出。", "吃饭啦");
 on('weatherBtn', 'click', async () => {
     const box = $('lifekitContent'); box.textContent = '正在看天气…';
-    try { const w = await fetchWeather(false); const real = w ? '（真实天气：' + weatherLine(w) + '）' : '（还没设置所在城市或没查到天气，请在「TA的生活」里填城市；不要编造具体天气）';
+    try { const w = await fetchWeather(false); const real = w ? '（真实天气：' + weatherLine(w) + '）' : '（还没设置所在城市或没查到天气，请在「TA的生活 → 查岗」里填城市；不要编造具体天气）';
         const reply = await askAI('告诉我今天天气，叮嘱我穿衣服。' + real + '直接输出。', true);
         box.innerHTML = '<div class="content-text"><b>今日天气</b><br>' + escapeHtml(reply).replace(/\n/g, '<br>') + '</div>'; } catch (error) { box.textContent = '出错了：' + error.message; }
 });
@@ -3627,6 +3687,7 @@ async function generateDiary(charId, force) {
         const chars = getChars();
         const cc = chars.find(x => x.id === charId);
         if (cc) { cc.diary = (cc.diary || []).filter(d => d.date !== today); cc.diary.unshift(entry); cc.diary = cc.diary.slice(0, 60); saveChars(chars); }
+        try { lifeUpdate(charId, l => { l.diary = (l.diary || []).filter(d => d.date !== today); l.diary.push({ id: 'd' + Date.now().toString(36), ts: entry.ts, date: today, text: entry.text }); l.diary = l.diary.slice(-200); }); } catch (e) {}
     } catch (e) {}
     diaryBusy[charId] = false;
     if (mcpTab === 'diary') renderDiary();
@@ -4626,28 +4687,9 @@ on('mcpPlanBtn', 'click', () => { const id = getActiveCharId(); if (!id) return;
 function renderCare() {
     const id = getActiveCharId(), c = id ? getChar(id) : null; const box = $('mcpCareStreak'); if (!box) return;
     if (!c) { box.innerHTML = '<p class="empty-tip">先创建角色吧~</p>'; return; }
-    const L = lifeOf(c), today = todayStr(); const mDone = L.checkin.morning.includes(today), nDone = L.checkin.night.includes(today);
+    const L = lifeOf(c), today = todayStr();
     box.innerHTML = '<div class="care-row"><div class="care-cell"><b>' + streakOf(L.checkin.morning) + '</b><span>早安连续天数</span></div><div class="care-cell"><b>' + streakOf(L.checkin.night) + '</b><span>晚安连续天数</span></div><div class="care-cell"><b>' + L.focus.sessions.filter(s => s.date === today).reduce((a, s) => a + s.min, 0) + '</b><span>今日专注(分钟)</span></div></div>';
-    $('mcpMorningBtn').textContent = mDone ? '今天已道早安 ✓' : '☀ 说早安'; $('mcpMorningBtn').disabled = mDone;
-    $('mcpNightBtn').textContent = nDone ? '今天已道晚安 ✓' : '☾ 说晚安'; $('mcpNightBtn').disabled = nDone;
-    const last = L.lastGreeting; $('mcpCareReply').innerHTML = last ? '<div class="care-reply"><span class="care-who">' + escapeHtml(c.name) + '</span>' + escapeHtml(last.text) + '</div>' : '';
 }
-async function doCheckin(kind) {
-    const id = getActiveCharId(); if (!id) return; if (needKey()) return;
-    const today = todayStr(), c = getChar(id), L = lifeOf(c);
-    if (L.checkin[kind].includes(today)) return;
-    lifeUpdate(id, l => { l.checkin[kind].push(today); l.checkin[kind] = l.checkin[kind].slice(-400); });
-    bumpMood(id, 3); addIntimacy(id, 2);
-    const s = streakOf(getChar(id).life.checkin[kind]); renderCare();
-    $('mcpCareReply').innerHTML = '<p class="empty-tip">TA 正在回你...</p>';
-    try {
-        const t = await callPersona(id, timeContext() + '\n我对你说了' + (kind === 'morning' ? '早安' : '晚安') + '，这是我们连续第' + s + '天了。用你的语气简短回应（1-3句，口语，自然带点你此刻的状态）。只输出你说的话。', 1.0);
-        lifeUpdate(id, l => { l.lastGreeting = { text: oneLine(t), ts: Date.now() }; });
-    } catch (e) { uiAlert('TA 没听清：' + e.message); }
-    renderCare();
-}
-on('mcpMorningBtn', 'click', () => doCheckin('morning'));
-on('mcpNightBtn', 'click', () => doCheckin('night'));
 
 let focusT = null, focusEnd = 0, focusMin = 0, focusChar = null;
 function renderFocus() {
@@ -5032,6 +5074,7 @@ setInterval(() => { const a = $('nestApp'); if (a && !a.classList.contains('hidd
 
 // ---------- 31. 主屏幕：小组件 + 自定义图标 ----------
 const HOME_APPS = [
+    { id: 'tarot', name: '测一测', cls: 'tarot-icon', face: '♧', go: () => openApp('tarot') },
     { id: 'chat', name: '微信', cls: 'wechat-icon', face: '(´･ᴗ･)', go: () => openApp('chat') },
     { id: 'takeout', name: '外卖', cls: 'takeout-icon', face: '(｡•ᴗ•｡)', go: () => openApp('takeout') },
     { id: 'shopping', name: '淘宝', cls: 'shop-icon', face: '(ﾉ˃ᴗ˂)ﾉ', go: () => openApp('shopping') },
@@ -5045,16 +5088,18 @@ const HOME_APPS = [
     { id: 'theme', name: '主题', cls: 'theme-icon', face: '(灬╹ω╹灬)', go: () => openApp('theme') },
     { id: 'settings', name: '设置', cls: 'settings-icon', face: '(・ω・)ゞ', go: () => openApp('settings') }
 ];
-const HOME_WIDGETS = { us: '我们', weather: '天气', music: '一起听', cal: '月历', clock: '时钟', status: 'TA的状态', anni: '纪念日', pet: '小窝宠物', streak: '打卡', note: '便签', photo: '照片', stack: '照片堆叠' };
+const HOME_WIDGETS = { us: '我们', weather: '天气', music: '一起听', cal: '月历', clock: '时钟', status: 'TA的状态', anni: '纪念日', pet: '小窝宠物', streak: '打卡', note: '便签', photo: '照片', stack: '照片堆叠', custom: '自定义组件' };
 // 软糯风格用的线条图标（原创，viewBox 24）
 const GLYPH = {
+    tarot: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M7 7l10 10M17 7L7 17"/><path d="M12 7.5l2 4.5-2 4.5-2-4.5z"/>',
     chat: '<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-3.5 3v-3h0A2.5 2.5 0 0 1 5 12.5z"/><path d="M9.2 9.7h.01M12 9.7h.01M14.8 9.7h.01"/>',
     takeout: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 4c-1 1 1 2 0 3.2M13 4c-1 1 1 2 0 3.2"/>',
     shopping: '<path d="M6 8.5h12l-1 10.5H7z"/><path d="M9 8.5V7.5a3 3 0 0 1 6 0v1"/>',
     mcp: '<path d="M12 19.5s-7-4.3-7-9.6A3.8 3.8 0 0 1 12 7.8a3.8 3.8 0 0 1 7 2.1c0 5.3-7 9.6-7 9.6z"/>',
     nest: '<path d="M4 11l8-6.5 8 6.5v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M10 20v-5h4v5"/>',
     intimate: '<circle cx="9.5" cy="12" r="5"/><circle cx="14.5" cy="12" r="5"/>',
-    games: '<path d="M7 8h10a4 4 0 0 1 4 4v1.5a2.5 2.5 0 0 1-4.4 1.6L15.5 14h-7l-1.1 1.1A2.5 2.5 0 0 1 3 13.5V12a4 4 0 0 1 4-4z"/><path d="M8 10.5v3M6.5 12h3M16 11.3h.01M18 12.7h.01"/>',
+    games: '<path d="M7 8h10a4 4 0 0 1 4 4v1.5a2.5 2.5 0 0 1-4.4 1.6L15.5 14h-7l-1.1 1.1A2.5 2.5 0 0 1 3 13.5V12a4 4 0 0 1 4-4z"/><path d="M8 10.5v3M6.5 12h3M16 11.3h.01M18 12.7h.01"/>' ,
+    flight: '<path d="M3 12l18-8-5.5 17-3.2-6.5L3 12z"/><path d="M12.3 14.5L21 4"/>' ,
     toolkit: '<circle cx="12" cy="12" r="3.6"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4"/>',
     worldbook: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13.5H6.5A1.5 1.5 0 0 0 5 19z"/><path d="M5 19a1.5 1.5 0 0 0 1.5 1.5H19v-3"/><path d="M9 8.5h6"/>',
     theme: '<path d="M12 4l1.9 4.9 5.1 1.6-5.1 1.7L12 17.5l-1.9-5.3L5 10.5l5.1-1.6z"/><path d="M18.5 16.5v3M17 18h3"/>',
@@ -5076,11 +5121,15 @@ function wxGlyph(code) {
     return '<svg class="wx-svg" viewBox="0 0 48 48" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + WX_SVG[k] + '</svg>';
 }
 function homeStyleOf(kind) { return store.getItem(kind === 'icon' ? 'homeIconStyle' : 'homeWidgetStyle') || 'glass'; }
+// 第一页（情侣卡片 + 常用 12 个）；其余应用默认放第二页。按应用 id 判断，和脚本加载先后无关
+const HOME_PAGE0 = ['tarot', 'takeout', 'shopping', 'nest', 'homeland', 'games', 'period', 'toolkit', 'worldbook', 'theme', 'memo', 'album'];
+const HOME_GONE = ['flight', 'swap']; // 已并进「心动小游戏」/「TA的生活 → 查岗」，桌面不再单独放图标
+const homePageOfApp = (id) => HOME_PAGE0.indexOf(id) >= 0 ? 0 : 1;
 function homeDefault() {
     return {
-        v: 2, hidden: [], dock: ['chat', 'mcp', 'intimate', 'settings'], icons: {},
-        items: [{ t: 'w', id: 'w_us', kind: 'us', size: 'wide', data: {} }, { t: 'w', id: 'w_weather', kind: 'weather', size: 'half', data: {} }, { t: 'w', id: 'w_music', kind: 'music', size: 'half', data: {} }]
-            .concat(HOME_APPS.map(a => ({ t: 'a', id: a.id })))
+        v: 3, hidden: [], dock: ['chat', 'mcp', 'intimate', 'settings'], icons: {}, pages: 2,
+        items: [{ t: 'w', id: 'w_us', kind: 'us', size: 'wide', data: {}, page: 0 }]
+            .concat(HOME_APPS.map(a => ({ t: 'a', id: a.id, page: homePageOfApp(a.id) })))
     };
 }
 function getHome() {
@@ -5091,12 +5140,22 @@ function getHome() {
         const icons = h.icons || {}; h = d; h.icons = icons; h.items = d.items.slice(0, 3).concat(keep, d.items.slice(3)); saveHome(h);
         setTimeout(() => { try { uiAlert('桌面已整理成新样子～想换回旧风格：长按桌面 → 编辑主屏', 3600); } catch (e) {} }, 1200);
     }
+    if ((h.v || 1) < 3) { // 新版桌面：分成两页，第一页只留情侣卡片（天气 / 一起听这两个默认组件拿掉，想要随时能从「编辑主屏」加回来）
+        h.items = h.items.filter(i => !(i.t === 'w' && (i.id === 'w_weather' || i.id === 'w_music')));
+        if ((h.pages || 1) <= 1) { // 以前一直都只有一页：重新分页；已经自己分过页的人保持原样
+            h.pages = 2;
+            h.items.forEach(i => { i.page = i.t === 'a' ? homePageOfApp(i.id) : 0; });
+        }
+        h.v = 3; saveHome(h);
+    }
     const inFo = {}; h.items.forEach(i => { if (i.t === 'f') { i.apps = (i.apps || []).filter(id => HOME_APPS.some(a => a.id === id)); i.apps.forEach(id => inFo[id] = 1); } });
     h.items = h.items.filter(i => !(i.t === 'a' && inFo[i.id]));
     HOME_APPS.forEach(a => { if (!inFo[a.id] && !h.items.some(i => i.t === 'a' && i.id === a.id)) h.items.push({ t: 'a', id: a.id }); });
     h.items = h.items.filter(i => i.t !== 'f' || i.apps.length > 0);
     h.icons = h.icons || {}; h.hidden = h.hidden || []; h.dock = h.dock || []; h.pages = Math.max(1, h.pages || 1);
-    h.items.forEach(i => { if (i.page == null || i.page >= h.pages || i.page < 0) i.page = 0; });
+    h.items = h.items.filter(i => !(i.t === 'a' && HOME_GONE.indexOf(i.id) >= 0)); h.dock = h.dock.filter(id => HOME_GONE.indexOf(id) < 0);
+    // 新装进来的应用（后面才加载的广场 / 地图…）没有页码：按应用 id 放到对应那一页，不再全堆在第一页
+    h.items.forEach(i => { if (i.page == null || i.page >= h.pages || i.page < 0) i.page = (i.t === 'a' && h.pages > 1) ? Math.min(homePageOfApp(i.id), h.pages - 1) : 0; });
     return h;
 }
 function saveHome(h) { try { store.setItem('homeLayout', JSON.stringify(h)); } catch (e) { uiAlert('保存失败'); } }
@@ -5109,6 +5168,7 @@ function iconHtml(a, h, dock) {
 }
 function widgetHtml(w) {
     if (w.kind === 'stack') return window.PSTACK ? window.PSTACK.html(w) : '<div class="hw hw-stack ' + (w.size || 'half') + '" data-w="' + w.id + '"></div>';
+    if (w.kind === 'custom') return window.CW ? window.CW.html(w) : '<div class="hw hw-custom" data-w="' + w.id + '"></div>';
     const id = getActiveCharId(), c = id ? getChar(id) : null, d = new Date();
     let body = '', cls = 'hw hw-' + w.kind + ' ' + w.size;
     if (w.kind === 'us') {
@@ -5174,6 +5234,7 @@ function homeClick(e) {
     const ap = e.target.closest('[data-app]'); if (ap) { const a = appBy(ap.dataset.app); if (a) a.go(); return; }
     const w = e.target.closest('[data-w]'); if (!w) return; const h = getHome(), it = h.items.find(x => x.id === w.dataset.w); if (!it) return;
     if (it.kind === 'stack') { if (window.PSTACK) window.PSTACK.click(it, e); return; }
+    if (it.kind === 'custom') { if (window.CW) window.CW.click(it, e); return; }
     if (it.kind === 'us') { const id = getActiveCharId(), c = id ? getChar(id) : null; if (!c) { openApp('chat'); return; } const L0 = lifeOf(c); if (L0.days.some(d => /在一起/.test(d.name))) { openApp('mcp'); setMcpTab('days'); } else uiPrompt('你们在一起的日子（格式 2025-02-14）：', '').then(v => { if (v === null) return; v = v.trim(); if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(v)) { uiAlert('格式不对，像 2025-02-14 这样写'); return; } const p = v.split('-'); lifeUpdate(id, l => { l.days.push({ id: lifeId(), name: '在一起', date: p[0] + '-' + pad2(+p[1]) + '-' + pad2(+p[2]), yearly: false }); }); renderHome(); }); return; }
     if (it.kind === 'music') { openApp('mcp'); setMcpTab('together'); return; }
     if (it.kind === 'status') openApp('mcp'); else if (it.kind === 'anni') { openApp('mcp'); setMcpTab('days'); } else if (it.kind === 'streak') { openApp('mcp'); setMcpTab('care'); }
@@ -5208,10 +5269,10 @@ function renderHomeEdit() {
             const inner = (it.apps || []).map(appBy).filter(Boolean).map(a => { const c = h.icons[a.id] || {}; return '<div class="he-row" style="margin-left:22px"><span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + c.img + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span><div class="he-name">' + escapeHtml(c.name || a.name) + '<small style="opacity:.5"> · 在文件夹里</small></div><div class="he-ctl"><button data-ico="' + a.id + '">改图标</button></div></div>'; }).join('');
             return frow + inner;
         }
-        if (it.t === 'w') { name = '▦ ' + HOME_WIDGETS[it.kind]; prev = '<span class="he-prev he-w">▦</span>'; }
+        if (it.t === 'w') { name = '▦ ' + (it.kind === 'custom' ? ((it.data && it.data.name) || '自定义组件') : HOME_WIDGETS[it.kind]); prev = '<span class="he-prev he-w">▦</span>'; }
         else { const a = appBy(it.id); if (!a) return ''; const c = h.icons[a.id] || {}; name = c.name || a.name; prev = '<span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + c.img + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span>'; }
         const ctl = it.t === 'w'
-            ? '<button data-he="size" data-i="' + i + '">' + ({ s: '小', half: '中', wide: '大' }[it.size] || '中') + '</button>' + (it.kind === 'photo' ? '<button data-he="photo" data-i="' + i + '">选图</button>' : '') + (it.kind === 'stack' ? '<button data-he="stack" data-i="' + i + '">设计</button>' : '') + (it.kind === 'note' ? '<button data-he="note" data-i="' + i + '">编辑</button>' : '') + '<button data-he="del" data-i="' + i + '">删除</button>'
+            ? (it.kind === 'custom' ? '<button data-he="custom" data-i="' + i + '">设计</button>' : '<button data-he="size" data-i="' + i + '">' + ({ s: '小', half: '中', wide: '大' }[it.size] || '中') + '</button>') + (it.kind === 'photo' ? '<button data-he="photo" data-i="' + i + '">选图</button>' : '') + (it.kind === 'stack' ? '<button data-he="stack" data-i="' + i + '">设计</button>' : '') + (it.kind === 'note' ? '<button data-he="note" data-i="' + i + '">编辑</button>' : '') + '<button data-he="del" data-i="' + i + '">删除</button>'
             : '<button data-he="icon" data-i="' + i + '">改图标</button><button data-he="dock" data-i="' + i + '" class="' + (h.dock.indexOf(it.id) >= 0 ? 'on' : '') + '">Dock</button><button data-he="vis" data-i="' + i + '" class="' + (h.hidden.indexOf(it.id) >= 0 ? '' : 'on') + '">' + (h.hidden.indexOf(it.id) >= 0 ? '已隐藏' : '显示') + '</button>';
         return '<div class="he-row">' + prev + '<div class="he-name">' + escapeHtml(name) + '</div><div class="he-ctl">' + ctl + '<button data-he="up" data-i="' + i + '">↑</button><button data-he="down" data-i="' + i + '">↓</button></div></div>';
     }).join('');
@@ -5237,10 +5298,18 @@ on('homeEditList', 'click', async (e) => {
     else if (act === 'note') { const v = await uiPrompt('便签内容：', it.data.text || ''); if (v === null) return; it.data.text = v; }
     else if (act === 'icon') { openIconEdit(it.id); return; }
     else if (act === 'stack') { if (window.PSTACK) window.PSTACK.edit(it.id); return; }
+    else if (act === 'custom') { if (window.CW) window.CW.edit(it.id); return; }
     saveHome(h); renderHomeEdit(); renderHome();
 });
 on('homeEditList', 'click', (e) => { const b = e.target.closest('button[data-ico]'); if (b) openIconEdit(b.dataset.ico); });
-on('homeAddWidgets', 'click', (e) => { const b = e.target.closest('[data-addw]'); if (!b) return; const h = getHome(), k = b.dataset.addw; h.items.unshift({ t: 'w', id: 'w_' + k + Date.now().toString(36), kind: k, size: (k === 'clock' || k === 'photo' || k === 'cal') ? 'wide' : 'half', data: {} }); saveHome(h); renderHomeEdit(); renderHome(); uiAlert('已添加到桌面最前面，可以用 ↑↓ 调整位置'); });
+on('homeAddWidgets', 'click', (e) => {
+    const b = e.target.closest('[data-addw]'); if (!b) return; const k = b.dataset.addw;
+    if (k === 'custom') { if (window.CW) window.CW.openAdd(); return; }
+    const h = getHome(), pg = window.homePage || 0, w = { t: 'w', id: 'w_' + k + Date.now().toString(36), kind: k, size: (k === 'clock' || k === 'photo' || k === 'cal') ? 'wide' : 'half', data: {}, page: pg };
+    // 放在这一页情侣卡片的后面，不会把卡片挤到下面去
+    let at = 0; h.items.forEach((x, i) => { if (x.t === 'w' && x.kind === 'us' && (x.page || 0) === pg) at = i + 1; });
+    h.items.splice(at, 0, w); saveHome(h); renderHomeEdit(); renderHome(); uiAlert('已添加到第 ' + (pg + 1) + ' 页，可以用 ↑↓ 调整位置');
+});
 on('homeResetBtn', 'click', async () => { if (!(await uiConfirm('恢复默认的主屏幕布局和图标吗？'))) return; store.removeItem('homeLayout'); renderHomeEdit(); renderHome(); });
 // 图标编辑
 let _iconEditId = null, _iconDraft = null;
@@ -5291,10 +5360,13 @@ const CHAT_BG_PRESETS = [
 function effBg(o) { if (o && o.bg) return o.bg === 'none' ? '' : o.bg; return store.getItem('chatBgAll') || ''; } // 'none' = 这个聊天明确不要背景（不跟随全局）
 function bgLayer(v) { if (!v) return ''; const p = CHAT_BG_PRESETS.find(x => x[0] === v); return p ? p[1] : 'url("' + v + '") center/cover no-repeat'; }
 function chatOwner() { return currentGroupId ? getGroup(currentGroupId) : (currentChatCharId ? getChar(currentChatCharId) : null); }
-function chatStyleMode() { return store.getItem('chatStyle') || 'ios'; }
+function chatStyleMode() { const v = store.getItem('chatStyle'); return v === 'ios' || v === 'classic' ? v : 'imsg'; }
+// 头像显示：all=每句都显示  first=每组第一句  last=每组最后一句  none=不显示
+function chatAvMode() { const v = store.getItem('chatAvMode'); return v === 'all' || v === 'first' || v === 'none' ? v : 'last'; }
+function applyChatAv() { const app = $('chatRoomApp'); if (!app) return; ['all', 'first', 'last', 'none'].forEach(k => app.classList.toggle('av-' + k, chatAvMode() === k)); }
 function applyChatBg() {
     const app = $('chatRoomApp'), box = $('chatBox'); if (!app || !box) return;
-    app.classList.toggle('chat-ios', chatStyleMode() === 'ios');
+    app.classList.toggle('chat-ios', chatStyleMode() !== 'classic'); app.classList.toggle('chat-imsg', chatStyleMode() === 'imsg'); applyChatAv();
     const o = chatOwner(), v = effBg(o), dim = parseInt(store.getItem('chatBgDim') || '0', 10) || 0;
     const layers = []; if (v && dim > 0) layers.push('linear-gradient(rgba(0,0,0,' + (dim / 100) + '),rgba(0,0,0,' + (dim / 100) + '))'); if (v) layers.push(bgLayer(v));
     box.style.background = layers.length ? layers.join(',') : '';
@@ -5308,6 +5380,7 @@ function openChatBgModal(scope) {
 function renderChatBgModal() {
     const o = chatOwner(), cur = _bgScope === 'one' ? ((o && o.bg) || '') : (store.getItem('chatBgAll') || '');
     $('cbStyleSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === chatStyleMode()));
+    if ($('cbAvSeg')) $('cbAvSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.a === chatAvMode()));
     $('cbScopeSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.sc === _bgScope); });
     $('cbScopeSeg').style.display = chatOwner() ? '' : 'none';
     $('cbSwatches').innerHTML = (_bgScope === 'one' ? '<div class="cb-sw none' + (!cur ? ' on' : '') + '" data-v="">跟随全局</div><div class="cb-sw none' + (cur === 'none' ? ' on' : '') + '" data-v="none">无背景</div>' : '<div class="cb-sw none' + (!cur ? ' on' : '') + '" data-v="">无</div>') + CHAT_BG_PRESETS.map(p => '<div class="cb-sw' + (cur === p[0] ? ' on' : '') + '" data-v="' + p[0] + '" style="background:' + p[1] + '"></div>').join('') +
@@ -5322,6 +5395,7 @@ function setChatBg(v) {
 on('cbSwatches', 'click', (e) => { const sw = e.target.closest('.cb-sw'); if (!sw || sw.dataset.v === 'keep') return; if (sw.dataset.v === '' && _bgScope === 'one') { const id = currentGroupId || currentChatCharId; /* 清除本聊天背景 → 回退到全局 */ } setChatBg(sw.dataset.v); });
 on('cbUploadBtn', 'click', () => homePickImage((d) => setChatBg(d), 1280));
 on('cbStyleSeg', 'click', (e) => { const b = e.target.closest('button[data-s]'); if (!b) return; store.setItem('chatStyle', b.dataset.s); applyChatBg(); renderChatBgModal(); });
+on('cbAvSeg', 'click', (e) => { const b = e.target.closest('button[data-a]'); if (!b) return; store.setItem('chatAvMode', b.dataset.a); applyChatAv(); renderChatBgModal(); });
 on('cbScopeSeg', 'click', (e) => { const b = e.target.closest('button[data-sc]'); if (!b) return; _bgScope = b.dataset.sc; renderChatBgModal(); });
 on('cbDim', 'input', (e) => { store.setItem('chatBgDim', e.target.value); applyChatBg(); });
 on('cbClose', 'click', () => $('chatBgModal').classList.add('hidden'));

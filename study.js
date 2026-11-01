@@ -597,5 +597,9 @@
     window.addEventListener('pagehide', () => { try { save(); } catch (e) { } });
 
     ensure();
-    window.STUDY = { open: () => openApp('study') };
+    window.STUDY = {
+        open: () => openApp('study'),
+        // 对外接口（「MCP · 工具」用）：只读，看学习进度
+        progress: () => { const o = D.log[today()] || {}; let days = 0; Object.keys(D.log).forEach(k => { const x = D.log[k]; if ((x.min || 0) >= 1 || x.words || x.quiz || x.read) days++; }); return { lang: L().name, level: lvOf(), streak: streak(), todayMin: todayMin(), goal: D.cfg.goal || 20, words: o.words || 0, quiz: o.quiz || 0, ok: o.ok || 0, read: o.read || 0, days, vocab: (D.vocab || []).length }; }
+    };
 })();

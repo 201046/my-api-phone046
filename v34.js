@@ -204,7 +204,7 @@
             + '<div class="xth-row"><span>字间距</span><input type="range" id="xthSp" min="0" max="2" step="0.1"><b id="xthSpV"></b></div>'
             + '<div class="xth-row"><span>逐字浮现动画</span><input type="checkbox" class="ios-switch" id="xthType"></div>'
             + '<div class="xth-row"><span>TA 漏写时自动补一句（多一次请求）</span><input type="checkbox" class="ios-switch" id="xthFill"></div>'
-            + '<p class="xth-hint">想用更多字体：先在「设置 → 字体」里导入或下载，这里就能选到。在线字体第一次加载需要几秒。</p>'
+            + '<p class="xth-hint">想用更多字体：先在「主题 → 字体」里导入或下载，这里就能选到。在线字体第一次加载需要几秒。</p>'
             + '<div class="xth-foot"><button type="button" class="ghost" id="xthReset">恢复默认</button><button type="button" id="xthOk">完成</button></div></div>';
         host.appendChild(ov);
         const $ = (s) => ov.querySelector(s);

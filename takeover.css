@@ -1,0 +1,29 @@
+/* takeover.css —— TA 的小动作 */
+.tk-top{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}.tk-top .btn-secondary{margin:0;width:100%}
+.tk-card{background:var(--card-bg);border:.5px solid var(--border-color);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.tk-card.on{border-color:var(--theme-color)}
+.tk-ch{display:flex;align-items:center;justify-content:space-between}.tk-ch b{font-size:15px;color:var(--theme-dark)}
+.tk-cb{margin-top:8px}.tk-cb .hint-line{margin:6px 0}
+.tk-sub{display:block;font-size:11px;color:var(--text-sub);margin-top:2px;font-weight:400}
+.tk-try{margin:10px 0 0!important;width:100%}
+.tk-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.tk-chip{position:relative;padding:5px 11px;border-radius:14px;border:.5px solid var(--border-color);font-size:12.5px;color:var(--text-sub);background:var(--bg-color,transparent);cursor:pointer}
+.tk-chip input{position:absolute;opacity:0;pointer-events:none}.tk-chip.on{background:var(--theme-color);color:#fff;border-color:transparent}
+.tk-lk{display:flex;align-items:center;gap:10px;background:var(--card-bg);border:.5px solid var(--border-color);border-radius:12px;padding:8px 12px;margin-bottom:6px}
+.tk-lk small{flex:1;color:var(--text-sub)}.tk-lk .btn-small{margin:0}
+.tk-lock{text-align:center;padding:24px 12px}.tk-bigl{color:var(--theme-color);margin-bottom:8px}.tk-lock h3{margin:6px 0 10px;font-size:17px}
+.tk-gh{display:flex;flex-direction:column;height:100%}.tk-msgs{flex:1;min-height:220px;max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px 0}
+.tk-in{display:flex;gap:8px;margin:8px 0}.tk-in .input-text{flex:1}.tk-in .btn-small{margin:0}
+.tk-sys{align-self:center;font-size:11.5px;color:var(--text-sub);background:rgba(120,120,128,.12);border-radius:10px;padding:3px 10px}
+.tk-tag{font-style:normal;font-size:10.5px;background:var(--theme-color);color:#fff;border-radius:8px;padding:1px 6px;margin-left:6px}
+.tk-fb{display:flex;gap:6px}.tk-fb .btn-small{margin:0}.tk-lb{display:flex;gap:8px;margin-top:6px}.tk-lb .btn-small{margin:0}
+.tk-av{display:flex;align-items:center;justify-content:center;background:var(--theme-color);color:#fff;font-weight:600}
+.app-icon.tk-locked,.dock-icon.tk-locked{position:relative}
+.app-icon.tk-locked>div:first-child{filter:grayscale(.6);opacity:.75}
+.app-icon.tk-locked::after,.dock-icon.tk-locked::after{content:'锁';position:absolute;top:-3px;right:4px;background:#8e8e93;color:#fff;font-size:10px;line-height:1;border-radius:8px;padding:2px 5px;z-index:2}
+/* TA 手机里的聊天卡片（转账 / 红包 / 位置 / 语音 / 表情包 / 照片） */
+.sw-cardrow{display:flex;justify-content:flex-start;max-width:86%;align-self:flex-start}
+.sw-cardrow.self{justify-content:flex-end;align-self:flex-end}
+.sw-cardrow .msg-card{min-width:170px}
+.sw-cardrow .card-voice{border-radius:16px;padding:9px 14px}
+.sw-cardrow .voice-text{font-size:12.5px;margin-top:4px;opacity:.85}

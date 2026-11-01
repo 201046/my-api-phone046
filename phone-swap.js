@@ -31,11 +31,11 @@
     // ---------- 接入桌面 ----------
     try {
         if (allApps.indexOf('swap') < 0) allApps.push('swap');
-        if (!HOME_APPS.some(a => a.id === 'swap')) HOME_APPS.push({ id: 'swap', name: '互查手机', cls: 'swap-icon', face: '(⊙ᴗ⊙)', go: () => window.openSwap('ta') });
+        
         GLYPH.swap = '<path d="' + IC.status + '"/><path d="M3 9l-1.5 1.5L3 12M21 12l1.5-1.5L21 9"/>';
     } catch (e) {}
 
-    let mode = 'ta', page = null, thread = null, secret = false, booted = false, reacts = 0, busy = false;
+    let mode = 'ta', page = null, thread = null, secret = false, booted = false, reacts = 0, busy = false, acct = false;
     const sess = { chosen: false };
     // ---------- 权限（TA 看我的手机时开放哪些） ----------
     const SW_PERM = [['chat', '聊天记录'], ['album', '相册'], ['order', '订单'], ['map', '地图足迹']];
@@ -52,7 +52,7 @@
         $('swBack').onclick = () => { if (thread != null) { thread = null; renderPage(); } else if (page) { page = null; render(); } else leave(); };
         $('swFlip').onclick = () => { if (busy) return; mode = mode === 'ta' ? 'me' : 'ta'; page = null; thread = null; render(); if (mode === 'ta') ask(); };
         if (window.mountCharBar) mountCharBar('swapApp', () => { page = null; thread = null; sess.chosen = false; secret = false; reacts = 0; onShow(); }, () => { if (busy) { uiAlert('TA 正在翻手机，等一下再换人～', 1600); return false; } });
-        new MutationObserver(() => { if (!el.classList.contains('hidden')) onShow(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
+        new MutationObserver(() => { if (!el.classList.contains('hidden')) onShow(); else endSession(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }
     function leave() { try { if (typeof switchToolkitTab === 'function') { openApp('toolkit'); switchToolkitTab('peek'); return; } } catch (e) {} goHome(); }
     async function ask() {
@@ -65,7 +65,40 @@
         if (!cid()) { $('swBody').innerHTML = '<div class="stg-empty">先去通讯录创建并选择一个角色吧</div>'; return; }
         if (!booted) { booted = true; sess.chosen = false; } render(); if (mode === 'ta' && !sess.chosen) ask();
     }
-    window.openSwap = (m) => { ensure(); mode = m === 'me' ? 'me' : 'ta'; page = null; thread = null; sess.chosen = false; booted = true; openApp('swap'); };
+    window.openSwap = (m) => { ensure(); mode = m === 'me' ? 'me' : 'ta'; page = null; thread = null; sess.chosen = false; booted = true; acct = false; openApp('swap'); };
+    // ---------- 登录 TA 的账号：自己选角色，登录后微信里能看到你们真实的聊天 ----------
+    window.swapLogin = function () {
+        ensure(); const cs = getChars(); if (!cs.length) { uiAlert('先去通讯录创建一个角色吧'); return; }
+        stageOpen('登录谁的账号', (b) => {
+            b.innerHTML = '<p class="hint-line">选一个角色，用 TA 的账号登录手机。登录后，TA 的微信里会多出你们真实的聊天记录。</p>' + cs.map((x) => '<div class="sw-row" data-lg="' + esc(x.id) + '"><i style="--h:' + hueOf(x.name) + '">' + esc(String(x.name).slice(0, 1)) + '</i><div><b>' + esc(x.name) + '</b><p>' + (x.id === getActiveCharId() ? '当前角色' : '点一下登录') + '</p></div></div>').join('');
+            b.querySelectorAll('[data-lg]').forEach((e) => e.onclick = () => { const id = e.dataset.lg; stageClose(); loginAs(id); });
+        }, null);
+    };
+    function loginAs(id) {
+        setActiveCharId(id); try { renderAllPickers(); } catch (e) {} ensure(); mode = 'ta'; acct = true; page = null; thread = null; sess.chosen = false; secret = false; reacts = 0; booted = true;
+        const el = $('swapApp'); if (el.classList.contains('hidden')) openApp('swap'); else { render(); ask(); }
+        uiAlert('已登录 ' + who() + ' 的账号', 1600);
+    }
+    async function endSession() {
+        const was = acct && secret && sess.chosen, id = cid(); acct = false; if (!was || !API_KEY || Math.random() > 0.3) return;
+        try {
+            await sleep(4000 + Math.random() * 5000); const c = getChar(id); if (!c) return;
+            const r = oneLine(await callPersona(id, '我刚刚偷偷用你的账号登录了你的手机，翻了一会儿（你并不知道是谁）。你刚收到微信的「账号在其他设备登录」提醒。请按你的人设发给我一句话，试探地问问是不是我，口语，40字内，只输出这句话。', 1.0));
+            if (r) { pushReact(id, { role: 'assistant', content: r }); showBanner(c, r); try { renderChatList(); } catch (e) {} }
+        } catch (e) {}
+    }
+    // 转账 / 红包 / 位置 / 语音 / 表情包 / 照片：和聊天页里一样画成卡片，不显示成文字
+    function plainOf(c) { return String(c == null ? '' : c).replace(/^\[(?:语音消息|语音)\]/, '[语音] ').replace(/^\[(?:位置分享|位置)\]/, '[位置] ').replace(/^\[转账\]/, '[转账] ').replace(/^\[红包\]([\s\S]*?) ?¥/, '[红包] ¥').replace(/^\[已收款\]/, '[已收款] ').replace(/^\[已领取红包\]/, '[已领取红包] ').replace(/^\[图片:[^\]]*\]/, '[照片]').replace(/^\[表情包:[^\]]*\]/, '[表情包]').slice(0, 60); }
+    function cardOf(m) { try { return typeof histCardHtml === 'function' ? histCardHtml(m) : null; } catch (e) { return null; } }
+    function bub(self, text, card) { return card ? '<div class="sw-cardrow ' + (self ? 'self' : '') + '">' + card + '</div>' : '<div class="sw-b ' + (self ? 'self' : '') + '">' + esc(text) + '</div>'; }
+    // 登录后 TA 的微信里多一条真实的聊天：你们俩之间的记录（TA 这边的视角）
+    function withReal(k, data) {
+        if (!acct || k !== 'chat' || !data) return data; const c = getChar(cid()); if (!c) return data;
+        const h = (c.chatHistory || []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim()).slice(-14);
+        if (!h.length) return data;
+        const t = { name: '我', time: clock(), msgs: h.map((m) => ({ from: m.role === 'assistant' ? 'self' : 'them', text: String(m.content).slice(0, 160), preview: plainOf(m.content), card: cardOf(m) })) };
+        return Object.assign({}, data, { threads: [t].concat(data.threads || []) });
+    }
     const clock = () => { const d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     function seed(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 10000) / 10000; }; }
     function render() {
@@ -73,14 +106,16 @@
         $('swTitle').textContent = mode === 'ta' ? c.name + ' 的手机' : '我的手机';
         $('swFlip').textContent = mode === 'ta' ? '顶号 ⇄ 我的' : '顶号 ⇄ TA'; if (page) { renderPage(); return; }
         const apps = mode === 'ta' ? TA_APPS : ME_APPS, bat = mode === 'ta' ? (30 + Math.floor(seed(cid() + new Date().getHours() + todayStr())() * 60)) : ((typeof batteryNow === 'function' && batteryNow()) || {}).level;
-        let h = '<div class="sw-phone"><div class="sw-st"><span>' + clock() + '</span><span>' + (mode === 'ta' ? esc(c.name) : '我') + '</span><span>' + (bat != null ? bat + '%' : '') + '</span></div><div class="sw-hello">' + (mode === 'ta' ? (secret ? '偷偷看中…' : esc(c.name) + ' 知道你在看') : 'TA 正在登录你的手机') + '</div><div class="sw-grid">'
+        let h = '<div class="sw-phone"><div class="sw-st"><span>' + clock() + '</span><span>' + (mode === 'ta' ? esc(c.name) : '我') + '</span><span>' + (bat != null ? bat + '%' : '') + '</span></div><div class="sw-hello">' + (mode === 'ta' ? (acct ? '已登录 ' + esc(c.name) + ' 的账号 · ' : '') + (secret ? '偷偷看中…' : esc(c.name) + ' 知道你在看') : 'TA 正在登录你的手机') + '</div><div class="sw-grid">'
             + apps.map(a => { const ok = openOf(a[0]); return '<button class="sw-app' + (ok ? '' : ' lock') + '" data-k="' + a[0] + '"><i>' + svg(a[0]) + (ok ? '' : '<u>锁</u>') + '</i><span>' + a[1] + '</span></button>'; }).join('') + '</div></div>';
         if (mode === 'me') {
             h += '<div class="sw-act"><button class="btn-primary" id="swBrowse">让 ' + esc(c.name) + ' 翻翻我的手机</button><button class="btn-secondary" id="swPerm">开放范围</button></div><p class="hint-line">锁住的 app TA 看不到。你也可以点开任何一个 app，看看 TA 看到的样子。</p>';
             const log = (((lifeOf(c).peek || {}).log) || []).slice(0, 5);
             h += '<p class="section-title">' + esc(c.name) + ' 翻过我的手机</p>' + (log.length ? log.map(l => '<div class="sw-log"><small>' + fmtTs(l.ts) + ' · ' + esc(l.reason || '') + (l.refused ? ' · 被我拒绝了' : '') + '</small><b>' + esc((l.saw || []).slice(0, 4).join(' · ') || '（什么都没看到）') + '</b><p>' + esc(l.say || '') + '</p></div>').join('') : '<div class="stg-empty" style="padding:12px">TA 还没有翻过</div>');
         } else h += '<p class="hint-line">点任意 app 进去看。内容是 TA 手机里本来就有的东西，生成后会保存，再次打开不会变。</p>';
+        h += '<div class="sw-act"><button class="btn-secondary" id="swLogin">登录 / 切换 TA 的账号</button><button class="btn-secondary" id="swTk">TA 的小动作</button></div>';
         body.innerHTML = h;
+        $('swLogin').onclick = () => window.swapLogin(); $('swTk').onclick = () => window.openTk && window.openTk('main');
         body.querySelectorAll('.sw-app').forEach(b => b.onclick = () => { if (!openOf(b.dataset.k)) { uiAlert('这个 app 你没有对 TA 开放'); return; } page = b.dataset.k; thread = null; renderPage(); });
         if (mode === 'me') { $('swBrowse').onclick = taBrowse; $('swPerm').onclick = permSheet; }
     }
@@ -116,7 +151,7 @@
         try {
             let html;
             if (mode === 'ta') {
-                const data = await gen(k); if (page !== k) return; html = taHtml(k, data);
+                const data = withReal(k, await gen(k)); if (page !== k) return; html = taHtml(k, data);
                 if (k !== 'health') html += '<div class="stg-btns"><button class="ghost" id="swRef">换一批内容</button></div>';
             } else html = meHtml(k);
             pg.innerHTML = html; bindPage(k); try { trAttach(pg); } catch (e) { }
@@ -181,8 +216,8 @@
         if (k === 'memo') return pageHead('备忘录 · ' + o.items.length + ' 条') + o.items.map(m => '<div class="sw-note" data-nt="1"><b>' + esc(m.title) + '</b><small>' + esc(m.time) + '</small><p>' + esc(m.text) + '</p></div>').join('');
         if (k === 'album') return pageHead('相册 · 最近') + '<div class="sw-photos">' + o.items.map((p, i) => '<button class="sw-ph-t" data-ph="' + i + '" style="--h:' + hueOf(p.scene) + '"><span>' + esc(String(p.scene).slice(0, 14)) + '</span><i>' + esc(p.time) + '</i></button>').join('') + '</div>';
         if (k === 'chat') {
-            if (thread != null && o.threads[thread]) { const t = o.threads[thread]; return pageHead(esc(t.name)) + '<div class="sw-chat">' + (t.msgs || []).map(m => '<div class="sw-b ' + (m.from === 'self' ? 'self' : '') + '">' + esc(m.text) + '</div>').join('') + '</div>'; }
-            return pageHead('微信') + o.threads.map((t, i) => '<div class="sw-row" data-th="' + i + '"><i style="--h:' + hueOf(t.name) + '">' + esc(String(t.name).slice(0, 1)) + '</i><div><b>' + esc(t.name) + '</b><p>' + esc(((t.msgs || []).slice(-1)[0] || {}).text || '') + '</p></div><small>' + esc(t.time || '') + '</small></div>').join('');
+            if (thread != null && o.threads[thread]) { const t = o.threads[thread]; return pageHead(esc(t.name)) + '<div class="sw-chat">' + (t.msgs || []).map(m => bub(m.from === 'self', m.text, m.card)).join('') + '</div>'; }
+            return pageHead('微信') + o.threads.map((t, i) => '<div class="sw-row" data-th="' + i + '"><i style="--h:' + hueOf(t.name) + '">' + esc(String(t.name).slice(0, 1)) + '</i><div><b>' + esc(t.name) + '</b><p>' + esc(((t.msgs || []).slice(-1)[0] || {}).preview || ((t.msgs || []).slice(-1)[0] || {}).text || '') + '</p></div><small>' + esc(t.time || '') + '</small></div>').join('');
         }
         if (k === 'browser') {
             const days = ['今天', '昨天', '前天'], grp = {}; o.items.forEach(b => { const d = days.includes(b.day) ? b.day : '更早'; (grp[d] = grp[d] || []).push(b); });
@@ -213,8 +248,8 @@
         const c = getChar(cid()), L = lifeOf(c);
         if (k === 'chat') {
             const cs = getChars();
-            if (thread != null && cs[thread]) { const h = (cs[thread].chatHistory || []).slice(-14); return pageHead(esc(cs[thread].name)) + '<div class="sw-chat">' + (h.length ? h.map(m => '<div class="sw-b ' + (m.role === 'user' ? 'self' : '') + '">' + esc(String(m.content || '').slice(0, 160)) + '</div>').join('') : '<div class="stg-empty">还没有聊天</div>') + '</div>'; }
-            return pageHead('微信') + cs.map((x, i) => { const last = (x.chatHistory || []).slice(-1)[0]; return '<div class="sw-row" data-th="' + i + '"><i style="--h:' + hueOf(x.name) + '">' + esc(x.name.slice(0, 1)) + '</i><div><b>' + esc(x.name) + '</b><p>' + esc(last ? String(last.content || '').slice(0, 30) : '暂无消息') + '</p></div></div>'; }).join('');
+            if (thread != null && cs[thread]) { const h = (cs[thread].chatHistory || []).slice(-14); return pageHead(esc(cs[thread].name)) + '<div class="sw-chat">' + (h.length ? h.map(m => bub(m.role === 'user', String(m.content || '').slice(0, 160), cardOf(m))).join('') : '<div class="stg-empty">还没有聊天</div>') + '</div>'; }
+            return pageHead('微信') + cs.map((x, i) => { const last = (x.chatHistory || []).slice(-1)[0]; return '<div class="sw-row" data-th="' + i + '"><i style="--h:' + hueOf(x.name) + '">' + esc(x.name.slice(0, 1)) + '</i><div><b>' + esc(x.name) + '</b><p>' + esc(last ? plainOf(last.content).slice(0, 30) : '暂无消息') + '</p></div></div>'; }).join('');
         }
         if (k === 'album') { const ps = (L.photos || []).slice(-9).reverse(); return pageHead('相册') + (ps.length ? '<div class="sw-photos">' + ps.map((p, i) => '<button class="sw-ph-t" style="--h:' + hueOf(p.scene || p.caption || i) + '"><span>' + esc(String(p.scene || p.caption || '').slice(0, 14)) + '</span><i>' + esc(p.caption ? String(p.caption).slice(0, 10) : '') + '</i></button>').join('') + '</div>' : '<div class="stg-empty">相册还是空的</div>'); }
         if (k === 'order') { const os = (L.orders || []).slice(-8).reverse(); return pageHead('订单') + (os.length ? os.map(o => '<div class="sw-order"><b>' + esc(o.item) + '</b><small>' + (o.mine ? '我点的' : esc(c.name) + ' 替我点的') + ' · ' + fmtTs(o.ts) + '</small><em>¥' + esc(o.price) + '</em></div>').join('') : '<div class="stg-empty">还没有订单</div>'); }

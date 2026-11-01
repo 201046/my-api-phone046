@@ -343,4 +343,5 @@
     }
     ensure();
     window.mapOpen = () => openApp('map');
+    window.mapGeocode = geocode;   // 对外：地点搜索（「MCP · 工具」的查路线 / 附近的店复用它）
 })();

@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id), esc = (s) => escapeHtml(String(s == null ? '' : s));
-    const KEYS = ['themeMode', 'themeColor', 'homeWidgetStyle', 'homeIconStyle', 'uiSettings', 'chatStyle', 'chatBgAll', 'chatBgDim', 'bubbleDeco', 'homeLayout'];
+    const KEYS = ['themeMode', 'themeColor', 'homeWidgetStyle', 'homeIconStyle', 'uiSettings', 'chatStyle', 'chatBgAll', 'chatBgDim', 'bubbleDeco', 'homeLayout', 'customCss', 'customCssOff', 'cssSnippets', 'cssVars'];
     const LS = 'myThemes';
     const list = () => { try { const a = JSON.parse(store.getItem(LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
     const put = (a) => { try { store.setItem(LS, JSON.stringify(a)); return true; } catch (e) { uiAlert('保存失败：存储空间不够了（壁纸/素材太大的话可以先删掉几套不用的主题）'); return false; } };
@@ -13,7 +13,7 @@
         KEYS.forEach(k => { if (s[k] == null) store.removeItem(k); else store.setItem(k, s[k]); });
         try { store.setItem('themeVer', '4'); } catch (e) { }
         try { applyMode(store.getItem('themeMode') || 'cream'); setAccent(store.getItem('themeColor') || THEMES.cream); } catch (e) { }
-        [() => applyUI(), () => renderUIControls(), () => applyChatBg(), () => window.Doodle && Doodle.applyBubbles(), () => renderHome(), () => markStyle()].forEach(f => { try { f(); } catch (e) { } });
+        [() => applyUI(), () => applyCustomCss(), () => renderUIControls(), () => applyChatBg(), () => window.Doodle && Doodle.applyBubbles(), () => renderHome(), () => markStyle()].forEach(f => { try { f(); } catch (e) { } });
     }
     function swatch(s) {
         let ui = {}; try { ui = JSON.parse(s.uiSettings || '{}'); } catch (e) { }

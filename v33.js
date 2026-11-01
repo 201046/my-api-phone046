@@ -68,7 +68,7 @@
         const hint = document.createElement('p'); hint.className = 'hint-line'; hint.id = 'notifyHint';
         const test = document.createElement('div'); test.className = 'cell-item'; test.innerHTML = '<span>发一条测试通知</span><button type="button" id="notifyTest" class="btn-small">测试</button>';
         row.parentNode.insertBefore(r1, row.nextSibling); r1.parentNode.insertBefore(r2, r1.nextSibling); r2.parentNode.insertBefore(test, r2.nextSibling);
-        const grp = row.parentNode; grp.parentNode.insertBefore(hint, grp.nextSibling);
+        hint.style.cssText = 'margin:2px 2px 8px;text-align:left'; test.parentNode.insertBefore(hint, test.nextSibling);
         const paint = () => { $('notifyToggle').checked = get(NK); $('keepAliveToggle').checked = get(KK); hint.textContent = status() + ' 说明：手机把网页切到后台后可能会冻结它，冻结时收不到 TA 的回复，所以这两项只能「尽量」，不保证一定弹。保活会多耗一点电，手机的播放控制里会出现「小手机在线中」，不用时关掉即可。'; };
         $('notifyToggle').onchange = async (e) => {
             if (e.target.checked) {

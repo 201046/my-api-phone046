@@ -1,10 +1,10 @@
-/* backup.js —— 数据备份 / 还原（设置页最上面）
+/* backup.js —— 数据备份 / 还原（设置 → 通用）
  * 导出：把小手机里所有数据（角色、聊天、家园、地图、匿名匹配……）存成一个 JSON 文件；
  * 导入：完全还原 / 只补充缺少的；还会每天自动留一份本地快照（最近 3 天），误操作时可一键恢复。
  * API Key 默认不放进备份文件（发给别人/内测时更安全）。只新增，不改动其他功能。 */
 (function () {
     'use strict';
-    var SECRET = ['customApiKey', 'apiPresets'], LS_KEYS = ['xsj_boot', 'xsj_splash'], SNAP_DB = 'xsj-snap', SNAP_ST = 'snaps';
+    var SECRET = ['customApiKey', 'apiPresets', 'xt_mcp'], LS_KEYS = ['xsj_boot', 'xsj_splash'], SNAP_DB = 'xsj-snap', SNAP_ST = 'snaps';
     function $(i) { return document.getElementById(i); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function toast(m, ms) { try { uiAlert(m, ms); } catch (e) { alert(m); } }
@@ -96,7 +96,7 @@
     document.addEventListener('DOMContentLoaded', inject); setTimeout(inject, 1500); setTimeout(inject, 4000);
     // 提醒：超过 7 天没导出
     setTimeout(function () {
-        try { var chars = JSON.parse(store.getItem('characters') || '[]'); if (!chars.length) return; var last = Number(store.getItem('lastBackupTs') || 0), today = new Date().toDateString(); if (store.getItem('bkNudge') === today) return; if (!last || Date.now() - last > 7 * 86400000) { store.setItem('bkNudge', today); toast('已经有一阵子没备份啦，去「设置」最上面导出一份吧', 4500); } } catch (e) {}
+        try { var chars = JSON.parse(store.getItem('characters') || '[]'); if (!chars.length) return; var last = Number(store.getItem('lastBackupTs') || 0), today = new Date().toDateString(); if (store.getItem('bkNudge') === today) return; if (!last || Date.now() - last > 7 * 86400000) { store.setItem('bkNudge', today); toast('已经有一阵子没备份啦，去「设置 → 通用 → 数据备份」导出一份吧', 4500); } } catch (e) {}
     }, 9000);
     inject(); setTimeout(function () { try { (window.requestIdleCallback || function (f) { return setTimeout(f, 0); })(function () { snapshot(); }, { timeout: 30000 }); } catch (e) { snapshot(); } }, 15000);   // v4.2.8：每天一次的整库快照等浏览器空闲再做，不在刚打开的时候卡一下
     window.xsjBackup = { export: exportAll, snapshot: snapshot };

@@ -60,7 +60,7 @@
         stageOpen('看天气', async (b) => {
             b.innerHTML = '<div class="stg-load"><div class="spin"></div>正在查天气…</div>';
             const w = await fetchWeather(false);
-            if (!w) { b.innerHTML = '<div class="stg-empty">还没设置所在城市，或没有查到天气。<br>请先在「TA的生活」里填好你的城市。</div>'; return; }
+            if (!w) { b.innerHTML = '<div class="stg-empty">还没设置所在城市，或没有查到天气。<br>请先在「TA的生活 → 查岗」里填好你的城市。</div>'; return; }
             const i = wxInfo(w.code), wi = wxIconName(w.code), tip = w.temp <= 8 ? '穿厚外套/羽绒' : w.temp <= 16 ? '外套 + 长袖' : w.temp <= 24 ? '薄外套或长袖' : '短袖，注意防晒';
             b.innerHTML = '<div class="wx-card"><div class="wx-big">' + LI(wi, 54) + '</div><div><b>' + w.temp + '°</b><span>' + esc(w.name) + ' · ' + esc(i[0]) + '</span><small>体感 ' + w.feel + '° · ' + w.min + '~' + w.max + '°' + (w.rain != null ? ' · 降水 ' + w.rain + '%' : '') + '</small></div></div><div class="wx-tags"><span>' + LI('shirt', 15) + ' ' + tip + '</span>' + (w.rain >= 40 ? '<span>' + LI('umbrella', 15) + ' 记得带伞</span>' : '') + '</div><div id="wxR" class="stg-load"><div class="spin"></div>' + esc(name()) + ' 在叮嘱…</div>' + histHtml('weather', 3);
             const r = await ai('今天' + weatherLine(w) + '。请以角色身份叮嘱我穿衣和出门注意事项，2-3句，自然体贴，不要编造天气数据。直接输出。', 1.0);

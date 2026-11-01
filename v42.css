@@ -52,3 +52,35 @@
 .hh-ctl{flex:1;display:flex;align-items:center;gap:10px;min-width:0;justify-content:flex-end}
 .hh-ctl input[type=range]{flex:1;min-width:90px;max-width:190px;accent-color:var(--theme-color)}
 .hh-ctl b{flex:0 0 auto;min-width:3.2em;text-align:right;font-weight:500;font-size:13px;color:var(--text-sub)}
+
+/* ---------- 锁屏自定义 ---------- */
+.lock-time { font-size: var(--lock-time-size, 78px); }
+.lock-screen { background: var(--lock-wallpaper, var(--wallpaper)); background-size: cover; background-position: center; }
+html .phone .lock-screen.lk-custom { color: var(--lock-color) !important; }
+.phone:has(#lockScreen.lk-custom:not(.hidden)) .status-bar { color: var(--lock-color) !important; }
+.lock-screen.lk-nowx .weather-widget, .lock-screen.lk-nochar .char-widget, .lock-screen.lk-nohint .lock-hint { display: none; }
+html.sb-nopct .sb-pct { display: none; }
+.lock-wp-preview { height: 110px; border-radius: 14px; background-size: cover; background-position: center; margin: 8px 0; border: 1px solid rgba(128,128,128,.25); }
+
+/* ---------- 字号微调：9~10px 的正文/标签统一提到 11px，更容易读 ---------- */
+.dock-icon span, .ga-cell, .owner-tag, .tab, .tab-icon, .toolkit-btn span:first-child, .mood-pill, .product-tag, .li-tag,
+.read-status, .pk-axis, .gm-stat span, .fm-tag, .sw-app u, .sw-ph-t i, .sw-axis, .nest-pk i,
+.cd-pin, .gen-card .gc-s, .gen-img .gen-cap, .ff-fav, .st-cs small, .st-cell small, .ps-shapes button, .ic-by, .al-by, .al-cm,
+.mt-tabs i, .xm-md, .mc-ico small, #csIconBox .mc-ico small, .x28-pm b i,
+.tarot-kicker, .tarot-hero small, .tarot-modes small, .tarot-spreads small, .tarot-spreads button span, .tarot-hint,
+.tarot-result-title>span, .tarot-card-front small, .tarot-card-front em, .tarot-flip-tip, .tarot-interpret article span,
+.tarot-text-btn, .tarot-history span, .tarot-history small, .tarot-modes strong, .tarot-char-picker small, .tarot-choice-note { font-size: 11px; }
+.bubble-time { font-size: 11px; }
+
+/* 锁屏字体 */
+.lock-screen .lock-time, .lock-screen .lock-date { font-variant-numeric: tabular-nums; }
+.lock-screen.lk-f-apple .lock-time { font-family: "SF Pro Rounded", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", system-ui, sans-serif; font-weight: 700; letter-spacing: -1px; text-shadow: none; line-height: 1.05; }
+.lock-screen.lk-f-apple .lock-date { font-weight: 600; }
+.lock-screen.lk-f-thin .lock-time { font-weight: 200; letter-spacing: -2px; }
+.lock-screen.lk-f-round .lock-time { font-family: "SF Pro Rounded", "Nunito", "Varela Round", "Arial Rounded MT Bold", "PingFang SC", "Microsoft YaHei", sans-serif; font-weight: 800; letter-spacing: 0; }
+.lock-screen.lk-f-serif .lock-time, .lock-screen.lk-f-serif .lock-date { font-family: "Georgia", "Songti SC", "Noto Serif SC", "SimSun", serif; font-weight: 600; }
+.lock-screen.lk-f-mono .lock-time, .lock-screen.lk-f-mono .lock-date { font-family: "SF Mono", "Consolas", "Menlo", "Courier New", monospace; font-weight: 600; letter-spacing: -2px; }
+.lock-screen.lk-f-app .lock-time, .lock-screen.lk-f-app .lock-date { font-family: var(--app-font, inherit); font-weight: 600; }
+.lk-swatches { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+.lk-sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(128,128,128,.35); cursor: pointer; }
+.lk-sw.active { outline: 2px solid var(--theme-color); outline-offset: 2px; }

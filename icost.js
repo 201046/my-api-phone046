@@ -319,4 +319,22 @@
         const a = $('icostApp'); if (a && !a.classList.contains('hidden')) render(); else try { showBanner(shChar(dd), t); } catch (e) { }
     }
     ensure();
+    // 对外接口（「MCP · 工具」让 TA 在聊天里帮你记账 / 看账用）：写进当前账本，和手动记一笔同一份数据
+    window.ICOST = {
+        add: (o) => {
+            o = o || {}; const type = o.type === 'in' ? 'in' : 'out', amt = Math.round((parseFloat(o.amt) || 0) * 100) / 100;
+            if (!(amt > 0) || amt > 1e7) return { err: '金额不对' };
+            const d = D(), name = String(o.cat || ''), list = d.cats[type], cat = list.find(x => x.name === name) || list.find(x => name && (name.indexOf(x.name) >= 0 || x.name.indexOf(name) >= 0)) || list[list.length - 1];
+            const date = /^\d{4}-\d{2}-\d{2}$/.test(o.date || '') ? o.date : T(), now = new Date();
+            const tx = { id: uid(), time: pad(now.getHours()) + ':' + pad(now.getMinutes()), type, amt, acc: d.accounts.some(a => a.id === d.lastAcc) ? d.lastAcc : d.accounts[0].id, date, note: String(o.note || '').slice(0, 20), lg: d.cur, cat: cat.id, by: 'ta', cm: '' };
+            d.tx.push(tx); S(d); const a = $('icostApp'); if (a && !a.classList.contains('hidden')) render();
+            return { tx, cat: cat.name, ledger: lgOf(d).name };
+        },
+        summary: (range) => {
+            const d = D(), t = T(), from = range === 'today' ? t : range === 'week' ? addDays(t, -6) : t.slice(0, 7) + '-01';
+            const a = txs(d).filter(x => x.date >= from && x.date <= t), by = {};
+            a.filter(x => x.type === 'out').forEach(x => { const n = catOf(d, 'out', x.cat).name; by[n] = (by[n] || 0) + x.amt; });
+            return { from, to: t, ledger: lgOf(d).name, count: a.length, out: sum(a, 'out'), inc: sum(a, 'in'), budget: +d.budget[d.cur] || 0, top: Object.keys(by).map(k => ({ name: k, v: by[k] })).sort((x, y) => y.v - x.v).slice(0, 5) };
+        }
+    };
 })();
