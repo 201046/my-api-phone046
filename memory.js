@@ -243,7 +243,7 @@
             bindCopy(pick.name); $('tkAgain').onclick = () => taOrderFlow(skip);
             $('tkGo').onclick = () => {
                 const o = { id: lifeId(), ts: Date.now(), item: pick.name, merchant: pick.m, price: pick.price, note: pick.note, forMe: true };
-                lifeUpdate(cid(), (L) => { L.orders = L.orders || []; L.orders.push(o); L.orders = L.orders.slice(-60); });
+                lifeUpdate(cid(), (L) => { L.orders = L.orders || []; L.orders.push(o); L.orders = L.orders.slice(-300); });
                 try { logActivity(cid(), 'takeout', '你替我点了外卖「' + o.item + '」'); addIntimacy(cid(), 1); } catch (e) {}
                 trackOrder(o.id);
             };
@@ -284,7 +284,7 @@
     if (typeof window.placeOrder === 'function') {
         const po = window.placeOrder;
         window.placeOrder = function (item, price) {
-            try { const forMe = ((document.getElementById('takeoutTarget') || {}).value || 'self') !== 'ta'; if (cid()) lifeUpdate(cid(), (L) => { L.orders = L.orders || []; L.orders.push({ id: lifeId(), ts: Date.now(), item, merchant: '', price, forMe: true, mine: true, react: '' }); L.orders = L.orders.slice(-60); }); } catch (e) {}
+            try { const toTa = ((document.getElementById('takeoutTarget') || {}).value || 'self') === 'ta'; if (cid()) lifeUpdate(cid(), (L) => { L.orders = L.orders || []; L.orders.push({ id: lifeId(), ts: Date.now(), item, merchant: window.__tkMerchant || '', price, forMe: !toTa, toTa: toTa, dir: toTa ? 'me2ta' : 'me2me', mine: true, react: '' }); L.orders = L.orders.slice(-300); }); } catch (e) {}
             return po.apply(this, arguments);
         };
     }

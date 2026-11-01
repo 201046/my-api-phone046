@@ -33,7 +33,7 @@
         const m = ensureMenu(), sh = $('cmSheet'), off = $('offlineBtn'), pro = $('proactiveBtn');
         const shown = (b) => b && b.style.display !== 'none' && !b.classList.contains('hidden');
         const run = (fn) => () => { m.classList.add('hidden'); try { fn(); } catch (e) {} };
-        const S = [['聊天', [['查找聊天内容', '', run(() => openChatSearch())], ['聊天背景、风格与头像显示', '', run(() => openChatBgModal('one'))]]]];
+        const S = [['聊天', [['查找聊天内容', '', run(() => openChatSearch())], ['聊天背景、风格与头像显示', '', run(() => openChatBgModal('one'))], ['头像大小 / 形状、消息时间', '', run(() => { if (window.XChatLook) XChatLook.open(); })]]]];
         const act = [];
         if (shown(off)) act.push(['线上 / 线下', (off.textContent || '').trim(), run(() => off.click())]);
         if (pro) act.push([(pro.textContent || 'TA主动说话').trim(), '', run(() => pro.click())]);
@@ -60,7 +60,6 @@
         new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(tagLast); }).observe(box, { childList: true });
         const hdr = app.querySelector('.app-header');
         if (hdr) hdr.addEventListener('click', (e) => {
-            if (!app.classList.contains('chat-imsg')) return;
             if (e.target.closest('.hdr-btn[onclick*="openChatDetail"]')) { e.stopPropagation(); e.preventDefault(); openMenu(); return; }
             if (e.target.closest('#chatAvatar,#chatTitle')) { try { openChatDetail(); } catch (x) {} }
         }, true);

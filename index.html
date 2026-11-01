@@ -22,7 +22,8 @@
 
     <script>try{var __d=document.documentElement,__a=+localStorage.getItem('xsj_sbadd')||0,__h=+localStorage.getItem('xsj_hdh')||0;if(__a>0&&__a<=40)__d.style.setProperty('--sb-add',__a+'px');if(__h>=40&&__h<=72)__d.style.setProperty('--hd-h',__h+'px');}catch(e){}</script>
     <meta http-equiv="Cache-Control" content="no-cache">
-    <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}setTimeout(function(){document.documentElement.classList.add('app-ready')},30000);try{var __pc=+(localStorage.getItem('xsj_fontpend')||0);if(__pc>=2){localStorage.removeItem('xsj_font');localStorage.removeItem('xsj_fontpend');localStorage.setItem('xsj_font_bad','1');}var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){localStorage.setItem('xsj_fontpend',String(__pc+1));var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.setAttribute('data-xfont','1');__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
+    <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}window.__xsjRetryUI=function(){var c=document.getElementById('bootCover');if(!c||c.__retry)return;c.__retry=1;c.innerHTML='<div style="text-align:center;color:#8a6f7c;font-size:14px;line-height:1.8;padding:0 32px;max-width:100%">网络有点不稳，页面没加载完整<br><button type="button" onclick="location.reload()" style="margin-top:14px;padding:9px 28px;border:0;border-radius:999px;background:var(--theme-color,#e8a0b8);color:#fff;font-size:14px;font-family:inherit">重新加载</button></div>';};
+setTimeout(function(){var d=document.documentElement;if(d.classList.contains('app-ready'))return;if(typeof window.openApp==='function'&&typeof window.getChars==='function')d.classList.add('app-ready');else window.__xsjRetryUI();},30000);try{var __pc=+(localStorage.getItem('xsj_fontpend')||0);if(__pc>=2){localStorage.removeItem('xsj_font');localStorage.removeItem('xsj_fontpend');localStorage.setItem('xsj_font_bad','1');}var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){localStorage.setItem('xsj_fontpend',String(__pc+1));var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.setAttribute('data-xfont','1');__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
     <style>
     /* 加载期间：整个小手机内容先藏起来，只显示一块干净的底色 + 小圆点，绝不会露出还没渲染好的占位页面 */
     html:not(.app-ready) .phone>*{visibility:hidden}
@@ -33,84 +34,59 @@
     @keyframes bcDot{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1.15)}}
     html.app-ready #bootCover{opacity:0;pointer-events:none;visibility:hidden}
     </style>
-    <!-- 提前并行下载所有脚本（原来要等本地数据读完才开始下载，慢网络下会拖很久） -->
-    <link rel="preload" as="script" href="script.js?v=20261031mg4">
-    <link rel="preload" as="script" href="netease.js?v=20261031mg4">
-    <link rel="preload" as="script" href="together.js?v=20261031mg4">
-    <link rel="preload" as="script" href="games.js?v=20261031mg4">
-    <link rel="preload" as="script" href="tarot.js?v=20261031mg4">
-    <link rel="preload" as="script" href="tarot-fun.js?v=20261031mg4">
-    <link rel="preload" as="script" href="life.js?v=20261031mg4">
-    <link rel="preload" as="script" href="home.js?v=20261031mg4">
-    <link rel="preload" as="script" href="home-folder.js?v=20261031mg4">
-    <link rel="preload" as="script" href="tts.js?v=20261031mg4">
-    <link rel="preload" as="script" href="period.js?v=20261031mg4">
-    <link rel="preload" as="script" href="memory.js?v=20261031mg4">
-    <link rel="preload" as="script" href="card-import.js?v=20261031mg4">
-    <link rel="preload" as="script" href="forum.js?v=20261031mg4">
-    <link rel="preload" as="script" href="forum-x.js?v=20261031mg4">
-    <link rel="preload" as="script" href="forum-hot.js?v=20261031mg4">
-    <link rel="preload" as="script" href="map.js?v=20261031mg4">
-    <link rel="preload" as="script" href="couple.js?v=20261031mg4">
-    <link rel="preload" as="script" href="homeland-art.js?v=20261031mg4">
-    <link rel="preload" as="script" href="homeland-items.js?v=20261031mg4">
-    <link rel="preload" as="script" href="homeland-char.js?v=20261031mg4">
-    <link rel="preload" as="script" href="homeland.js?v=20261031mg4">
-    <link rel="preload" as="script" href="shop-extra.js?v=20261031mg4">
-    <link rel="preload" as="script" href="phone-swap.js?v=20261031mg4">
-    <link rel="preload" as="script" href="match.js?v=20261031mg4">
-    <link rel="preload" as="script" href="chat-extra.js?v=20261031mg4">
-    <link rel="preload" as="script" href="agenda.js?v=20261031mg4">
-    <link rel="preload" as="script" href="countdown.js?v=20261031mg4">
-    <link rel="preload" as="script" href="icost.js?v=20261031mg4">
-    <link rel="preload" as="script" href="fanfic.js?v=20261031mg4">
-    <link rel="preload" as="script" href="study-data.js?v=20261031mg4">
-    <link rel="preload" as="script" href="study.js?v=20261031mg4">
-    <link rel="preload" as="script" href="photo-stack.js?v=20261031mg4">
-    <link rel="preload" as="script" href="backup.js?v=20261031mg4">
 
-    <link rel="preload" as="script" href="flight.js?v=20261031mg4">
-    <link rel="preload" as="script" href="flight-love.js?v=20261031mg4">
-    <link rel="preload" as="script" href="board-core.js?v=20261031mg4">
-    <link rel="preload" as="script" href="board.js?v=20261031mg4">
-    <link rel="preload" as="script" href="doodle.js?v=20261031mg4">
-    <link rel="preload" as="script" href="mythemes.js?v=20261031mg4">
-    <link rel="preload" as="script" href="cwidget.js?v=20261031mg4">
-    <link rel="preload" as="script" href="album.js?v=20261031mg4">
-    <link rel="stylesheet" href="style.css?v=20261031mg4">
-    <link rel="stylesheet" href="homeland.css?v=20261031mg4">
-    <link rel="stylesheet" href="forum-x.css?v=20261031mg4">
-    <link rel="stylesheet" href="splash.css?v=20261031mg4">
-    <link rel="stylesheet" href="match.css?v=20261031mg4">
-    <link rel="stylesheet" href="apps-extra.css?v=20261031mg4">
-    <link rel="stylesheet" href="flight.css?v=20261031mg4">
-    <link rel="stylesheet" href="v28.css?v=20261031mg4">
-    <link rel="stylesheet" href="v29.css?v=20261031mg4">
-    <link rel="stylesheet" href="v32.css?v=20261031mg4">
-    <link rel="stylesheet" href="v35.css?v=20261031mg4">
-    <link rel="stylesheet" href="v37.css?v=20261031mg4">
-    <link rel="stylesheet" href="v38.css?v=20261031mg4">
-    <link rel="stylesheet" href="v39.css?v=20261031mg4">
-    <link rel="stylesheet" href="v41.css?v=20261031mg4">
-    <link rel="stylesheet" href="v42.css?v=20261031mg4">
-    <link rel="stylesheet" href="v43.css?v=20261031mg4">
-    <link rel="stylesheet" href="v44.css?v=20261031mg4">
-    <link rel="stylesheet" href="together.css?v=20261031mg4">
-    <link rel="stylesheet" href="board.css?v=20261031mg4">
-    <link rel="stylesheet" href="cwidget.css?v=20261031mg4">
-    <link rel="stylesheet" href="settings-nav.css?v=20261031mg4">
-    <link rel="stylesheet" href="tools.css?v=20261031mg4">
-    <link rel="stylesheet" href="tarot.css?v=20261031mg4">
-    <link rel="stylesheet" href="v45.css?v=20261031mg4">
-    <link rel="stylesheet" href="takeover.css?v=20261031mg4">
-    <link rel="stylesheet" href="chat-imsg.css?v=20261031mg4">
-    <link rel="stylesheet" href="memory-plus.css?v=20261031mg4">
-    <script src="v29.js?v=20261031mg4" defer></script>
+    <link rel="stylesheet" href="style.css?v=20261101v47">
+    <link rel="stylesheet" href="homeland.css?v=20261101v47">
+    <link rel="stylesheet" href="forum-x.css?v=20261101v47">
+    <link rel="stylesheet" href="splash.css?v=20261101v47">
+    <link rel="stylesheet" href="match.css?v=20261101v47">
+    <link rel="stylesheet" href="apps-extra.css?v=20261101v47">
+    <link rel="stylesheet" href="flight.css?v=20261101v47">
+    <link rel="stylesheet" href="v28.css?v=20261101v47">
+    <link rel="stylesheet" href="v29.css?v=20261101v47">
+    <link rel="stylesheet" href="v32.css?v=20261101v47">
+    <link rel="stylesheet" href="v35.css?v=20261101v47">
+    <link rel="stylesheet" href="v37.css?v=20261101v47">
+    <link rel="stylesheet" href="v38.css?v=20261101v47">
+    <link rel="stylesheet" href="v39.css?v=20261101v47">
+    <link rel="stylesheet" href="v41.css?v=20261101v47">
+    <link rel="stylesheet" href="v42.css?v=20261101v47">
+    <link rel="stylesheet" href="v43.css?v=20261101v47">
+    <link rel="stylesheet" href="v44.css?v=20261101v47">
+    <link rel="stylesheet" href="together.css?v=20261101v47">
+    <link rel="stylesheet" href="board.css?v=20261101v47">
+    <link rel="stylesheet" href="cwidget.css?v=20261101v47">
+    <link rel="stylesheet" href="settings-nav.css?v=20261101v47">
+    <link rel="stylesheet" href="tools.css?v=20261101v47">
+    <link rel="stylesheet" href="tarot.css?v=20261101v47">
+    <link rel="stylesheet" href="v45.css?v=20261101v47">
+    <link rel="stylesheet" href="takeover.css?v=20261101v47">
+    <link rel="stylesheet" href="chat-imsg.css?v=20261101v47">
+    <link rel="stylesheet" href="memory-plus.css?v=20261101v47">
+    <link rel="stylesheet" href="v46.css?v=20261101v47">
+    <link rel="stylesheet" href="theme-nav.css?v=20261101v47">
+    <link rel="stylesheet" href="v47.css?v=20261101v47">
+    <script>
+    /* 启动加载器（第 1 步）：页面一打开就并行下载全部脚本。每个文件单独设超时、失败自动重试 3 次（间隔 0.4/0.8/1.6 秒），
+       手机网络刚唤醒、偶尔抖一下时，不会再因为某一个文件失败就让整个页面半途而废。执行顺序由页面底部的加载器保证。 */
+    (function(){
+      var B='20261101v47',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js'],jobs={};
+      function get(f,n){n=n||0;
+        return new Promise(function(res,rej){
+          var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('timeout'))},30000);   // 只管「迟迟没有响应」；响应一到就撤掉计时，慢网络下载大文件不会被误杀
+          fetch(f+'?v='+B+(n?'&r='+n:''),{credentials:'same-origin',signal:ctl?ctl.signal:undefined}).then(function(r){clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}).then(function(t){if(!t)throw new Error('empty');res(t)},function(e){clearTimeout(to);rej(e)});
+        }).catch(function(e){if(n>=3)throw e;return new Promise(function(r){setTimeout(r,400*Math.pow(2,n))}).then(function(){return get(f,n+1)});});
+      }
+      files.forEach(function(f){var p=get(f);p.catch(function(){});jobs[f]=p;});
+      window.__xsjBoot={B:B,files:files,jobs:jobs};
+    })();
+    </script>
+    <script src="v29.js?v=20261101v47" defer></script>
 </head>
 <body>
     <div class="phone">
         <div id="bootCover" aria-hidden="true"><i></i><i></i><i></i></div>
-        <script src="splash.js?v=20261031mg4"></script>
+        <script src="splash.js?v=20261101v47"></script>
         <!-- 锁屏 -->
         <div id="lockScreen" class="lock-screen">
             <div class="lock-top">
@@ -494,7 +470,7 @@
                     <div class="takeout-cat" data-cat="团购"><div class="tc-dot" style="--tc:#ffc2d1;"></div><span>团购</span></div>
                     <div class="takeout-cat" data-cat="闪购"><div class="tc-dot" style="--tc:#ff5d8f;"></div><span>闪购</span></div>
                     <div class="takeout-cat" data-cat="买药"><div class="tc-dot" style="--tc:#ffb3c6;"></div><span>买药</span></div>
-                    <div class="takeout-cat" data-cat="全部"><div class="tc-dot" style="--tc:#fb6f92;"></div><span>更多</span></div>
+                    <div class="takeout-cat" data-cat="历史记录"><div class="tc-dot" style="--tc:#fb6f92;"></div><span>历史记录</span></div>
                 </div>
                 <div id="merchantList" style="padding:12px;"></div>
                 <div id="menuList" class="hidden" style="padding:0;display:flex;height:100%;">
@@ -532,7 +508,7 @@
 
         <!-- ========== TA的生活 (MCP) ========== -->
         <div id="mcpApp" class="app-screen hidden">
-            <div class="app-header"><button onclick="goHome()">‹ 返回</button><span>TA的生活</span><span></span></div>
+            <div class="app-header"><button onclick="smartBackMcp()">‹ 返回</button><span id="mcpTitle">日常</span><span></span></div>
             <div class="mcp-ticker" id="mcpTicker"><div class="mcp-ticker-inner"><span id="mcpTickerText">TA 正在想点什么...</span></div></div>
             <div class="scroll-area padded">
                 <div class="char-picker-bar" id="mcpPicker">
@@ -1172,6 +1148,8 @@
                 <p class="section-title">世界书</p>
                 <div class="cell-group">
                     <div class="cell-item" onclick="openHomeEdit()"><span>主屏幕（小组件 / 图标）</span><span class="cell-arrow">›</span></div>
+                    <div class="cell-item" id="homeOrgBtn"><span>一键整理主屏（按类别归入文件夹）</span><span class="cell-arrow">›</span></div>
+                    <div class="cell-item" id="homeFlatBtn"><span>取消整理（文件夹全部拆开）</span><span class="cell-arrow">›</span></div>
                     <div class="cell-item" onclick="openWorldbook('settings')"><span>世界书（多本）</span><span class="cell-arrow">›</span></div>
                 </div>
                 <p class="hint-line" style="text-align:center;margin-top:18px;" id="appVersion">小手机 · 版本 1.2（真实手机状态·TA自主查岗）<br><span id="storageInfo" style="font-size:11px;opacity:.7"></span></p>
@@ -1297,34 +1275,53 @@
         </div>
         <div id="uiToast" class="ui-toast"></div>
     </div>
-    <script src="lineicons.js?v=20261031mg4"></script>
+    <script src="lineicons.js?v=20261101v47"></script>
     <script src="store.js?v=1.2"></script>
     <script>
-    (window.storeReady||Promise.resolve()).then(function(){
-        // 每次发布改一下 B，浏览器就一定会拿最新文件；所有脚本并行下载、按顺序执行，比原来一个接一个快
-        var B='20261031mg4', files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','incall.js','i18n-data.js','i18n-extra.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js'], left=files.length, done=false;
-        var failed=0;
-        // 只要有脚本没下载下来（更新后第一次打开、网络抖一下就会这样），页面就是个没通电的半成品：
-        // 不要把它露出来，直接重新载入一次（最多 2 次）；正常加载完就把计数清零
-        function bootBroken(){ return failed>0 || typeof window.openApp!=='function' || typeof window.getChars!=='function'; }
-        function finish(){
-            if(done)return;
-            if(bootBroken()){
-                try{ var k='xsj_boot_retry', n=+(sessionStorage.getItem(k)||0); if(n<2){ sessionStorage.setItem(k,String(n+1)); done=true; location.reload(); return; } }catch(e){}
-            } else { try{ sessionStorage.removeItem('xsj_boot_retry'); }catch(e){} }
-            done=true;
-            try{ if(window.renderHome) window.renderHome(); }catch(e){}   // 后面才加载的应用（地图/广场/回忆…）在这里补进桌面，不用再切一次应用
-            document.documentElement.classList.add('app-ready');
-            setTimeout(function(){var c=document.getElementById('bootCover');if(c)c.remove();},600);
+    /* 启动加载器（第 2 步）：等本地数据读完 → 按固定顺序执行已经下载好的脚本 → 把锁屏时间/角色刷新到最新 → 等字体就绪 → 再揭开遮罩。
+       任何情况下都不会把「还没通电的半成品页面」（9:41 / 还没有角色）露给用户：核心脚本没到就重试、仍不行就显示「重新加载」按钮。 */
+    (function(){
+        var X=window.__xsjBoot, done=false, failed=[];
+        function core(){ return typeof window.openApp==='function' && typeof window.getChars==='function'; }
+        function exec(code,f){ var s=document.createElement('script'); s.text=code+'\n//# sourceURL='+f; document.body.appendChild(s); document.body.removeChild(s); }
+        function unpend(){ try{ var n=+(localStorage.getItem('xsj_fontpend')||0); if(n>0) localStorage.setItem('xsj_fontpend',String(n-1)); }catch(e){} }   // 重载不是字体的错，别让它算进「字体把页面卡死」的次数里
+        function waitFonts(){
+            var ps=[]; try{ document.querySelectorAll('link[data-xfont]').forEach(function(l){ if(!l.sheet) ps.push(new Promise(function(r){ l.addEventListener('load',r); l.addEventListener('error',r); })); }); }catch(e){}
+            var chain=Promise.all(ps).then(function(){ return document.fonts && document.fonts.ready; });
+            return Promise.race([chain,new Promise(function(r){ setTimeout(r,1200); })]).catch(function(){});
         }
-        files.forEach(function(f){
-            var s=document.createElement('script'); s.src=f+'?v='+B; s.async=false;
-            s.onload=function(){ if(--left===0) finish(); }; s.onerror=function(){ failed++; if(--left===0) finish(); };
-            document.body.appendChild(s);
-        });
-    });
+        function reveal(){
+            var r=document.documentElement;
+            try{ if(window.updateTime) window.updateTime(); }catch(e){}
+            try{ if(window.updateLockWidgets) window.updateLockWidgets(); }catch(e){}
+            try{ if(window.renderHome) window.renderHome(); }catch(e){}   // 后面才加载的应用（地图/广场/回忆…）在这里补进桌面
+            waitFonts().then(function(){ requestAnimationFrame(function(){ requestAnimationFrame(function(){
+                r.classList.add('app-ready');
+                setTimeout(function(){ var c=document.getElementById('bootCover'); if(c) c.remove(); },600);
+            }); }); });
+        }
+        function finish(){
+            if(done) return; done=true;
+            var k='xsj_boot_retry', n=0; try{ n=+(sessionStorage.getItem(k)||0); }catch(e){}
+            if(!core()){
+                if(n<2){ try{ sessionStorage.setItem(k,String(n+1)); }catch(e){} unpend(); setTimeout(function(){ location.reload(); },800*(n+1)); return; }
+                if(window.__xsjRetryUI) window.__xsjRetryUI(); return;
+            }
+            try{ sessionStorage.removeItem(k); }catch(e){}
+            if(failed.length){ try{ console.warn('这些脚本没下载下来：',failed.join(', ')); }catch(e){} }
+            reveal();
+        }
+        (window.storeReady||Promise.resolve()).then(async function(){
+            for(var i=0;i<X.files.length;i++){
+                var f=X.files[i], code;
+                try{ code=await X.jobs[f]; }catch(e){ failed.push(f); continue; }
+                exec(code,f);
+            }
+            finish();
+        }).catch(function(){ finish(); });
+    })();
     </script>
-    <script src="noemoji.js?v=20261031mg4"></script>
-    <script src="v45.js?v=20261031mg4"></script>
+    <script src="noemoji.js?v=20261101v47"></script>
+    <script src="v45.js?v=20261101v47"></script>
 </body>
 </html>

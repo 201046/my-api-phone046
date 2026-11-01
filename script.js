@@ -921,13 +921,14 @@ function appendMessage(text, className, customAvatar, isHtml, senderName, ts, re
     let avatarHTML = className === 'ai-message' ? (customAvatar || DEFAV()) : (customAvatar || myChatAvatarInner());
     const now = ts ? new Date(ts) : new Date();
     const timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+    const timeFull = timeStr + '<i class="avs">:' + now.getSeconds().toString().padStart(2, '0') + '</i>';
     if (read === undefined) read = className === 'ai-message';
     const bodyHTML = isHtml ? text : escapeHtml(text).replace(/\n/g, '<br>');
     const nameHTML = senderName ? '<div class="sender-name">' + escapeHtml(senderName) + '</div>' : '';
     chatTimeSep(chatBox, ts);
     const msgDiv = document.createElement('div');
     msgDiv.classList.add('message', className);
-    msgDiv.innerHTML = '<div class="avatar-small">' + avatarHTML + '</div><div class="bubble-wrapper">' + nameHTML + '<div class="bubble">' + bodyHTML + '</div><div class="bubble-time"><span class="bt-time">' + timeStr + '</span><span class="read-status" data-r="' + (read ? 1 : 0) + '">' + readText(read) + '</span></div></div>';
+    msgDiv.innerHTML = '<div class="av-col"><div class="avatar-small">' + avatarHTML + '</div><div class="av-time">' + timeFull + '</div></div><div class="bubble-wrapper">' + nameHTML + '<div class="bubble">' + bodyHTML + '</div><div class="bubble-time"><span class="bt-time">' + timeStr + '</span><span class="read-status" data-r="' + (read ? 1 : 0) + '">' + readText(read) + '</span></div></div>';
     chatBox.appendChild(msgDiv); markGroupTail(chatBox, msgDiv, senderName);
     if (!window.__bulkRender) chatBox.scrollTop = chatBox.scrollHeight;   // 批量画的时候不要每条都强制重排，画完统一滚一次（v4.2.8）
     return msgDiv;
@@ -1026,11 +1027,12 @@ function appendCardMessage(className, cardHtml, isUser, ts, avatarOverride, read
     const avatarHTML = isUser ? myChatAvatarInner() : (avatarOverride || currentAiAvatarHTML());
     const now = ts ? new Date(ts) : new Date();
     const timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+    const timeFull = timeStr + '<i class="avs">:' + now.getSeconds().toString().padStart(2, '0') + '</i>';
     if (read === undefined) read = !isUser;
     chatTimeSep(chatBox, ts);
     const msgDiv = document.createElement('div');
     msgDiv.classList.add('message', className);
-    msgDiv.innerHTML = '<div class="avatar-small">' + avatarHTML + '</div><div class="bubble-wrapper">' + cardHtml + '<div class="bubble-time"><span class="bt-time">' + timeStr + '</span><span class="read-status" data-r="' + (read ? 1 : 0) + '">' + readText(read) + '</span></div></div>';
+    msgDiv.innerHTML = '<div class="av-col"><div class="avatar-small">' + avatarHTML + '</div><div class="av-time">' + timeFull + '</div></div><div class="bubble-wrapper">' + cardHtml + '<div class="bubble-time"><span class="bt-time">' + timeStr + '</span><span class="read-status" data-r="' + (read ? 1 : 0) + '">' + readText(read) + '</span></div></div>';
     chatBox.appendChild(msgDiv); markGroupTail(chatBox, msgDiv, '');
     chatBox.scrollTop = chatBox.scrollHeight;
     return msgDiv;
@@ -2294,21 +2296,23 @@ function renderMerchants() {
 }
 on('merchantList', 'click', (e) => { const c = e.target.closest('.merchant-card'); if (c) showMenu(c.getAttribute('data-m')); });
 document.querySelectorAll('.takeout-cat').forEach(el => el.addEventListener('click', () => {
-    const c = el.dataset.cat || ''; merchantCat = (merchantCat === c || c === '全部') ? '' : c; renderMerchants(); backToTakeout();
+    const c = el.dataset.cat || ''; if (c === '历史记录') { if (window.XTkHist) XTkHist.open(); return; } merchantCat = (merchantCat === c || c === '全部') ? '' : c; renderMerchants(); backToTakeout();
 }));
 const _tkSearch = document.querySelector('.takeout-search .search-input');
 if (_tkSearch) _tkSearch.addEventListener('input', () => { merchantKw = _tkSearch.value; renderMerchants(); backToTakeout(); });
 function backToTakeout() {
+    if (window.XTkHist) XTkHist.close();
     document.getElementById('menuList').classList.add('hidden');
     document.getElementById('orderStatus').classList.add('hidden');
     document.getElementById('merchantList').classList.remove('hidden');
 }
 function smartBackTakeout() {
     const ml = document.getElementById('menuList'), os = document.getElementById('orderStatus');
-    if (!ml.classList.contains('hidden') || !os.classList.contains('hidden')) backToTakeout(); else goHome();
+    if (!ml.classList.contains('hidden') || !os.classList.contains('hidden') || (window.XTkHist && XTkHist.isOpen())) backToTakeout(); else goHome();
 }
 function showMenu(ref) {
     const merchantName = typeof ref === 'number' ? merchants[ref].name : ref;
+    window.__tkMerchant = merchantName;
     document.getElementById('merchantList').classList.add('hidden');
     document.getElementById('orderStatus').classList.add('hidden');
     document.getElementById('menuList').classList.remove('hidden');

@@ -1,0 +1,191 @@
+/* v46.css —— 聊天顶栏透明化（Telegram 风格）/ 头像下的时间 / 心声按钮 / 外卖历史记录 / MCP 应用 / 日常 */
+
+/* ================= 心声：按钮自己一行（原来藏在会被隐藏的时间行里） ================= */
+.xth-bar { display: flex; align-items: center; min-height: 22px; margin: 1px 2px 0; }
+
+/* ================= 头像 + 头像下的时间 ================= */
+:root { --chat-av: 34px; --chat-av-r: 50%; --av-time-fs: 9.5px; }
+#chatRoomApp .message .av-col, .lk-pv .av-col {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 0 0 auto; width: var(--chat-av);
+}
+#chatRoomApp .message .av-col .avatar-small, .lk-pv .av-col .avatar-small {
+    width: var(--chat-av) !important; height: var(--chat-av) !important; min-width: 0 !important;
+    border-radius: var(--chat-av-r) !important; flex: 0 0 auto; font-size: calc(var(--chat-av) * .44); overflow: hidden;
+}
+#chatRoomApp .message .av-col .avatar-small img, .lk-pv .av-col .avatar-small img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+#chatRoomApp .message .av-time, .lk-pv .av-time {
+    font-size: var(--av-time-fs); line-height: 1; color: var(--text-sub); opacity: .78; white-space: nowrap;
+    font-variant-numeric: tabular-nums; letter-spacing: 0; font-weight: 400; text-align: center;
+}
+.av-time i.avs { font-style: normal; opacity: .75; }
+html.xcl-nosec .av-time .avs { display: none; }
+html.xcl-notime #chatRoomApp .message .av-time { display: none; }
+html:not(.xcl-notime) #chatRoomApp .bubble-time .bt-time { display: none; }
+#chatRoomApp.av-none .message .av-col { display: none; }
+#chatRoomApp.chat-imsg .message { gap: 10px; }
+
+/* 头像 / 时间设置面板的预览 */
+.lk-pv { display: flex; gap: 10px; align-items: flex-start; padding: 14px 12px; margin-bottom: 8px; border-radius: 16px; background: var(--bg-color, #f6f2f4); }
+.lk-pv .lk-b { padding: 8px 13px; border-radius: 18px; background: var(--ai-bubble, #fff); color: var(--ai-bubble-text, #333); font-size: 14px; max-width: 70%; line-height: 1.4; }
+.lk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 2px; font-size: 14px; border-top: .5px solid var(--border-color, rgba(128, 128, 128, .2)); color: var(--theme-dark); }
+.lk-row > span:first-child { flex: none; }
+.lk-row input[type=range] { flex: 1 1 auto; min-width: 0; max-width: 58%; accent-color: var(--theme-color, #e8a0b8); }
+.lk-seg { display: flex; gap: 4px; flex: 1 1 auto; justify-content: flex-end; }
+.lk-seg button { border: 1px solid var(--border-color, #ddd); background: none; color: inherit; padding: 6px 12px; border-radius: 999px; font-size: 13px; cursor: pointer; }
+.lk-seg button.on { background: var(--theme-color, #e8a0b8); border-color: transparent; color: var(--send-fg, #fff); font-weight: 600; }
+.lk-foot { display: flex; gap: 10px; margin-top: 14px; }
+.lk-foot button { flex: 1; padding: 11px; border: none; border-radius: 14px; font-size: 15px; cursor: pointer; background: var(--theme-color, #e8a0b8); color: var(--send-fg, #fff); font-weight: 600; }
+.lk-foot button.ghost { background: rgba(128, 128, 128, .14); color: inherit; font-weight: 400; }
+
+/* ================= 聊天顶栏：透明、紧凑（模仿 Telegram） ================= */
+#chatRoomApp#chatRoomApp { padding-top: 0; --ch-top: calc(var(--top-h, 48px) + 48px); }
+#chatRoomApp#chatRoomApp > .app-header {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 30; box-sizing: border-box;
+    min-height: 0; height: auto; padding: calc(var(--top-h, 48px) + 3px) 10px 5px; gap: 8px; align-items: center; justify-content: space-between;
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important; overflow: visible; pointer-events: none;
+}
+#chatRoomApp#chatRoomApp > .app-header > button,
+#chatRoomApp#chatRoomApp > .app-header > span > .hdr-btn[onclick*="openChatDetail"] {
+    pointer-events: auto; flex: 0 0 36px; width: 36px; height: 36px; min-width: 36px; padding: 0; border-radius: 50%; font-size: 0; line-height: 1;
+    display: flex; align-items: center; justify-content: center; color: var(--theme-dark, #333);
+    background: color-mix(in srgb, var(--card-bg, #fff) 58%, transparent); border: .5px solid rgba(255, 255, 255, .35);
+    backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 1px 8px rgba(0, 0, 0, .08);
+}
+#chatRoomApp#chatRoomApp > .app-header > button::before { content: '‹'; font-size: 26px; line-height: 1; padding-bottom: 3px; }
+#chatRoomApp#chatRoomApp > .app-header > span > .hdr-btn[onclick*="openChatDetail"]::before { content: '•••'; font-size: 12px; letter-spacing: 1px; font-weight: 700; }
+/* 中间：头像 + 名字（一行小胶囊） */
+#chatRoomApp#chatRoomApp > .app-header > span:nth-of-type(1) {
+    flex: 0 1 auto !important; margin: 0 auto; display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important;
+    max-width: 62%; min-width: 0; padding: 3px 14px 3px 4px; border-radius: 999px; overflow: hidden; cursor: pointer; pointer-events: auto;
+    background: color-mix(in srgb, var(--card-bg, #fff) 58%, transparent); border: .5px solid rgba(255, 255, 255, .35);
+    backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 1px 8px rgba(0, 0, 0, .08);
+}
+#chatRoomApp#chatRoomApp #chatAvatar { width: 30px !important; height: 30px !important; flex: 0 0 30px; box-shadow: none; border-radius: 50%; }
+#chatRoomApp#chatRoomApp #chatTitle {
+    display: block; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; margin: 0;
+    background: none !important; border: none !important; font-size: 14px; font-weight: 600; line-height: 1.2;
+}
+#chatRoomApp#chatRoomApp #chatTitle::after { display: none !important; content: none; }
+#chatRoomApp#chatRoomApp #chatMoodPill { flex: 0 0 auto; font-size: 10px; line-height: 1.5; padding: 0 7px; margin: 0; }
+#chatRoomApp#chatRoomApp > .app-header > span:last-of-type { flex: 0 0 auto; display: flex; gap: 6px; justify-content: flex-end; pointer-events: none; }
+#chatRoomApp#chatRoomApp #offlineBtn, #chatRoomApp#chatRoomApp #proactiveBtn { display: none !important; }
+/* 内容从顶栏下面滑过去，顶部渐隐 */
+#chatRoomApp#chatRoomApp .chat-box {
+    padding-top: calc(var(--ch-top) + 4px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent var(--top-h, 48px), #000 calc(var(--ch-top) + 14px));
+    mask-image: linear-gradient(to bottom, transparent 0, transparent var(--top-h, 48px), #000 calc(var(--ch-top) + 14px));
+}
+#chatRoomApp #groupNotice:not(.hidden) { position: relative; z-index: 25; margin-top: var(--ch-top); }
+#chatRoomApp:has(#groupNotice:not(.hidden)) .chat-box { padding-top: 12px; -webkit-mask-image: none; mask-image: none; }
+
+/* ================= 外卖：历史记录 ================= */
+.tkh { padding: 6px 12px 28px; }
+.tkh-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 2px 10px; }
+.tkh-top b { font-size: 15px; color: var(--theme-dark); }
+.tkh-top small { color: var(--text-sub); font-size: 12px; }
+.tkh-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; align-items: center; }
+.tkh-chips button, .tkh-chips select { border: 1px solid var(--border-color); background: var(--card-bg); color: var(--theme-dark); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
+.tkh-chips button.on { background: var(--theme-color); border-color: transparent; color: var(--send-fg, #fff); font-weight: 600; }
+.tkh-chips .tkh-clear { margin-left: auto; color: var(--text-sub); }
+.tkh-day { font-size: 12px; color: var(--text-sub); margin: 14px 4px 6px; letter-spacing: .3px; }
+.tkh-item { display: flex; gap: 11px; align-items: center; background: var(--card-bg); border-radius: 16px; padding: 11px 12px; margin-bottom: 8px; border: .5px solid var(--border-color); }
+.tkh-ic { flex: 0 0 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--theme-color) 16%, transparent); color: var(--theme-color); }
+.tkh-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tkh-mid { flex: 1; min-width: 0; }
+.tkh-mid b { display: block; font-size: 14px; color: var(--theme-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tkh-mid small { display: block; font-size: 12px; color: var(--text-sub); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tkh-dir { display: inline-block; margin-top: 4px; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--theme-color) 14%, transparent); color: var(--theme-dark); font-style: normal; }
+.tkh-r { text-align: right; flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.tkh-r span { font-size: 11px; color: var(--text-sub); }
+.tkh-r .tkh-pr { font-size: 14px; font-weight: 600; color: var(--theme-dark); }
+.tkh-del { border: none; background: none; color: var(--text-sub); font-size: 12px; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.tkh-empty { text-align: center; color: var(--text-sub); font-size: 13px; padding: 46px 10px; line-height: 1.8; }
+
+/* ================= 查岗页里两排入口：别再被挤成竖排 ================= */
+#mcpPeekBody .sw-entry { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+#mcpPeekBody .sw-entry button { writing-mode: horizontal-tb !important; white-space: normal; margin: 0 !important; width: auto; min-height: 48px; height: auto; padding: 10px 8px; font-size: 13px; line-height: 1.35; border-radius: 14px; }
+
+/* ================= MCP 应用 / 日常：同一个页面的两种脸 ================= */
+#mcpApp #mcpSeg { display: none !important; }
+#mcpApp:not(.mcp-sub) .mcp-pane { display: none !important; }
+#mcpApp[data-mode="life"] #mcpHub, #mcpApp[data-mode="hub"] #mcpHome { display: none; }
+#mcpApp.mcp-sub #mcpHome, #mcpApp.mcp-sub #mcpHub, #mcpApp.mcp-sub .mcp-card, #mcpApp.mcp-sub .mcp-ticker { display: none; }
+#mcpApp[data-mode="hub"] .mcp-card, #mcpApp[data-mode="hub"] .mcp-ticker { display: none; }
+#mcpApp[data-sub="tools"] #mcpPicker, #mcpApp[data-mode="hub"]:not(.mcp-sub) #mcpPicker { display: none; }
+
+.hub-lead { font-size: 13px; color: var(--text-sub); line-height: 1.7; margin: 2px 2px 12px; }
+.hub-stat { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
+.hub-stat i { font-style: normal; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; background: var(--card-bg); border: .5px solid var(--border-color); color: var(--text-sub); }
+.hub-stat i.on { color: var(--theme-dark); background: color-mix(in srgb, var(--theme-color) 16%, var(--card-bg)); border-color: transparent; }
+.hub-card { display: flex; gap: 14px; align-items: center; background: var(--card-bg); border: .5px solid var(--border-color); border-radius: 20px; padding: 16px; margin-bottom: 11px; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .04); }
+.hub-card:active { transform: scale(.985); }
+.hub-ic { flex: 0 0 48px; height: 48px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--theme-color) 18%, transparent); color: var(--theme-color); }
+.hub-ic svg, .lf-ic svg, .lq-go svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.hub-mid { flex: 1; min-width: 0; }
+.hub-mid b { display: block; font-size: 16px; color: var(--theme-dark); }
+.hub-mid p { margin: 4px 0 0; font-size: 12.5px; color: var(--text-sub); line-height: 1.55; }
+.hub-chev { color: var(--text-sub); font-size: 20px; opacity: .6; }
+.hub-note { font-size: 12px; color: var(--text-sub); line-height: 1.7; margin: 14px 4px 0; }
+
+/* 日常：今日羁绊 */
+.lq { background: var(--card-bg); border: .5px solid var(--border-color); border-radius: 22px; padding: 14px; margin: 0 0 14px; box-shadow: 0 4px 18px rgba(0, 0, 0, .04); }
+.lq-top { display: flex; gap: 14px; align-items: center; }
+.lq-ring { position: relative; flex: 0 0 62px; height: 62px; }
+.lq-ring svg { width: 62px; height: 62px; transform: rotate(-90deg); }
+.lq-ring circle { fill: none; stroke-width: 6; }
+.lq-ring .bg { stroke: color-mix(in srgb, var(--theme-color) 16%, transparent); }
+.lq-ring .fg { stroke: var(--theme-color); stroke-linecap: round; transition: stroke-dashoffset .5s ease; }
+.lq-ring em { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 700; font-size: 15px; color: var(--theme-dark); }
+.lq-tt { flex: 1; min-width: 0; }
+.lq-tt b { display: block; font-size: 15px; color: var(--theme-dark); }
+.lq-tt small { display: block; margin-top: 3px; font-size: 12px; color: var(--text-sub); line-height: 1.5; }
+.lq-list { display: grid; gap: 7px; margin: 12px 0 0; }
+.lq-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 13px; background: color-mix(in srgb, var(--bg-color) 70%, transparent); font-size: 13.5px; color: var(--theme-dark); cursor: pointer; }
+.lq-item .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.6px solid color-mix(in srgb, var(--theme-color) 55%, transparent); display: flex; align-items: center; justify-content: center; flex: 0 0 18px; }
+.lq-item.done .dot { background: var(--theme-color); border-color: transparent; }
+.lq-item.done .dot::after { content: ''; width: 8px; height: 4px; border-left: 2px solid var(--send-fg, #fff); border-bottom: 2px solid var(--send-fg, #fff); transform: rotate(-45deg) translate(1px, -1px); }
+.lq-item.done span { color: var(--text-sub); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-sub) 50%, transparent); }
+.lq-item small { margin-left: auto; color: var(--text-sub); font-size: 11.5px; }
+.lq-btns { display: flex; gap: 8px; margin-top: 12px; }
+.lq-btns button { flex: 1; border: none; border-radius: 14px; padding: 11px 6px; font-size: 14px; font-weight: 600; cursor: pointer; background: var(--theme-color); color: var(--send-fg, #fff); }
+.lq-btns button.ghost { background: color-mix(in srgb, var(--theme-color) 14%, transparent); color: var(--theme-dark); font-weight: 500; }
+.lq-btns button:disabled { opacity: .45; cursor: default; }
+
+/* 日常：分区小图标格 */
+.lf-sec { font-size: 12px; font-weight: 600; letter-spacing: .4px; color: var(--text-sub); margin: 16px 4px 8px; }
+.lf-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }
+.lf-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; min-width: 0; }
+.lf-tile:active .lf-ic { transform: scale(.93); }
+.lf-ic { width: 54px; height: 54px; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: var(--card-bg); border: .5px solid var(--border-color); color: var(--theme-color); box-shadow: 0 3px 12px rgba(0, 0, 0, .04); transition: transform .12s; }
+.lf-tile.done .lf-ic { background: color-mix(in srgb, var(--theme-color) 20%, var(--card-bg)); }
+.lf-tile span { font-size: 12px; color: var(--theme-dark); text-align: center; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.lf-tile small { font-size: 10px; color: var(--text-sub); margin-top: -4px; }
+.lf-tile .lf-dot { position: absolute; top: -2px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: #ff6b81; border: 2px solid var(--bg-color); }
+
+/* 心动卡 */
+.hc-wrap { padding: 18px 16px 30px; text-align: center; }
+.hc-card { width: 210px; margin: 6px auto 16px; border-radius: 24px; padding: 22px 16px 18px; color: #fff; position: relative; overflow: hidden; box-shadow: 0 16px 36px rgba(0, 0, 0, .16); animation: hcFlip .7s cubic-bezier(.2, .8, .2, 1); }
+@keyframes hcFlip { from { transform: rotateY(90deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.hc-card::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 20% 0, rgba(255, 255, 255, .45), transparent 55%); pointer-events: none; }
+.hc-card .hc-r { position: absolute; top: 12px; left: 14px; font-size: 11px; letter-spacing: 1.5px; font-weight: 700; opacity: .92; }
+.hc-card .hc-i { width: 76px; height: 76px; margin: 14px auto 10px; border-radius: 50%; background: rgba(255, 255, 255, .22); display: flex; align-items: center; justify-content: center; }
+.hc-card .hc-i svg { width: 40px; height: 40px; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.hc-card h3 { margin: 0 0 8px; font-size: 18px; letter-spacing: 1px; }
+.hc-card p { margin: 0; font-size: 12.5px; line-height: 1.7; opacity: .95; }
+.hc-N { background: linear-gradient(150deg, #c9b8d8, #9d8fb8); }
+.hc-R { background: linear-gradient(150deg, #f6b1c5, #e57ba2); }
+.hc-SR { background: linear-gradient(150deg, #ffd08a, #f08e6a); }
+.hc-SSR { background: linear-gradient(150deg, #ffe08a, #ff9bb8 55%, #b69cff); }
+.hc-say { margin: 4px auto 0; max-width: 300px; padding: 11px 14px; border-radius: 16px; background: var(--card-bg); color: var(--theme-dark); font-size: 13.5px; line-height: 1.7; text-align: left; border: .5px solid var(--border-color); }
+.hc-say small { display: block; color: var(--text-sub); font-size: 11px; margin-bottom: 3px; }
+.hc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 8px 14px 30px; }
+.hc-mini { aspect-ratio: 3 / 4; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #fff; font-size: 12px; padding: 6px; text-align: center; cursor: pointer; }
+.hc-mini svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.hc-mini.lock { background: color-mix(in srgb, var(--text-sub) 14%, var(--card-bg)); color: var(--text-sub); cursor: default; }
+.hc-mini.lock svg { stroke: var(--text-sub); opacity: .6; }
+.hc-count { text-align: center; color: var(--text-sub); font-size: 12.5px; padding: 8px 0 0; }
+
+/* ================= 桌面图标：MCP ================= */
+.mcphub-icon { background: linear-gradient(145deg, #3d4a58, #222c36); }
+#desktop.ic-sweet .mcphub-icon { --c1: #cfe3f7; --c2: #8fb8e3; }

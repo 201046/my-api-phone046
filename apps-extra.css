@@ -554,9 +554,6 @@
 .nest-type.on i{color:var(--theme-dark)}
 
 /* ===== v2.7 预览吸顶：设置往下滑时示例一直在 ===== */
-#themeApp .preview-chat{position:sticky;top:-15px;z-index:30;padding:8px 10px;gap:6px;margin:0 0 12px;border:1px solid var(--border-color);box-shadow:0 8px 18px -6px rgba(0,0,0,.28)}
-#themeApp .preview-chat .message{margin:0}
-#themeApp .preview-chat .avatar-small{transform:scale(.85)}
 .xa-sheet #cePrev,.xa-sheet .ps-prevwrap,.dd-sheet .dd-prev{position:sticky;top:-16px;z-index:30;box-shadow:0 8px 16px -8px rgba(0,0,0,.35)}
 .xa-sheet .ps-prevwrap{background:var(--bg-color);padding:6px 0;margin:0 0 8px;border-bottom:1px solid var(--border-color)}
 .dd-sheet .dd-prev{background:color-mix(in srgb,var(--bg-color) 88%,gray)}

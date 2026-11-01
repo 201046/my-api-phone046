@@ -105,12 +105,14 @@
         const w = el.querySelector('.bubble-wrapper') || el, tm = w.querySelector('.bubble-time'), c = cfg();
         const b = document.createElement('button'); b.type = 'button'; b.className = 'xth-btn' + (fresh ? ' xth-new' : ''); b.innerHTML = ICON(15);
         b.title = '看 TA 的心声'; b.setAttribute('aria-label', '心声');
-        const place = (card) => (tm || w.lastChild).insertAdjacentElement('beforebegin', card);
+        const bar = document.createElement('div'); bar.className = 'xth-bar'; bar.appendChild(b);
+        const anchor = w.querySelector('.bubble, .msg-card');
+        if (anchor && anchor.parentNode === w) anchor.insertAdjacentElement('afterend', bar); else if (tm) tm.insertAdjacentElement('beforebegin', bar); else w.appendChild(bar);
+        const place = (card) => bar.insertAdjacentElement('afterend', card);
         const reveal = (card) => { const go = () => { try { if (card.isConnected) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } }; requestAnimationFrame(go); setTimeout(go, 420); setTimeout(go, 1700); };
         const open = (animate) => { const card = makeCard(text, animate); place(card); b.classList.add('on'); b.classList.remove('xth-new'); if (animate) reveal(card); };
         const close = () => { const old = w.querySelector('.xth-card'); if (old) { if (old._tm) clearInterval(old._tm); old.remove(); } b.classList.remove('on'); };
         b.onclick = (e) => { e.stopPropagation(); if (w.querySelector('.xth-card')) close(); else open(true); };
-        if (tm) tm.appendChild(b); else w.appendChild(b);
         if (c.mode === 'always') open(!!fresh);
     }
     // 模型没按格式写心声时（很多模型会漏），悄悄补一次：单独请求一句，不占聊天记录
