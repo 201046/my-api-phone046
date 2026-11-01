@@ -14,6 +14,27 @@
     const TG = { queue: [], qi: -1, ncm: 0, pic: '', ar: '', sec: 0, secId: '', retry: 0, seeking: false, title: '', kind: '', cues: [], cueKind: '', built: false, busy: false, nextAt: 0, lastStatePost: 0, error: '', loadedAt: 0, objUrl: null };
     let video = null;
 
+
+    // ───────── 线条图标（全部 stroke，无 emoji / 无字符图标） ─────────
+    const IP = {
+        prev: '<path d="M6.5 5.5v13"/><path d="M18 6l-8.5 6 8.5 6z"/>',
+        next: '<path d="M17.5 5.5v13"/><path d="M6 6l8.5 6L6 18z"/>',
+        play: '<path d="M8 5.5v13l11-6.5z"/>',
+        pause: '<path d="M9 6v12M15 6v12"/>',
+        note: '<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="16" r="2.2"/>',
+        face: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.6 2.2 2.3 3.5 2.3s2.5-.7 3.5-2.3"/><path d="M9 9.8h.01M15 9.8h.01"/>',
+        chat: '<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-3.5 3v-3A2.5 2.5 0 0 1 5 12.5z"/><path d="M9 9.5h.01M12 9.5h.01M15 9.5h.01"/>',
+        look: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+        x: '<path d="M6 6l12 12M18 6L6 18"/>',
+        user: '<circle cx="12" cy="9" r="3.4"/><path d="M5.5 19.5c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/>',
+        file: '<path d="M6 4h8l4 4v12H6z"/><path d="M14 4v4h4"/>',
+        text: '<path d="M5 6h14M5 11h14M5 16h9"/>',
+        link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
+        image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.500 17l4.500-4.500 3.500 3.500 2.500-2.500 4.500 4"/>',
+        qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2M14 18h2M18 18v2h-2"/>'
+    };
+    const IC = {}; Object.keys(IP).forEach(k => { IC[k] = '<svg class="tgx-i" viewBox="0 0 24 24" aria-hidden="true">' + IP[k] + '</svg>'; });
+
     // ───────── 字幕 / 歌词解析 ─────────
     function parseTime(s) {
         const m = /(?:(\d+):)?(\d+):(\d+)(?:[.,](\d+))?/.exec(s.trim()); if (!m) return null;
@@ -127,7 +148,7 @@
     function updateLive() { const el = $('tgLive'); if (!el || !video) return; const c = lineAt(video.currentTime); el.textContent = c ? c.t : (TG.cues.length ? '' : (TG.title ? '' : '')); el.classList.toggle('on', !!c); }
     window.tgNow = () => ({ title: TG.title, playing: !!(video && !video.paused && !video.ended), kind: TG.kind });
     function updateAll() {
-        updateWho(); updateLock(); try { renderHome(); } catch (e) {} const pb = $('tgPlay'); if (pb) pb.textContent = (video && !video.paused && !video.ended) ? '❚❚' : '▶'; const st = $('tgStage'); if (st) st.classList.toggle('playing', !!(video && !video.paused && !video.ended));
+        updateWho(); updateLock(); try { renderHome(); } catch (e) {} const pb = $('tgPlay'); if (pb) pb.innerHTML = (video && !video.paused && !video.ended) ? IC.pause : IC.play; const st = $('tgStage'); if (st) st.classList.toggle('playing', !!(video && !video.paused && !video.ended));
     }
     function updateLock() {
         const t = $('musicTitle'), w = $('musicWidget'); if (!t || !w) return; const sub = w.querySelector('.lw-sub');
@@ -215,7 +236,7 @@
         const col = (k, label) => '<label class="tgx-field">' + label + '<input type="color" data-k="' + k + '" value="' + s[k] + '"></label>';
         box.innerHTML = col('c1', '背景色（上）') + col('c2', '背景色（下）') + col('ac', '文字 / 按钮色') + col('cord', '耳机线颜色') +
             '<label class="tgx-field">圆盘样式<select data-k="disc" class="input-text"><option value="vinyl">黑胶唱片</option><option value="round">圆形封面</option><option value="square">方形封面</option></select></label>' +
-            '<div class="tg-row"><label class="btn-small tg-file">▣ 背景图片<input type="file" id="tgBgFile" accept="image/*"></label><button class="btn-small" id="tgBgClr">去掉背景图</button><button class="btn-small" id="tgStyleRst">恢复默认</button></div>';
+            '<div class="tg-row"><label class="tgx-btn tg-file">' + IC.image + '背景图片<input type="file" id="tgBgFile" accept="image/*"></label><button class="tgx-btn" id="tgBgClr">去掉背景图</button><button class="tgx-btn" id="tgStyleRst">恢复默认</button></div>';
         box.querySelector('select').value = s.disc;
         box.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => setStyle({ [el.dataset.k]: el.value })));
         $('tgBgFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) resizeImg(f, 900, d => setStyle({ bg: d })); });
@@ -227,39 +248,18 @@
     let qrTimer = 0; const stopQr = () => { clearInterval(qrTimer); qrTimer = 0; };
     const songRows = (arr) => arr.map((t, i) => '<div class="tgx-song" data-i="' + i + '"><b>' + esc(t.name) + '</b><span>' + esc(t.ar) + '</span></div>').join('') || '<div class="tg-sys">没有结果</div>';
     function bindSongs(box, arr) { box.querySelectorAll('.tgx-song').forEach(el => el.addEventListener('click', () => { TG.queue = arr.slice(); closeSheet(); playQueue(+el.dataset.i, true); })); }
+    // 「选歌」面板里的网易云部分（接口 / 登录已经在进入页面前完成，这里只剩搜索和歌单）
     function renderNcm() {
         const box = $('tgNcm'); if (!box) return; stopQr();
-        if (!NCM.base()) {
-            box.innerHTML = '<div class="tgx-note"><b>想和 TA 一起听网易云？</b><br>需要先有一个自己的「中转接口」，免费，手机上就能弄，大概 5 分钟：<br>1. 注册 GitHub，打开 <code>neteasecloudmusicapienhanced/api-enhanced</code>，点右上角 Fork<br>2. 用 GitHub 登录 vercel.com → Add New → Project → 选刚 fork 的项目 → Deploy<br>3. 拿到 <code>xxx.vercel.app</code> 的地址，粘贴到下面<br><span>不想弄也没关系，上面的「本地 / 直链」一样能一起听～</span></div>' +
-                '<div class="tg-row"><input id="tgBase" class="input-text" placeholder="https://你的接口地址"><button class="btn-small" id="tgBaseOk">检测并保存</button></div>';
-            $('tgBaseOk').addEventListener('click', async () => {
-                const u = $('tgBase').value.trim(); if (!/^https:\/\//i.test(u)) { uiAlert('地址要以 https:// 开头'); return; }
-                const old = NCM.base(); NCM.setBase(u);
-                try { const j = await NCM.ping(); if (j.code !== 200) throw new Error('接口有回应但不正常，确认部署的是 api-enhanced'); renderNcm(); } catch (e) { NCM.setBase(old); uiAlert(e.message); }
-            }); return;
-        }
-        if (!NCM.loggedIn()) {
-            box.innerHTML = '<div class="tgx-note"><b>用网易云扫码登录</b><br>打开网易云 App → 扫一扫。登录信息只保存在这台手机里。</div><div class="tgx-qr" id="tgQr"><button class="btn-small" id="tgQrGo">生成二维码</button></div><div class="tg-sys" id="tgQrMsg"></div>' +
-                '<div class="tg-row"><button class="btn-small" id="tgBaseChg">换接口地址</button></div>';
-            $('tgBaseChg').addEventListener('click', () => { NCM.setBase(''); renderNcm(); });
-            $('tgQrGo').addEventListener('click', async () => {
-                try {
-                    const q = await NCM.qrStart(); $('tgQr').innerHTML = '<img alt="二维码" src="' + q.img + '">'; $('tgQrMsg').textContent = '等待扫码…';
-                    qrTimer = setInterval(async () => {
-                        try { const c = await NCM.qrCheck(q.key);
-                            if (c === 803) { stopQr(); renderNcm(); } else if (c === 802) $('tgQrMsg').textContent = '已扫码，请在手机上点确认';
-                            else if (c === 800) { stopQr(); $('tgQr').innerHTML = '<button class="btn-small" id="tgQrGo2">二维码过期了，重新生成</button>'; $('tgQrGo2').addEventListener('click', renderNcm); $('tgQrMsg').textContent = ''; }
-                        } catch (e) {}
-                    }, 2500);
-                } catch (e) { uiAlert(e.message); }
-            }); return;
-        }
-        box.innerHTML = '<div class="tg-row"><input id="tgQ" class="input-text" placeholder="搜歌名 / 歌手"><button class="btn-small" id="tgQGo">搜索</button></div>' +
-            '<div class="tg-row"><button class="btn-small" id="tgMyPl">我的歌单</button><button class="btn-small" id="tgOut">退出登录</button></div><div id="tgRes" class="tgx-list"></div>';
+        if (!NCM.base()) { box.innerHTML = '<div class="tgx-note">还没有接入网易云。</div><button class="tgx-btn" id="tgJoin">现在接入</button>'; $('tgJoin').addEventListener('click', () => { store.removeItem('tg_skip'); closeSheet(); route(); }); return; }
+        if (!NCM.loggedIn()) { box.innerHTML = '<div class="tgx-note">还没有登录网易云。</div><button class="tgx-btn" id="tgJoin">去登录</button>'; $('tgJoin').addEventListener('click', () => { store.removeItem('tg_nologin'); closeSheet(); route(); }); return; }
+        box.innerHTML = '<div class="tg-row"><input id="tgQ" class="input-text" placeholder="搜歌名 / 歌手"><button class="tgx-btn" id="tgQGo">搜索</button></div>' +
+            '<div class="tg-row"><button class="tgx-btn" id="tgMyPl">我的歌单</button><button class="tgx-btn" id="tgOut">退出登录</button><button class="tgx-btn" id="tgBaseChg2">换接口地址</button></div><div id="tgRes" class="tgx-list"></div>';
         const res = $('tgRes'), show = (arr) => { res.innerHTML = songRows(arr); bindSongs(res, arr); };
         const go = async () => { const q = $('tgQ').value.trim(); if (!q) return; res.innerHTML = '<div class="tg-sys">搜索中…</div>'; try { show(await NCM.search(q)); } catch (e) { res.innerHTML = '<div class="tg-sys">' + esc(e.message) + '</div>'; } };
         $('tgQGo').addEventListener('click', go); $('tgQ').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
-        $('tgOut').addEventListener('click', () => { NCM.logout(); renderNcm(); });
+        $('tgOut').addEventListener('click', () => { NCM.logout(); store.removeItem('tg_nologin'); closeSheet(); route(); });
+        $('tgBaseChg2').addEventListener('click', () => { NCM.logout(); NCM.setBase(''); store.removeItem('tg_skip'); closeSheet(); route(); });
         $('tgMyPl').addEventListener('click', async () => {
             res.innerHTML = '<div class="tg-sys">读取中…</div>';
             try { const pls = await NCM.playlists(); if (!pls.length) { res.innerHTML = '<div class="tg-sys">没读到歌单（可能刚登录，退出后重新扫码试试）</div>'; return; }
@@ -269,30 +269,87 @@
         });
     }
 
+    // ───────── 进入前的接入流程：先接口，再登录，最后才出现播放页 ─────────
+    function stage() {
+        if (!NCM.base()) return get('tg_skip', '') === '1' ? 'play' : 'setup';
+        if (!NCM.loggedIn()) return (get('tg_skip', '') === '1' || get('tg_nologin', '') === '1') ? 'play' : 'login';
+        return 'play';
+    }
+    function route() {
+        const r = $('tgRoot'); if (!r) return; const st = stage(); stopQr();
+        r.dataset.stage = st; if (st === 'setup') drawSetup(); else if (st === 'login') drawLogin();
+        if (st === 'play') { applyStyle(); updateAvatars(); updateWho(); updateLock(); applyKind(); renderChat(); updateSeek(); updateTime(); }
+    }
+    const stepRow = (n, html) => '<li><i>' + n + '</i><div>' + html + '</div></li>';
+    function drawSetup() {
+        const g = $('tgGate'); if (!g) return;
+        g.innerHTML = '<div class="tgx-gh"><div class="tgx-gico">' + IC.note + '</div><h2>先接上网易云</h2><p>一起听需要一个你自己的「中转接口」。免费，手机上就能弄，大约 5 分钟。</p></div>' +
+            '<ol class="tgx-steps">' +
+            stepRow(1, '注册 GitHub，打开 <code>neteasecloudmusicapienhanced/api-enhanced</code>，点右上角 Fork') +
+            stepRow(2, '用 GitHub 登录 vercel.com → Add New → Project → 选刚 fork 的项目 → Deploy') +
+            stepRow(3, '拿到 <code>xxx.vercel.app</code> 开头的地址，粘贴到下面') + '</ol>' +
+            '<div class="tgx-form"><input id="tgBase" class="input-text" placeholder="https://你的接口地址" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="tgx-btn solid" id="tgBaseOk">检测并保存</button></div>' +
+            '<div class="tgx-msg" id="tgGateMsg"></div>' +
+            '<button class="tgx-link" id="tgSkip">暂时不用网易云，只用本地文件 / 直链</button>';
+        $('tgBaseOk').addEventListener('click', async () => {
+            const u = $('tgBase').value.trim(), msg = $('tgGateMsg');
+            if (!/^https:\/\//i.test(u)) { msg.textContent = '地址要以 https:// 开头'; return; }
+            const old = NCM.base(); NCM.setBase(u); msg.textContent = '检测中…';
+            try { const j = await NCM.ping(); if (j.code !== 200) throw new Error('接口有回应但不正常，确认部署的是 api-enhanced'); route(); }
+            catch (e) { NCM.setBase(old); msg.textContent = e.message; }
+        });
+        $('tgSkip').addEventListener('click', () => { store.setItem('tg_skip', '1'); route(); });
+    }
+    function drawLogin() {
+        const g = $('tgGate'); if (!g) return;
+        g.innerHTML = '<div class="tgx-gh"><div class="tgx-gico">' + IC.qr + '</div><h2>登录网易云</h2><p>打开网易云 App，扫一扫下面的二维码。登录信息只保存在这台手机里。</p></div>' +
+            '<div class="tgx-qr" id="tgQr"><span class="tgx-qr-ph">正在生成二维码</span></div><div class="tgx-msg" id="tgQrMsg"></div>' +
+            '<div class="tgx-form two"><button class="tgx-btn" id="tgQrAgain">重新生成</button><button class="tgx-btn" id="tgBaseChg">换接口地址</button></div>' +
+            '<button class="tgx-link" id="tgNoLogin">先不登录，直接进入</button>';
+        const go = async () => {
+            stopQr(); $('tgQr').innerHTML = '<span class="tgx-qr-ph">正在生成二维码</span>'; $('tgQrMsg').textContent = '';
+            try {
+                const q = await NCM.qrStart(); $('tgQr').innerHTML = '<img alt="二维码" src="' + q.img + '">'; $('tgQrMsg').textContent = '等待扫码';
+                qrTimer = setInterval(async () => {
+                    try { const c = await NCM.qrCheck(q.key);
+                        if (c === 803) { stopQr(); route(); } else if (c === 802) $('tgQrMsg').textContent = '已扫码，请在手机上点确认';
+                        else if (c === 800) { stopQr(); $('tgQr').innerHTML = '<span class="tgx-qr-ph">二维码过期了</span>'; $('tgQrMsg').textContent = '点「重新生成」'; }
+                    } catch (e) {}
+                }, 2500);
+            } catch (e) { $('tgQr').innerHTML = '<span class="tgx-qr-ph">没生成出来</span>'; $('tgQrMsg').textContent = e.message; }
+        };
+        $('tgQrAgain').addEventListener('click', go);
+        $('tgBaseChg').addEventListener('click', () => { NCM.setBase(''); route(); });
+        $('tgNoLogin').addEventListener('click', () => { store.setItem('tg_nologin', '1'); route(); });
+        go();
+    }
+
     // ───────── 界面 ─────────
+    // 耳机线：照网易云「一起听」那样，从两个头像外侧垂下来，越往下越淡
+    const CORD = '<svg class="tgx-cord" viewBox="0 0 220 150" aria-hidden="true"><defs><linearGradient id="tgCg" gradientUnits="userSpaceOnUse" x1="0" y1="46" x2="0" y2="146"><stop offset="0" stop-color="var(--tg-cord)" stop-opacity=".9"/><stop offset="1" stop-color="var(--tg-cord)" stop-opacity="0"/></linearGradient></defs>' +
+        '<path d="M59 46C48 72 58 112 82 148" fill="none" stroke="url(#tgCg)" stroke-width="1.5" stroke-linecap="round"/><path d="M161 46C172 72 162 112 138 148" fill="none" stroke="url(#tgCg)" stroke-width="1.5" stroke-linecap="round"/></svg>';
     function build() {
         const body = $('tgBody'); if (!body || TG.built) return; TG.built = true;
         body.innerHTML =
-            '<div class="tgx-root" id="tgRoot"><div class="tgx-bg"></div>' +
+            '<div class="tgx-root" id="tgRoot" data-stage="play"><div class="tgx-bg"></div>' +
+            '<div class="tgx-gate" id="tgGate"></div>' +
             '<div class="tgx-top"><div id="tgArtTitle" class="tgx-title">选一首歌或一部电影</div><div id="tgArtist" class="tgx-artist"></div></div>' +
-            '<div class="tgx-ava"><svg class="tgx-cord" viewBox="0 0 260 130" preserveAspectRatio="none"><path d="M40 128 C 6 40, 30 6, 130 6 C 230 6, 254 40, 220 128" fill="none" stroke="var(--tg-cord)" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>' +
-            '<div class="tgx-a" id="tgAvaMe"></div><div class="tgx-a tgx-a2" id="tgAvaTa"></div></div>' +
-            '<div class="tgx-time" id="tgTime"></div>' +
+            '<div class="tgx-pair">' + CORD + '<div class="tgx-a tgx-a1" id="tgAvaMe"></div><div class="tgx-a tgx-a2" id="tgAvaTa"></div><div class="tgx-time" id="tgTime"></div></div>' +
             '<div class="tgx-stage" id="tgStage"><div class="tgx-disc"><div class="tgx-cover" id="tgDisc"></div></div><video id="tgVideo" playsinline preload="metadata"></video></div>' +
             '<div class="tgx-live tg-live" id="tgLive"></div>' +
             '<div class="tgx-bar"><input type="range" id="tgSeek" min="0" max="1" step="0.1" value="0"><div class="tgx-times"><span id="tgCur">0:00</span><span id="tgDur">0:00</span></div></div>' +
-            '<div class="tgx-ctl"><button id="tgPrev" aria-label="上一首">⏮</button><button id="tgPlay" class="big" aria-label="播放 / 暂停">▶</button><button id="tgNext" aria-label="下一首">⏭</button></div>' +
-            '<div class="tgx-acts"><button data-sheet="src" aria-label="选歌">♪<small>选歌</small></button><button data-sheet="who" aria-label="角色">☻<small>TA</small></button>' +
-            '<button id="tgChatBtn" class="chat" aria-label="聊天">✉<small>聊天</small></button><button data-sheet="style" aria-label="外观">✿<small>外观</small></button></div>' +
+            '<div class="tgx-ctl"><button id="tgPrev" aria-label="上一首">' + IC.prev + '</button><button id="tgPlay" class="big" aria-label="播放 / 暂停">' + IC.play + '</button><button id="tgNext" aria-label="下一首">' + IC.next + '</button></div>' +
+            '<div class="tgx-acts"><button data-sheet="src" aria-label="选歌">' + IC.note + '<small>选歌</small></button><button data-sheet="who" aria-label="角色">' + IC.face + '<small>TA</small></button>' +
+            '<button id="tgChatBtn" class="chat" aria-label="聊天">' + IC.chat + '<small>聊天</small></button><button data-sheet="style" aria-label="外观">' + IC.look + '<small>外观</small></button></div>' +
             '<div class="tgx-bubble" id="tgBubble"></div>' +
-            '<div class="tgx-drawer" id="tgDrawer"><div class="tgx-dh"><b>边听边聊</b><button class="tgx-x" id="tgDrawerX">✕</button></div>' +
-            '<div class="tg-chat" id="tgChat"></div><div class="tg-row"><input id="tgInput" class="input-text" placeholder="边听边说点什么…"><button class="btn-small" id="tgSend">发送</button></div>' +
-            '<button class="btn-secondary tg-ask" id="tgAsk">问问 TA 现在的感受</button></div>' +
-            '<div class="tgx-sheet" id="tgSheet"><div class="tgx-sheet-in"><div class="tgx-dh"><b id="tgSheetT"></b><button class="tgx-x" id="tgSheetX">✕</button></div>' +
-            '<div data-p="src"><div class="tg-row"><label class="btn-small tg-file">♪ 本地音乐 / 电影<input type="file" id="tgFile" accept="audio/*,video/*,.mp3,.m4a,.flac,.wav,.ogg,.mp4,.webm,.mkv,.mov"></label>' +
-            '<label class="btn-small tg-file">✎ 字幕 / 歌词<input type="file" id="tgSub" accept=".srt,.vtt,.lrc,.txt"></label></div>' +
-            '<div class="tg-row"><input id="tgUrl" class="input-text" placeholder="或粘贴 mp3 / mp4 / webm 直链"><button class="btn-small" id="tgUrlBtn">加载</button></div>' +
-            '<div class="tgx-hr">网易云</div><div id="tgNcm"></div></div>' +
+            '<div class="tgx-drawer" id="tgDrawer"><div class="tgx-dh"><b>边听边聊</b><button class="tgx-x" id="tgDrawerX" aria-label="关闭">' + IC.x + '</button></div>' +
+            '<div class="tg-chat" id="tgChat"></div><div class="tg-row"><input id="tgInput" class="input-text" placeholder="边听边说点什么…"><button class="tgx-btn solid" id="tgSend">发送</button></div>' +
+            '<button class="tgx-btn wide" id="tgAsk">问问 TA 现在的感受</button></div>' +
+            '<div class="tgx-sheet" id="tgSheet"><div class="tgx-sheet-in"><div class="tgx-dh"><b id="tgSheetT"></b><button class="tgx-x" id="tgSheetX" aria-label="关闭">' + IC.x + '</button></div>' +
+            '<div data-p="src"><div class="tgx-hr first">网易云</div><div id="tgNcm"></div>' +
+            '<div class="tgx-hr">本地文件 / 直链</div><div class="tg-row"><label class="tgx-btn tg-file">' + IC.file + '本地音乐 / 电影<input type="file" id="tgFile" accept="audio/*,video/*,.mp3,.m4a,.flac,.wav,.ogg,.mp4,.webm,.mkv,.mov"></label>' +
+            '<label class="tgx-btn tg-file">' + IC.text + '字幕 / 歌词<input type="file" id="tgSub" accept=".srt,.vtt,.lrc,.txt"></label></div>' +
+            '<div class="tg-row"><input id="tgUrl" class="input-text" placeholder="粘贴 mp3 / mp4 / webm 直链"><button class="tgx-btn" id="tgUrlBtn">加载</button></div></div>' +
             '<div data-p="who" class="hidden"><div class="tgx-chips" id="tgCharList"></div><div class="tg-who" id="tgWho"></div>' +
             '<div class="tg-row tg-freqrow"><span>TA 插话频率</span><select id="tgFreq" class="input-text"><option value="quiet">安静（约 5 分钟）</option><option value="mid">适中（约 2.5 分钟）</option><option value="chatty">话多（约 1 分钟）</option></select></div></div>' +
             '<div data-p="style" class="hidden" id="tgStyleBox"></div></div></div></div>';
@@ -329,9 +386,9 @@
             updateAll(); saveLast(); pushState(ev === 'seeked' ? 'seek' : ev);
             if (ev === 'ended') { react('ended'); if (TG.queue.length > 1) playQueue((TG.qi + 1) % TG.queue.length, true); }
         }));
-        applyStyle(); updateAvatars();
+        route();
     }
-    window.renderTogether = function () { build(); applyStyle(); updateAvatars(); updateWho(); updateLock(); applyKind(); renderChat(); updateSeek(); updateTime(); const f = $('tgFreq'); if (f) f.value = get('tg_freq', 'mid'); };
+    window.renderTogether = function () { build(); route(); const f = $('tgFreq'); if (f) f.value = get('tg_freq', 'mid'); };
     const _addMsg = addMsg; addMsg = function (role, text, opts) { _addMsg(role, text, opts); if (role === 'ta') bubble(String(text || '').trim()); };
 
     // 让平时聊天的 TA 也知道你们一起听/看的事

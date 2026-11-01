@@ -9,17 +9,11 @@
     function secOf(l) { if (/通话|视频/.test(l)) return 'call'; if (/拍|相册|表情|图片|照片/.test(l)) return 'media'; if (/语音|位置|定位/.test(l)) return 'voice'; if (/转账|红包/.test(l)) return 'money'; return 'more'; }
     function labelOf(it) { const s = [].filter.call(it.children, (c) => c.tagName === 'SPAN')[0]; return ((s || it).textContent || '').trim(); }
     function regroup() {
+        // 不再分板块：把以前分进板块的按钮放回面板，按原顺序一个一个排列
         const p = $('attachPanel'); if (!p) return;
-        if (![].some.call(p.children, (c) => c.classList && c.classList.contains('attach-item'))) return;
-        let wrap = $('attachSecs'); if (!wrap) { wrap = document.createElement('div'); wrap.id = 'attachSecs'; p.insertBefore(wrap, p.firstChild); }
-        const all = [].slice.call(p.querySelectorAll('.attach-item')), B = {}; SECS.forEach((s) => { B[s[0]] = []; });
-        all.forEach((it) => B[secOf(labelOf(it))].push(it));
-        wrap.innerHTML = '';
-        SECS.forEach((s) => {
-            if (!B[s[0]].length) return;
-            const sec = document.createElement('div'); sec.className = 'attach-sec'; sec.innerHTML = '<div class="attach-sec-t">' + s[1] + '</div><div class="attach-grid"></div>';
-            B[s[0]].forEach((it) => sec.lastChild.appendChild(it)); wrap.appendChild(sec);
-        });
+        const wrap = $('attachSecs'); if (!wrap) return;
+        const items = [].slice.call(wrap.querySelectorAll('.attach-item'));
+        items.forEach((it) => p.insertBefore(it, wrap)); wrap.remove();
     }
 
     // ---------- ② 顶部「更多」菜单（iMessage 原生风格下，把线上/线下、TA主动说话 等收进来） ----------
@@ -56,7 +50,7 @@
 
     function init() {
         const app = $('chatRoomApp'), box = $('chatBox'); if (!app || !box) return;
-        regroup(); const p = $('attachPanel'); if (p) new MutationObserver(regroup).observe(p, { childList: true });
+        regroup();
         new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(tagLast); }).observe(box, { childList: true });
         const hdr = app.querySelector('.app-header');
         if (hdr) hdr.addEventListener('click', (e) => {

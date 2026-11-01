@@ -739,7 +739,13 @@
             + '<p>这个小手机是纯网页，页面关掉就没有程序在运行，微信又没有「推送给网页」的入口，所以<b>它自己没法收发微信消息</b>。</p>'
             + '<p>常见做法是借助 <b>OpenClaw</b>：它是一个一直在后台运行的助手，可以通过腾讯的 <b>微信 ClawBot 插件</b> 接上你的个人微信。大致步骤：微信「我 → 设置 → 插件」打开 ClawBot → 在运行 OpenClaw 的电脑 / 服务器上按官方说明安装微信插件 → 用微信扫码确认。具体命令和版本要求以 OpenClaw 与腾讯的最新说明为准。</p>'
             + '<p>然后把这个角色的人设（角色设置里的内容）复制到 OpenClaw 里，它就能用同一个「人」在微信里聊天。小手机和 OpenClaw 是两套各自独立的东西，记忆和日程不会自动互通。</p>'
-            + '<p>注意：OpenClaw 默认安全设置较宽松，请只装在自己信任的设备上，别把 Key 发给别人。完整说明见压缩包里的「OpenClaw接入微信说明.md」。</p></div>'
+            + '<p><b>具体办法：</b></p>'
+            + '<ol class="xt-steps"><li>准备一台能一直开机的电脑或云服务器，按 OpenClaw 官方文档装好并跑起来。</li>'
+            + '<li>微信里打开「我 → 设置 → 插件」，启用 ClawBot。</li>'
+            + '<li>在 OpenClaw 所在的机器上，按官方说明安装「微信 ClawBot 插件」，用微信扫码确认登录。</li>'
+            + '<li>在 OpenClaw 里新建一个助手，把这个角色的人设整段粘贴进去，再填上你自己的 AI 接口和 Key。</li>'
+            + '<li>用另一个微信号（或让朋友）给你的微信发一句话，能收到 TA 的回复就接好了。</li></ol>'
+            + '<p>注意：OpenClaw 默认安全设置较宽松，请只装在自己信任的设备上，别把 Key 发给别人。具体命令和版本要求以 OpenClaw 与腾讯的最新说明为准。</p></div>'
             + '<div class="ui-dlg-btns"><button class="ok" id="xtHelpOk">知道了</button></div></div>';
         m.classList.remove('hidden'); $('xtHelpOk').onclick = () => m.classList.add('hidden');
     }
