@@ -126,7 +126,6 @@
         items.forEach((it) => { if (it.k !== last) { last = it.k; keys.push(it.k); h += '<div class="ct-sec" id="ctk-' + (it.k === '#' ? 'x' : it.k) + '">' + it.k + '</div>'; } h += '<div class="ct-row ct-person" data-open="' + esc(it.c.id) + '" data-lp="' + esc(it.c.id) + '">' + avOf(it.c) + '<span class="ct-name">' + esc(it.nm) + '</span></div>'; });
         if (!items.length) h += '<p class="ct-empty">' + (q ? '没有找到' : '还没有角色，点上面「添加角色」') + '</p>';
         else h += '<p class="ct-foot">' + items.length + ' 位联系人 · 长按可编辑 / 删除</p>';
-        if (keys.length > 1 && !q) h = h.replace('</div>', '</div><div class="ct-index"><div class="ct-index-in">' + keys.map((k) => '<span data-jump="' + (k === '#' ? 'x' : k) + '">' + k + '</span>').join('') + '</div></div>');
         list.innerHTML = h;
         const sb = $('ctSearch'); if (sb && ctQuery) { try { sb.focus(); sb.setSelectionRange(sb.value.length, sb.value.length); } catch (e) {} }
         badge();
@@ -220,6 +219,15 @@
         const room = $('chatRoomApp'); if (room) new MutationObserver(hideModeBar).observe(room, { childList: true, subtree: true });
         const app = $('chatDetailApp'); if (app) new MutationObserver(() => detailRows()).observe(app, { attributes: true, attributeFilter: ['class'] });
     }
+
+    /* ================= 5. 设置页下拉选项把卡片横向推走（内容被切掉一截） =================
+     * iOS 点开「选择」时会把 overflow:hidden 的外层横向滚动一点来露出它。这些容器本来不该能横向滚，
+     * 所以只要发现它们被滚偏了，就立刻拨回 0。 */
+    (function () {
+        const fix = (el) => { try { for (let e = el; e && e !== document.documentElement; e = e.parentElement) { if (e.scrollLeft && /hidden|clip/.test(getComputedStyle(e).overflowX)) e.scrollLeft = 0; } const se = document.scrollingElement; if (se && se.scrollLeft) se.scrollLeft = 0; } catch (x) {} };
+        document.addEventListener('scroll', (e) => { const t = e.target; if (t && t.nodeType === 1 && t.scrollLeft) fix(t); }, true);
+        ['focusin', 'focusout', 'change', 'touchend'].forEach((ev) => document.addEventListener(ev, (e) => { const t = e.target; [0, 80, 300, 700].forEach((d) => setTimeout(() => fix(t), d)); }, true));
+    })();
 
     function init() {
         installGhost(); installPeekMem(); installAppMem(); installContacts(); installMode();

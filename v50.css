@@ -7,9 +7,13 @@
 /* ---------- 1. 气泡小角 ---------- */
 #chatRoomApp.chat-ios.chat-imsg .user-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img)) { border-bottom-right-radius: 0 !important; }
 #chatRoomApp.chat-ios.chat-imsg .ai-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img)) { border-bottom-left-radius: 0 !important; }
-#chatRoomApp.chat-ios.chat-imsg .message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after { width: 10px; height: 14px; bottom: 0; }
-#chatRoomApp.chat-ios.chat-imsg .user-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after { right: -9.5px; left: auto; }
-#chatRoomApp.chat-ios.chat-imsg .ai-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after { left: -9.5px; right: auto; transform: scaleX(-1); }
+#chatRoomApp.chat-ios.chat-imsg .message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after {
+    width: 13px; height: 17px; bottom: 0; background: inherit;
+    -webkit-mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 17'%3E%3Cpath d='M0 0V17H13C6 16.600 1 11.500 0 2Z'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+    mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 17'%3E%3Cpath d='M0 0V17H13C6 16.600 1 11.500 0 2Z'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+}
+#chatRoomApp.chat-ios.chat-imsg .user-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after { right: -12px; left: auto; transform: none; }
+#chatRoomApp.chat-ios.chat-imsg .ai-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after { left: -12px; right: auto; transform: scaleX(-1); }
 
 /* ---------- 2. 模式条收起 ---------- */
 #chatRoomApp #modeBar { display: none !important; }
@@ -39,7 +43,7 @@
 .ct-sec { padding: 4px 16px; font-size: 13px; font-weight: 600; color: var(--text-sub); background: var(--bg-color); position: sticky; top: 0; z-index: 2; }
 .ct-empty { text-align: center; color: var(--text-sub); padding: 34px 20px; font-size: 14px; }
 .ct-foot { text-align: center; color: var(--text-sub); font-size: 12.5px; padding: 12px 0 8px; margin: 0; }
-.ct-index { position: sticky; top: 0; height: 0; z-index: 5; overflow: visible; }
+.ct-index-OFF { position: sticky; top: 0; height: 0; z-index: 5; overflow: visible; }
 .ct-index-in { position: absolute; right: 1px; top: 70px; display: flex; flex-direction: column; align-items: center; font-size: 10.5px; font-weight: 700; color: var(--theme-dark); }
 .ct-index span { padding: 1.5px 6px; line-height: 1.15; }
 .ct-sub { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg-color); position: sticky; top: 0; z-index: 3; }
@@ -56,3 +60,7 @@
 /* 只留线条：入口图标没有底色，用主题深色描线；「接受」也不用绿色 */
 .ct-ic { background: none !important; color: var(--theme-dark); border: .5px solid var(--border-color); }
 .ct-btn { background: var(--theme-dark); color: var(--card-bg); }
+
+/* 设置页卡片：iOS 点开下拉选项时会把 overflow:hidden 的卡片横向推走，内容被切掉。改成 clip（不能被滚动） */
+.sx-card, .cell-group, .tk-card, .pk-perm { overflow: clip; }
+.ct-index { display: none !important; }
