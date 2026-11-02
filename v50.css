@@ -64,3 +64,8 @@
 /* 设置页卡片：iOS 点开下拉选项时会把 overflow:hidden 的卡片横向推走，内容被切掉。改成 clip（不能被滚动） */
 .sx-card, .cell-group, .tk-card, .pk-perm { overflow: clip; }
 .ct-index { display: none !important; }
+
+/* ---------- 主屏编辑：落点提示条 / 底部留白 ---------- */
+#desktop > .hm-ins { position: absolute !important; z-index: 45 !important; width: 3px; border-radius: 2px; background: rgba(255, 140, 175, .95); box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); pointer-events: none; display: none; }
+/* 编辑时底下多留一截：最后一行的名字不再被页点压住，也有地方可以放到最后 */
+#desktop.editing .desktop-grid { padding-bottom: 90px !important; }

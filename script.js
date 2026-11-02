@@ -5461,25 +5461,34 @@ function parseStickerLines(text) {
     });
     return out;
 }
-function loadStickerUrl(url) { // 尽量转成本地数据（以后链接失效也不会没），拿不到（跨域限制）就直接保存链接
-    return new Promise(async (resolve) => {
-        const viaImg = (src, cors) => new Promise(r => { const im = new Image(); if (cors) im.crossOrigin = 'anonymous'; im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+function loadStickerUrl(url) { // 尽量转成本地数据（以后链接失效也不会没），拿不到（跨域限制）就直接保存链接。每一步都有超时，一张图再慢也不会卡住整个队列
+    const withTimeout = (p, ms, fb) => new Promise(res => { let done = false; const t = setTimeout(() => { if (!done) { done = true; res(fb); } }, ms); p.then(v => { if (!done) { done = true; clearTimeout(t); res(v); } }, () => { if (!done) { done = true; clearTimeout(t); res(fb); } }); });
+    const viaImg = (src) => withTimeout(new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; }), 10000, null);
+    const fetched = withTimeout((async () => {
+        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
         try {
-            const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
-            const res = await fetch(url, { mode: 'cors', signal: ctl.signal }); clearTimeout(tm);
-            if (res.ok) {
-                const blob = await res.blob();
-                const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(blob); });
-                if (raw && /^data:image\//i.test(raw)) {
-                    if (/gif/i.test(blob.type) && raw.length < 900000) return resolve({ data: raw });
-                    const im = await viaImg(raw, false);
-                    if (im) { try { const sc = Math.min(1, 360 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc)); const x = cv.getContext('2d'); try { x.imageSmoothingQuality = 'high'; } catch (_) { } x.drawImage(im, 0, 0, cv.width, cv.height); let d = cv.toDataURL('image/webp', 0.92); if (d.indexOf('image/webp') < 0) d = cv.toDataURL('image/png'); return resolve({ data: d }); } catch (_) { return resolve({ data: raw }); } }
-                }
-            }
-        } catch (_) { }
-        const ok = await viaImg(url, false); // 能显示就行：直接用链接
-        resolve(ok ? { data: url, remote: true } : null);
-    });
+            const res = await fetch(url, { mode: 'cors', signal: ctl.signal }); if (!res.ok) return null;
+            const blob = await res.blob(); if (!/^image\//i.test(blob.type) || blob.size > 12 * 1024 * 1024) return null;
+            if (/gif/i.test(blob.type) && blob.size < 650000) { const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(blob); }); return raw ? { data: raw } : null; }
+            const ou = URL.createObjectURL(blob);   // 用临时地址解码，不把整张大图转成 base64（大图转 base64 是 iOS 上卡顿的主因）
+            try {
+                const im = await viaImg(ou); if (!im || !im.width) return null;
+                const sc = Math.min(1, 360 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc));
+                const x = cv.getContext('2d'); try { x.imageSmoothingQuality = 'high'; } catch (_) { }
+                x.drawImage(im, 0, 0, cv.width, cv.height);
+                const alpha = /png|gif|webp/i.test(blob.type);   // 可能有透明：保持 png/webp；照片类用 jpeg，体积小很多
+                let d = alpha ? cv.toDataURL('image/webp', 0.9) : cv.toDataURL('image/jpeg', 0.86);
+                if (alpha && d.indexOf('image/webp') < 0) d = cv.toDataURL('image/png');
+                cv.width = cv.height = 1;   // 立刻释放画布内存
+                return { data: d };
+            } finally { try { URL.revokeObjectURL(ou); } catch (_) { } }
+        } catch (_) { return null; } finally { clearTimeout(tm); }
+    })(), 20000, null);
+    return (async () => {
+        const r = await fetched; if (r) return r;
+        const ok = await viaImg(url); // 能显示就行：直接用链接
+        return ok ? { data: url, remote: true } : null;
+    })();
 }
 function openStickerUrlDialog() {
     let m = document.getElementById('stkUrlMask'); if (m) m.remove();
@@ -5489,24 +5498,31 @@ function openStickerUrlDialog() {
         + '<textarea id="stkUrlTa" class="input-text" style="width:100%;min-height:150px;box-sizing:border-box;font-size:13px" placeholder="委屈巴巴：https://example.com/a.png&#10;开心转圈：https://example.com/b.gif"></textarea>'
         + '<p class="hint-line" id="stkUrlSt"></p><button class="btn-secondary" id="stkUrlGo" style="margin:6px 0 0">开始添加</button></div>';
     ((document.getElementById('stickerModal') || {}).parentNode || document.body).appendChild(m); const ta = m.querySelector('#stkUrlTa'), st = m.querySelector('#stkUrlSt'), go = m.querySelector('#stkUrlGo');
-    m.querySelector('#stkUrlX').onclick = () => m.remove();
     m.addEventListener('click', (e) => { if (e.target === m && !go.disabled) m.remove(); });
+    let stop = false;
+    m.querySelector('#stkUrlX').onclick = () => { stop = true; m.remove(); };   // 添加到一半点取消：已经加好的保留，后面的不再继续
     go.onclick = async () => {
         const items = parseStickerLines(ta.value); if (!items.length) { st.textContent = '没找到链接，请检查格式（每行：描述：https://…）'; return; }
         if (items.length > 60) { st.textContent = '一次最多 60 个，请分批添加'; return; }
-        go.disabled = true; let okN = 0, bad = [], u = []; try { u = JSON.parse(store.getItem('stickers') || '[]'); } catch (_) { }
-        for (let i = 0; i < items.length; i++) {
-            st.textContent = '正在添加 ' + (i + 1) + ' / ' + items.length + '：' + items[i].name;
+        go.disabled = true; stop = false; let okN = 0, bad = [], u = [], unsaved = 0; try { u = JSON.parse(store.getItem('stickers') || '[]'); } catch (_) { }
+        const save = () => { try { store.setItem('stickers', JSON.stringify(u)); unsaved = 0; return true; } catch (e) { return false; } };
+        const yieldUI = () => new Promise(r => setTimeout(r, 30));   // 每张之间让界面喘口气，进度才刷得动、手机不会卡死
+        for (let i = 0; i < items.length && !stop; i++) {
+            st.textContent = '正在添加 ' + (i + 1) + ' / ' + items.length + '：' + items[i].name + '（已成功 ' + okN + '，失败 ' + bad.length + '）';
+            await yieldUI();
             const r = await loadStickerUrl(items[i].url);
+            if (stop) break;
             if (!r) { bad.push(items[i].name); continue; }
-            u = u.filter(x => x.name !== items[i].name); u.push({ id: 'u_' + Date.now() + Math.random().toString(36).slice(2, 5), name: items[i].name, data: r.data }); okN++;
+            u = u.filter(x => x.name !== items[i].name); u.push({ id: 'u_' + Date.now() + Math.random().toString(36).slice(2, 5), name: items[i].name, data: r.data }); okN++; unsaved++;
+            if (unsaved >= 8 && !save()) { uiAlert('保存失败：存储空间不足，已添加的先保留'); stop = true; }   // 每 8 张存一次，中途退出也不会全丢
         }
-        if (okN) { try { store.setItem('stickers', JSON.stringify(u)); } catch (e) { uiAlert('保存失败：存储空间不足'); go.disabled = false; return; } }
-        renderStickerPanel(); go.disabled = false;
-        if (!bad.length) { m.remove(); uiAlert('已添加 ' + okN + ' 个表情包'); }
-        else { st.textContent = '已添加 ' + okN + ' 个；这些打不开，没有添加：' + bad.join('、') + '（链接可能失效或不是图片）'; ta.value = items.filter(x => bad.indexOf(x.name) >= 0).map(x => x.name + '：' + x.url).join('\n'); }
+        if (unsaved && !save()) uiAlert('保存失败：存储空间不足');
+        renderStickerPanel(); if (stop && !document.body.contains(m)) { if (okN) uiAlert('已添加 ' + okN + ' 个表情包'); return; }
+        go.disabled = false;
+        if (!bad.length && !stop) { m.remove(); uiAlert('已添加 ' + okN + ' 个表情包'); }
+        else { st.textContent = '已添加 ' + okN + ' 个' + (bad.length ? '；这些打不开，没有添加：' + bad.join('、') + '（链接可能失效或不是图片，已留在输入框里，可以再试一次）' : ''); ta.value = items.filter(x => bad.indexOf(x.name) >= 0).map(x => x.name + '：' + x.url).join('\n'); }
     };
-}
+};
 on('stkUrlBtn', 'click', openStickerUrlDialog);
 on('stickerGrid', 'click', async (e) => {
     const el = e.target.closest('.stk'); if (!el) return; const st = getStickers().find(x => x.id === el.dataset.sid); if (!st) return;
