@@ -135,14 +135,14 @@
         if (it && it !== dr.el) {
             if (dr.app && (it.dataset.app || it.dataset.fo) && !it.closest('#desktopDock')) { const r = (it.querySelector('.icon-bg') || it).getBoundingClientRect(); if (e.clientX > r.left + r.width * .2 && e.clientX < r.right - r.width * .2 && e.clientY > r.top + r.height * .2 && e.clientY < r.bottom - r.height * .2) return { el: it, merge: true }; }
             return { el: it };
-        } if (x.closest('#desktopDock')) return { dock: true }; if (x.closest('#desktopGrid')) return { grid: true }; return null;
+        } if (x.closest('#desktopDock')) return { dock: true }; if (x.closest('#desktopGrid')) return { grid: true }; if (x.closest('#hmBar,#hmFolder')) return null; if (x.closest('#desktop')) return { grid: true }; return null;
     }
     function mark(t) { desk.querySelectorAll('.hm-over,.hm-merge').forEach(x => x.classList.remove('hm-over', 'hm-merge')); if (!t) return; if (t.el) t.el.classList.add(t.merge ? 'hm-merge' : 'hm-over'); else if (t.dot != null) { const d = desk.querySelector('.hm-dot[data-pg="' + t.dot + '"]'); if (d) d.classList.add('hm-over'); } else if (t.dock) $('desktopDock').classList.add('hm-over'); }
     desk.addEventListener('pointermove', (e) => {
         if (!dr) return; const dx = e.clientX - dr.sx, dy = e.clientY - dr.sy;
         if (!dr.held) { if (Math.hypot(dx, dy) > 8) { clearTimeout(dr.t); dr = null; } return; }
         if (!dr.on) { if (Math.hypot(dx, dy) < 8) return; dr.on = true; dr.el.classList.remove('hm-hold'); dr.el.classList.add('hm-drag'); }
-        dr.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.07)'; last = aim(e); mark(last); edge(e);
+        dr.lx = e.clientX; dr.ly = e.clientY; dr.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.07)'; last = aim(e); mark(last); edge(e);
     });
     // 拖到屏幕左右边缘停一下，就翻到上一页 / 下一页，手里的图标跟着过去
     let edgeT = null, edgeDir = 0;
@@ -162,12 +162,12 @@
     }
     function finish(e) {
         clearTimeout(edgeT); edgeDir = 0;
-        if (!dr) return; const d = dr, t = d.on ? aim(e) : null; mark(null); clearTimeout(d.t); d.el.classList.remove('hm-hold');
+        if (!dr) return; const d = dr, t = d.on ? aim(e) : null; d.endX = e.clientX; d.endY = e.clientY; mark(null); clearTimeout(d.t); d.el.classList.remove('hm-hold');
         if (!d.on) { dr = null; return; }
         d.el.classList.remove('hm-drag'); d.el.style.transform = ''; dr = null; dragEndAt = Date.now(); commit(d, t);
     }
     desk.addEventListener('pointerup', finish); desk.addEventListener('touchmove', (e) => { if (dr && dr.held && e.cancelable) e.preventDefault(); }, { passive: false });
-    desk.addEventListener('pointercancel', () => { if (dr) { clearTimeout(dr.t); dr.el.classList.remove('hm-hold'); dr.el.classList.remove('hm-drag'); dr.el.style.transform = ''; dr = null; mark(null); } });
+    desk.addEventListener('pointercancel', () => { if (dr && dr.on && dr.lx != null) { finish({ clientX: dr.lx, clientY: dr.ly }); return; } if (dr) { clearTimeout(dr.t); dr.el.classList.remove('hm-hold'); dr.el.classList.remove('hm-drag'); dr.el.style.transform = ''; dr = null; mark(null); } });
     function mergeInto(h, d, t) {
         const tid = t.el.dataset.app || t.el.dataset.fo, isFo = !!t.el.dataset.fo, pg = window.homePage || 0;
         h.items = h.items.filter(x => !(x.t === 'a' && x.id === d.id)); h.dock = h.dock.filter(x => x !== d.id); h.hidden = h.hidden.filter(x => x !== d.id);
@@ -194,7 +194,24 @@
             else moveItem(tid);
             const cur = h.items.find(x => x.id === d.id); if (cur) cur.page = window.homePage || 0;
         } else if (t && t.dock && !d.dock) { if (!d.app) uiAlert(d.fo ? '文件夹不能放进 Dock' : '组件不能放进 Dock'); else if (h.dock.length >= 4) uiAlert('Dock 最多放 4 个'); else h.dock.push(d.id); }
-        else if (t && t.grid && d.dock) h.dock = h.dock.filter(x => x !== d.id);
+        else if (t && t.grid) {
+            // 落在空白处：按松手位置，插到当前页「阅读顺序」里最近的位置（找不到就放到本页最后）
+            const els = Array.from(desk.querySelectorAll('#desktopGrid [data-app],#desktopGrid [data-w],#desktopGrid [data-fo]')).filter(el => (el.dataset.app || el.dataset.w || el.dataset.fo) !== d.id);
+            let beforeId = null; const px = d.endX, py = d.endY;
+            for (const el of els) {
+                const r = el.getBoundingClientRect(); if (!r.width && !r.height) continue;
+                const after = py < r.top ? true : py > r.bottom ? false : (r.left + r.width / 2) > px;
+                if (after) { beforeId = el.dataset.app || el.dataset.w || el.dataset.fo; break; }
+            }
+            if (d.dock) { h.dock = h.dock.filter(x => x !== d.id); h.hidden = h.hidden.filter(x => x !== d.id); }
+            let idx = h.items.findIndex(x => x.id === d.id), item;
+            if (idx >= 0) item = h.items.splice(idx, 1)[0]; else if (d.app) item = { t: 'a', id: d.id };
+            if (item) {
+                item.page = window.homePage || 0;
+                const to = beforeId ? h.items.findIndex(x => x.id === beforeId) : -1;
+                if (to >= 0) h.items.splice(to, 0, item); else h.items.push(item);
+            }
+        }
         saveHome(h); window.renderHome();
     }
     window.renderHome();
