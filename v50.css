@@ -69,3 +69,8 @@
 #desktop > .hm-ins { position: absolute !important; z-index: 45 !important; width: 3px; border-radius: 2px; background: rgba(255, 140, 175, .95); box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); pointer-events: none; display: none; }
 /* 编辑时底下多留一截：最后一行的名字不再被页点压住，也有地方可以放到最后 */
 #desktop.editing .desktop-grid { padding-bottom: 90px !important; }
+
+/* ---------- 格子定位：每一行至少一个图标那么高，中间留空的行不会缩成一条线 ---------- */
+#desktop .desktop-grid { grid-auto-rows: minmax(var(--hm-row, 80px), min-content); }
+/* 落点：格子虚线框 */
+#desktop > .hm-ins.box { width: auto; box-sizing: border-box; border: 2px dashed rgba(255, 140, 175, .95); background: rgba(255, 255, 255, .22); border-radius: 20px; box-shadow: none; }

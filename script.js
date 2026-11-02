@@ -5292,8 +5292,8 @@ function homePickImage(cb, size) {
 }
 on('homeEditList', 'click', async (e) => {
     const b = e.target.closest('button[data-he]'); if (!b) return; const h = getHome(), i = +b.dataset.i, it = h.items[i], act = b.dataset.he; if (!it) return;
-    if (act === 'up' && i > 0) { h.items.splice(i - 1, 0, h.items.splice(i, 1)[0]); }
-    else if (act === 'down' && i < h.items.length - 1) { h.items.splice(i + 1, 0, h.items.splice(i, 1)[0]); }
+    if (act === 'up' && i > 0) { h.items.forEach(x => { if ((x.page || 0) === (it.page || 0)) { delete x.gr; delete x.gc; } }); h.items.splice(i - 1, 0, h.items.splice(i, 1)[0]); }
+    else if (act === 'down' && i < h.items.length - 1) { h.items.forEach(x => { if ((x.page || 0) === (it.page || 0)) { delete x.gr; delete x.gc; } }); h.items.splice(i + 1, 0, h.items.splice(i, 1)[0]); }
     else if (act === 'del') { if (!(await uiConfirm('删除这个小组件吗？'))) return; h.items.splice(i, 1); }
     else if (act === 'size') { const Z = ['s', 'half', 'wide']; it.size = Z[(Z.indexOf(it.size) + 1) % 3]; }
     else if (act === 'vis') { const k = h.hidden.indexOf(it.id); if (k >= 0) h.hidden.splice(k, 1); else h.hidden.push(it.id); }
