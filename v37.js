@@ -110,6 +110,7 @@
         const n = (c.chatHistory || []).length, pin = (c.memBook && c.memBook.pin) || '';
         c.memory = { text: '', textOff: '', upTo: n, ts: Date.now() };
         c.memBook = { items: [], pin: pin, up: n };          // 「永远记住」是你亲手写的，保留
+        c.mem2 = { facts: ((c.mem2 && c.mem2.facts) || []).filter((f) => f.pin), seq: (c.mem2 && c.mem2.seq) || 0, upTo: n };   // 记忆账本也一起清（手动钉住的保留），不然「清空」之后 TA 还记得
         c.notebook = []; c.callMemo = []; c.activity = [];   // TA 记得的关于你的事 / 通话 / 最近发生的事（含买东西、点外卖）
         saveChars(cs);
         if (o.records) {

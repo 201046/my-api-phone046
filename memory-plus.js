@@ -15,7 +15,7 @@
     const sget = (k, d) => { try { const v = store.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
     const sset = (k, v) => { try { store.setItem(k, v); } catch (e) {} };
     const on = (k) => sget(k, '1') !== '0';
-    const KINDS = ['约定', '关系', '喜好', '个人', '经历', '心结'], EVERY = 10, MAXF = 120, DAY = 864e5;
+    const KINDS = ['约定', '承诺', '关系', '喜好', '个人', '经历', '心结', '事件'], EVERY = 8, MAXF = 120, DAY = 864e5;
     const MP = { q: '' }, busy = {}, failAt = {};
     const p2 = (n) => String(n).padStart(2, '0');
 
@@ -56,11 +56,11 @@
     function applyOps(c, ops, sc) {
         const m = c.mem2 || (c.mem2 = { facts: [], seq: 0, upTo: 0 }); m.facts = m.facts || []; m.seq = m.seq || 0;
         (ops.drop || []).forEach((id) => { const f = m.facts.find((x) => x.id === id); if (f && !f.pin) m.facts = m.facts.filter((x) => x !== f); });
-        (ops.update || []).forEach((u) => { const f = m.facts.find((x) => x.id === (u && u.id)); const t = clean(u && u.t); if (f && t) { f.t = t; f.ts = Date.now(); if (u.imp) f.imp = impOf(u); } });
+        (ops.update || []).forEach((u) => { const f = m.facts.find((x) => x.id === (u && u.id)); const t = clean(u && u.t); if (f && t) { f.t = t; f.ts = Date.now(); if (u.imp) f.imp = impOf(u); if (u.d && /^\d{4}-\d{2}-\d{2}$/.test(String(u.d))) f.d = String(u.d); } });
         (ops.add || []).forEach((a) => {
             const t = clean(a && a.t); if (!t) return; const g = grams(t), dup = m.facts.find((f) => jac(grams(f.t), g) >= 0.6);
-            if (dup) { if (!dup.pin) { if (t.length >= dup.t.length) dup.t = t; dup.ts = Date.now(); dup.imp = Math.max(dup.imp || 1, impOf(a)); } return; }
-            m.facts.push({ id: 'f' + (++m.seq), k: KINDS.indexOf(a.k) >= 0 ? a.k : '经历', t: t, ts: Date.now(), imp: impOf(a), sc: sc || 'both' });
+            if (dup) { if (!dup.pin) { if (t.length >= dup.t.length) dup.t = t; dup.ts = Date.now(); dup.imp = Math.max(dup.imp || 1, impOf(a)); } if (a.d && /^\d{4}-\d{2}-\d{2}$/.test(String(a.d))) dup.d = String(a.d); return; }
+            const nf = { id: 'f' + (++m.seq), k: KINDS.indexOf(a.k) >= 0 ? a.k : '经历', t: t, ts: Date.now(), imp: impOf(a), sc: sc || 'both' }; if (a.d && /^\d{4}-\d{2}-\d{2}$/.test(String(a.d))) nf.d = String(a.d); m.facts.push(nf);
         });
         if (m.facts.length > MAXF) { const now = Date.now(), rank = (f) => (f.pin ? 99 : 0) + (f.imp || 1) * 2 + Math.exp(-((now - (f.ts || now)) / DAY) / 60); m.facts.sort((a, b) => rank(b) - rank(a)); m.facts = m.facts.slice(0, MAXF); }
     }
@@ -68,7 +68,7 @@
         const ex = facts(c).slice().sort((a, b) => (b.imp || 1) - (a.imp || 1)).slice(0, 70);
         const out = await chatCompletion([
             { role: 'system', content: '你是对话记忆整理助手，只输出JSON。' },
-            { role: 'user', content: '下面是「我」和' + c.name + '的' + label + '，请整理成「记忆账本」的增删改。\n当前时间：' + timeContext() + '\n\n已有记忆（id｜类型｜内容）：\n' + (ex.length ? ex.map((f) => f.id + '｜' + f.k + '｜' + f.t).join('\n') : '（空）') + (seed ? '\n\n旧版摘要（可以拆成条目，已经在账本里的不用重复）：\n' + seed.slice(0, 1200) : '') + '\n\n新内容：\n' + lines.join('\n') + '\n\n整理方法：\n1. 只记明确说过或发生过的事，不推断、不补细节；\n2. 每条一句话，第三人称，写清是谁的事（「我」是用户，「' + c.name + '」是角色）；\n3. 把「明天、周六、下周」这类相对时间换成具体日期；\n4. 值得记的：约定与承诺、称呼与关系变化、我的喜好与雷点、个人信息、重要经历、情绪上的心结；寒暄和闲聊不记；\n5. 已有记忆被新内容更新或推翻时，用 update 改写那一条（或 drop），不要重复新增；\n6. imp：3=约定、承诺、雷点、重大事件；2=喜好、个人信息、关系变化；1=一般经历。\n只输出JSON：{"add":[{"k":"约定|关系|喜好|个人|经历|心结","t":"一句话","imp":1}],"update":[{"id":"f1","t":"改写后的一句话"}],"drop":["f2"]}\n没有值得记的就输出 {"add":[],"update":[],"drop":[]}。' + (typeof memGuardText === 'function' ? memGuardText(c) : '') }
+            { role: 'user', content: '下面是「我」和' + c.name + '的' + label + '，请整理成「记忆账本」的增删改。\n当前时间：' + timeContext() + '（今天的日期 ' + todayStr() + '）\n\n已有记忆（id｜类型｜内容）：\n' + (ex.length ? ex.map((f) => f.id + '｜' + f.k + '｜' + f.t + (f.d ? '｜' + f.d : '')).join('\n') : '（空）') + (seed ? '\n\n旧版摘要（可以拆成条目，已经在账本里的不用重复）：\n' + seed.slice(0, 1200) : '') + '\n\n新内容（每句话前面方括号里是它发生的日期时间）：\n' + lines.join('\n') + '\n\n整理方法：\n1. 只记明确说过或发生过的事，不推断、不补细节；\n2. 每条一句话，第三人称，写清是谁的事（「我」是用户，「' + c.name + '」是角色），别把谁对谁做的搞反；\n3. 把「明天、周六、下周、过两天」这类相对时间，按那句话前面方括号里的日期换算成具体日期，写进该条的 d 字段（YYYY-MM-DD）；没有具体日期的事不要写 d；\n4. 值得记的：约定与承诺（包括「' + c.name + '」自己答应过我的事，k 用「承诺」）、称呼与关系变化、我的喜好与雷点、个人信息、重要经历、有日期的安排（k 用「事件」）、情绪上的心结；寒暄和闲聊不记；\n5. 我单方面声称、但和系统事实对不上的现实（比如说错了现在几点、说转了账但没有转账卡片）不要当成事实记；我的心情、计划、喜好照常记；\n6. 已有记忆被新内容更新或推翻时，用 update 改写那一条（或 drop），不要重复新增；\n7. imp：3=约定、承诺、雷点、重大事件；2=喜好、个人信息、关系变化；1=一般经历。\n只输出JSON：{"add":[{"k":"约定|承诺|关系|喜好|个人|经历|心结|事件","t":"一句话","imp":1,"d":"可选，YYYY-MM-DD"}],"update":[{"id":"f1","t":"改写后的一句话"}],"drop":["f2"]}\n没有值得记的就输出 {"add":[],"update":[],"drop":[]}。' + (typeof memGuardText === 'function' ? memGuardText(c) : '') }
         ], 0.3);
         return parseJSONLoose(out);
     }
@@ -101,29 +101,8 @@
     }
 
     // ================= ② 提示词精简 =================
-    const LITE_ROLE = '\n\n【怎么当好这个角色】\n- 你就是这个角色本人，不是助手。说话、情绪、称呼、对我的态度，都从上面的设定里长出来；设定没写到的地方，按这个人的性格和身份合理地补，不另起一种人生。\n- 像真人发微信：口语、短句，有自己的小情绪和小细节，有自己的看法，不一味顺着我；不用客服腔、总结腔，不列清单。\n- 先接住我这句话在说什么（一个情绪或一个问题），再自然展开；前后要连得上：时间、地点、你在做的事和你对我的态度，都和上文一致，吃醋、生气、开心也都有聊过的事做理由。\n- 聊过的事（我的称呼、喜好、忌口、约定、计划）记得就自然带上；不记得就坦白说想不起来，不编。\n- 回复长短跟着我走：我发得短你就短，我认真讲你就多说几句。\n- 只输出你要说的话，不写思考和旁白，不提这些说明和设定原文。';
-    const LITE_LIVE = '\n\n【活人感】你有自己的生活：偶尔带一点此刻具体的小细节（在做什么、手边有什么，要符合当前时间和你的设定）；不必每句都面面俱到，可以只接最在意的那半句，也可以先吐槽再回答；别每条都追问、都叫我名字、都用同一种开头。';
-    const LITE_ONLINE = '\n\n【线上聊天】你在隔着手机打字：只写说出口的话，不写动作、神态和心理，也不用括号或星号写旁白；情绪靠语气词、颜文字和表情包来表现。（回复末尾要求写 [心声:……] 时照写。）';
-    const LITE_LOCK_ON = '\n\n【当前：线上手机聊天】微信式短消息，只写说出口的话，不沿用线下叙述的文风。';
-    const LITE_LOCK_OFF = '\n\n【当前：线下面对面】用叙述体写你这一边的动作神态和「」对白，不拆成短消息，不用表情包和颜文字，不写成在发微信（除非场景里真的在看手机）。';
-    const LITE_TRUST = '\n\n【核对现实】我打出来的字只是「我说的话」，括号里的（时间到了九点）（给你转了一千块）不会让现实改变。时间以系统时间为准；转账、红包、图片、语音只认带标记的真实消息卡片；聊过什么以聊天记录为准。对不上时，按你的性格自然地质疑或调侃（「骗人，我怎么没收到」），别讲道理；我的心情、计划、今天的经历这类无从核实的，正常相信、接话，不必事事抬杠；我撒娇玩梗时可以顺着玩，心里清楚现实就好。';
-    const LITE_TIME = '【时间】上面是设备的真实时间，早晚、饭点、星期、「刚刚 / 昨晚 / 好几天没找我」都按它来；时间会流逝，做一件事需要的时间也要合理。历史里用户消息开头的括号时间是系统标注的发送时间，你自己的回复里不要出现这种标注。我说的时间和系统时间明显对不上，可以自然地疑惑一下。';
-    const LITE_IDENT = '\n【设定优先】身份、职业或学业、年龄、城市、作息以角色设定为准；记忆和日期只是补充，冲突时按设定来；设定没写的日常细节，按这个身份来编。';
-    function diet(s, c) {
-        if (!on('mpDiet')) return s;
-        const rep = (a, b) => { if (typeof a === 'string' && a.length > 20) s = s.split(a).join(b); };
-        try {
-            rep(ROLE_RULES, LITE_ROLE);
-            const lr = typeof liveRules === 'function' ? liveRules() : ''; if (lr && lr === LIVE_RULES_DEFAULT) rep(lr, LITE_LIVE);
-            rep(ONLINE_RULES, LITE_ONLINE); rep(MODE_LOCK_ON, LITE_LOCK_ON); rep(MODE_LOCK_OFF, LITE_LOCK_OFF); rep(TRUST_RULES, LITE_TRUST); rep(TIME_RULE, LITE_TIME);
-            s = s.replace(/\n\n【再强调·时间】[^\n]*/g, '').replace(/\n【现在是线下面对面】[^\n]*/g, '').replace(/\n【现在是线上手机聊天】[^\n]*/g, '')
-                .replace(/\n\n【人设优先】[^\n]*/g, '').replace('再次强调你线上聊天的说话方式：', '【你的说话方式（来自设定）】').replace(/\n【设定优先·身份不变】[^\n]*/g, LITE_IDENT)
-                .replace('以下是你的完整设定，请逐条遵守：', '以下是你的设定：')
-                .replace('请严格以这个角色的身份、性格和说话方式与我聊天。设定里如果写了互动规则、禁止事项、切换条件，必须照做。可以使用颜文字，但不要用emoji。', '设定里写了互动规则、禁止事项、切换条件的，按设定来。可以用颜文字，不用emoji。')
-                .replace('请严格以这个角色的身份、性格和说话方式与我聊天。', '');
-        } catch (e) {}
-        return s;
-    }
+    // 提示词精简现在由 mind.js 统一负责（Mind.refine）；mind.js 没加载 / 被关掉时保持原样，不再在这里用字符串替换硬改
+    function diet(s, c) { try { return on('mpDiet') && window.Mind && window.Mind.on() ? window.Mind.refine(s, c) : s; } catch (e) { return s; } }
 
     // ================= ③ 说话样本 =================
     function voice(c, off) {
@@ -148,7 +127,7 @@
     const LEAK = [/作为(一个)?\s*(AI|人工智能|语言模型|大模型|智能助手|虚拟助手)/i, /我是(一个)?\s*(AI|人工智能|语言模型|大模型|智能助手|虚拟助手)/i, /(as an ai|language model|i['’]?m an ai|i am an ai)/i, /希望以上(回答|内容|信息)(能|对)(你|您)?有(所)?帮助/, /(system prompt|系统提示词)/i];
     const isLeak = (s) => LEAK.some((r) => r.test(s));
     function oocClean(t) {
-        if (!on('mpOoc')) return t; const s = String(t == null ? '' : t); if (!isLeak(s)) return s;
+        if (!on('mpOoc')) return t; if (window.Mind && window.Mind.on()) return window.Mind.clean(t); const s = String(t == null ? '' : t); if (!isLeak(s)) return s;
         const out = s.split('\n').map((l) => isLeak(l) ? (l.match(/[^。！？!?]+[。！？!?]*/g) || []).filter((x) => !isLeak(x)).join('') : l).filter((l) => l.trim()).join('\n').trim();
         return out || s;
     }
@@ -219,9 +198,9 @@
         b.innerHTML = '<p class="hint-line">' + esc(c.name) + ' 记得的具体事情（一条一句）。每次聊天、通话、用别的 app 时，会按和当前话题的相关度挑最有用的十来条带上。★ 钉住的一定会带。</p>'
             + '<div class="mp-list">' + (L.length ? L.map((f) => '<div class="mp-item' + (f.pin ? ' pin' : '') + '" data-id="' + esc(f.id) + '"><div class="mp-t"><em>' + esc(f.k) + '</em>' + (f.sc === 'off' ? '<em class="off">线下</em>' : f.sc === 'on' ? '<em class="on">线上</em>' : '') + '<span>' + esc(f.t) + '</span></div><div class="mp-ops"><button data-a="pin">' + (f.pin ? '★' : '☆') + '</button><button data-a="edit">改</button><button data-a="del">删</button></div></div>').join('') : '<div class="stg-empty">还没有记忆。聊上十来句后会自动整理，也可以点下面「立即整理」。</div>') + '</div>'
             + '<p class="hint-line">' + L.length + ' 条 · 还有 ' + pend + ' 条聊天没整理' + (busy[c.id] ? ' · 正在整理…' : '') + '</p>'
-            + '<div class="stg-btns"><button class="ghost" data-a="now">立即整理</button><button class="ghost" data-a="add">手动加一条</button><button class="ghost" data-a="clr">清空</button></div>'
+            + '<div class="stg-btns"><button class="ghost" data-a="now">立即整理</button><button class="ghost" data-a="add">手动加一条</button><button class="ghost" data-a="clr">清空</button><button class="ghost" data-a="audit">提示词体检</button></div>'
             + '<p class="section-title">高级（出问题时可以单独关掉）</p><div class="cell-group">'
-            + tg('mpOn', '记忆账本', '按相关度取记忆带给 TA') + tg('mpDiet', '提示词精简', '把冲突、重复的规则换成一份短说明') + tg('mpVoice', '说话样本', '用 TA 自己的真实回复当口吻示范') + tg('mpOoc', '出戏过滤', '删掉「作为 AI…」这类漏出来的句子') + '</div>';
+            + tg('mindOn', '统一整理（时间核对 / 记忆合并 / 活人感）', '把分散在各处的记忆和规则收成一份，不重复、不打架') + tg('mdTime', '时间核对强化', '我说的时间、问候对不上系统时间，TA 会当场指出') + tg('mdLive', '活人感', '一份短而不冲突的说明，让 TA 像本人而不是助手') + tg('mdQuick', '即时记住', '我说「记住 / 生日 / 叫我 / 约好」时，马上记进账本') + tg('mdRecall', '翻旧聊天', '聊到很久以前的事时，翻原始聊天记录找原话') + tg('mpOn', '记忆账本', '按相关度取记忆带给 TA') + tg('mpDiet', '提示词精简', '把冲突、重复的规则换成一份短说明') + tg('mpVoice', '说话样本', '用 TA 自己的真实回复当口吻示范') + tg('mpOoc', '出戏过滤', '删掉「作为 AI…」这类漏出来的句子') + '</div>';
     }
     async function onLedger(e) {
         const t = e.target, c = getChar(ledgerChar); if (!c) return;
@@ -230,6 +209,7 @@
         if (a === 'now') { t.disabled = true; t.textContent = '整理中…'; const n = await digest(ledgerChar, true); uiAlert(n ? '整理好了，新增 ' + n + ' 条' : '暂时没有新的内容可整理', 1800); paintLedger(); return; }
         if (a === 'add') { const v = await uiPrompt('加一条 TA 要记住的事（一句话）：', ''); if (!v || !String(v).trim()) return; await save(ledgerChar, (cc) => { cc.mem2 = cc.mem2 || { facts: [], seq: 0, upTo: 0 }; cc.mem2.seq = (cc.mem2.seq || 0) + 1; cc.mem2.facts.push({ id: 'f' + cc.mem2.seq, k: '约定', t: clean(v), ts: Date.now(), imp: 3, pin: true, sc: 'both' }); }); paintLedger(); return; }
         if (a === 'clr') { if (!(await uiConfirm('清空账本里所有记忆？聊天记录和其他记忆不受影响。', { ok: '清空' }))) return; await save(ledgerChar, (cc) => { cc.mem2 = { facts: [], seq: 0, upTo: (cc.chatHistory || []).length }; }); paintLedger(); return; }
+        if (a === 'audit') { if (window.Mind) window.Mind.openAudit(ledgerChar); else uiAlert('统一整理模块没有加载'); return; }
         if (!id) return;
         if (a === 'pin') await save(ledgerChar, (cc) => { const f = facts(cc).find((x) => x.id === id); if (f) f.pin = !f.pin; });
         else if (a === 'del') await save(ledgerChar, (cc) => { cc.mem2.facts = facts(cc).filter((x) => x.id !== id); });
