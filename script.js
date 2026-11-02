@@ -3328,8 +3328,8 @@ function updateMoodUI() {
 }
 function lastUserTs(c) { const h = c.chatHistory || []; for (let i = h.length - 1; i >= 0; i--) if (h[i].role === 'user' && h[i].ts) return h[i].ts; return c.lastChatTs || 0; }
 function agoText(ts) { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); if (m < 1) return '刚刚'; if (m < 60) return m + '分钟前'; if (m < 1440) return Math.round(m / 60) + '小时前'; return Math.round(m / 1440) + '天前'; }
-function logActivity(charId, type, text) { const chars = getChars(); const c = chars.find(x => x.id === charId); if (!c) return; c.activity = c.activity || []; c.activity.unshift({ type, text, ts: Date.now() }); c.activity = c.activity.slice(0, 12); saveChars(chars); }
-function recentActivityText(c) { return (c.activity || []).filter(a => Date.now() - a.ts < 48 * 36e5).slice(0, 5).map(a => '- ' + agoText(a.ts) + '：' + a.text).join('\n'); }
+function logActivity(charId, type, text) { const chars = getChars(); const c = chars.find(x => x.id === charId); if (!c) return; c.activity = c.activity || []; c.activity.unshift({ type, text, ts: Date.now() }); c.activity = c.activity.slice(0, 30); saveChars(chars); }
+function recentActivityText(c) { return (c.activity || []).filter(a => Date.now() - a.ts < 72 * 36e5).slice(0, 9).map(a => '- ' + agoText(a.ts) + '：' + a.text).join('\n'); }   // 各个软件里发生的互动都写在这里，条数放宽，不然一忙就被挤掉
 const TIME_RULE = '【时间规则】上面是设备的真实系统时间，一切以它为准。你没有钟表，只能依据它来感知时间；谈到早晚、饭点、睡觉、星期几、「今天/明天/昨天」时必须符合此刻真实时间。' +
     '时间会流逝：几分钟内的事才说「刚刚」；隔了几小时要说「下午/刚才」；隔夜要说「昨晚/今早」；隔了几天要说「好几天没找我了」；已经过去的时间不要说成还没到（例如已经是晚上，就不要说「等会儿吃午饭」）；做某件事需要的时间也要合理（刚说出门就不可能马上到）。' +
     '历史对话里用户消息开头括号里的时间是系统标注的真实发送时间，用来判断先后和间隔，你自己的回复里不要出现这种括号时间标注。' +

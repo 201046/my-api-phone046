@@ -80,7 +80,7 @@
                 c = getChar(charId); if (!c) break; const H = c.chatHistory || [], first = !c.mem2;
                 let up = Math.min((c.mem2 && c.mem2.upTo) || 0, H.length); if (first) up = Math.max(0, H.length - 60);
                 const batch = []; let end = up;
-                for (let i = up; i < H.length && batch.length < 40; i++) { end = i + 1; const m = H[i]; if ((m.role === 'user' || m.role === 'assistant') && !m.recalled) batch.push(m); }
+                for (let i = up; i < H.length && batch.length < 40; i++) { end = i + 1; const m = H[i]; if ((m.role === 'user' || m.role === 'assistant') && !m.recalled && !m.noMem) batch.push(m); }   // noMem：别的角色冒充我发的那条和对方的回复，不当成「我说过的话」整理进账本（它们已经另外以正确的口吻记进了双方的记忆）
                 if (!batch.length || (!force && batch.length < EVERY)) break;
                 const seed = first ? [(c.memory && c.memory.text) || '', (c.memory && c.memory.textOff) || ''].filter(Boolean).join('\n') : '';
                 const groups = c.memSync === false ? [['on', batch.filter((m) => !m.off)], ['off', batch.filter((m) => m.off)]].filter((g) => g[1].length) : [['both', batch]];

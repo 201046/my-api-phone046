@@ -1,0 +1,58 @@
+/* v50.css —— 放在最后加载
+ * 1. 气泡小角：线下模式把圆角强制成 18px!important，小角就浮在圆角外面（看起来像一小片碎的）；这里让「有小角的那个角」变成直角，小角和气泡严丝合缝
+ * 2. 线上 / 线下模式条不再占聊天页（已收进「…」聊天详情）
+ * 3. 通讯录：微信的格式（搜索、入口、拼音分组、右侧字母索引、新的朋友）
+ */
+
+/* ---------- 1. 气泡小角 ---------- */
+#chatRoomApp.chat-ios.chat-imsg .user-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img)) { border-bottom-right-radius: 0 !important; }
+#chatRoomApp.chat-ios.chat-imsg .ai-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img)) { border-bottom-left-radius: 0 !important; }
+#chatRoomApp.chat-ios.chat-imsg .message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after { width: 10px; height: 14px; bottom: 0; }
+#chatRoomApp.chat-ios.chat-imsg .user-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after { right: -9.5px; left: auto; }
+#chatRoomApp.chat-ios.chat-imsg .ai-message.grp-last .bubble:not(.sticker-img):not(.card-voice):not(:has(img))::after { left: -9.5px; right: auto; transform: scaleX(-1); }
+
+/* ---------- 2. 模式条收起 ---------- */
+#chatRoomApp #modeBar { display: none !important; }
+
+/* ---------- 3. 通讯录 ---------- */
+.ct-pane .scroll-area { position: relative; padding: 0 !important; background: var(--bg-color); }
+.ct-pane #contactsList { background: var(--card-bg); border-radius: 0; padding-bottom: 6px; }
+.ct-pane #addContactBtn, .ct-pane #newCharacterBtn { display: none; }
+.ct-search { padding: 8px 14px 10px; background: var(--bg-color); }
+.ct-search input { width: 100%; box-sizing: border-box; border: none; outline: none; border-radius: 10px; padding: 9px 12px 9px 12px; font-size: 15px; text-align: center; background: var(--card-bg); color: var(--theme-dark); }
+.ct-search input:focus { text-align: left; }
+.ct-row { position: relative; display: flex; align-items: center; gap: 13px; padding: 9px 38px 9px 16px; min-height: 46px; background: var(--card-bg); cursor: pointer; -webkit-user-select: none; user-select: none; }
+.ct-row:active { background: color-mix(in srgb, var(--theme-color) 12%, var(--card-bg)); }
+.ct-row::after { content: ''; position: absolute; left: 73px; right: 0; bottom: 0; border-bottom: .5px solid var(--border-color); }
+.ct-entries .ct-row::after { left: 73px; }
+.ct-entries .ct-row:last-child::after, .ct-row:last-child::after { display: none; }
+.ct-ic, .ct-av { width: 42px; height: 42px; border-radius: 9px; flex: 0 0 42px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ct-av { background: color-mix(in srgb, var(--theme-color) 18%, var(--card-bg)); font-size: 18px; }
+.ct-av > *, .ct-av img { width: 100%; height: 100%; object-fit: cover; }
+.ct-av .avatar-small { width: 100%; height: 100%; border-radius: 0; }
+.ct-av-l { background: hsl(var(--h), 14%, 70%) !important; color: #fff; font-weight: 600; font-size: 20px; }
+.ct-name { flex: 1; min-width: 0; font-size: 16.5px; color: var(--theme-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-row small { color: var(--text-sub); font-size: 13px; }
+.ct-badge, .ct-dot { font-style: normal; background: #fa5151; color: #fff; font-size: 11px; line-height: 18px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; text-align: center; box-sizing: border-box; }
+.ct-dot { position: absolute; top: 2px; right: calc(50% - 26px); }
+#wechatTabs .tab { position: relative; }
+.ct-sec { padding: 4px 16px; font-size: 13px; font-weight: 600; color: var(--text-sub); background: var(--bg-color); position: sticky; top: 0; z-index: 2; }
+.ct-empty { text-align: center; color: var(--text-sub); padding: 34px 20px; font-size: 14px; }
+.ct-foot { text-align: center; color: var(--text-sub); font-size: 12.5px; padding: 12px 0 8px; margin: 0; }
+.ct-index { position: sticky; top: 0; height: 0; z-index: 5; overflow: visible; }
+.ct-index-in { position: absolute; right: 1px; top: 70px; display: flex; flex-direction: column; align-items: center; font-size: 10.5px; font-weight: 700; color: var(--theme-dark); }
+.ct-index span { padding: 1.5px 6px; line-height: 1.15; }
+.ct-sub { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg-color); position: sticky; top: 0; z-index: 3; }
+.ct-sub b { font-size: 16px; } .ct-sub .ct-back { border: none; background: none; color: var(--theme-dark); font-weight: 500; font-size: 15px; padding: 4px 2px; cursor: pointer; } .ct-sub span { width: 60px; }
+.ct-req { cursor: default; padding-right: 12px; }
+.ct-req::after { left: 73px; }
+.ct-mid { flex: 1; min-width: 0; } .ct-mid b { display: block; font-size: 16px; font-weight: 500; color: var(--theme-dark); }
+.ct-mid p { margin: 2px 0 0; font-size: 13px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-tag { font-style: normal; font-size: 10.5px; background: var(--theme-color); color: #fff; border-radius: 8px; padding: 1px 6px; margin-left: 6px; }
+.ct-btn { border: none; border-radius: 6px; padding: 6px 14px; font-size: 14px; background: #07c160; color: #fff; white-space: nowrap; flex: none; cursor: pointer; }
+.ct-btn.ghost { background: rgba(120, 120, 128, .16); color: var(--theme-dark); margin-left: -6px; }
+.ct-st { color: var(--text-sub); font-size: 14px; flex: none; }
+
+/* 只留线条：入口图标没有底色，用主题深色描线；「接受」也不用绿色 */
+.ct-ic { background: none !important; color: var(--theme-dark); border: .5px solid var(--border-color); }
+.ct-btn { background: var(--theme-dark); color: var(--card-bg); }

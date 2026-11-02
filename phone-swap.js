@@ -54,7 +54,7 @@
         if (window.mountCharBar) mountCharBar('swapApp', () => { page = null; thread = null; sess.chosen = false; secret = false; reacts = 0; onShow(); }, () => { if (busy) { uiAlert('TA 正在翻手机，等一下再换人～', 1600); return false; } });
         new MutationObserver(() => { if (!el.classList.contains('hidden')) onShow(); else endSession(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
     }
-    function leave() { try { if (typeof switchToolkitTab === 'function') { openApp('toolkit'); switchToolkitTab('peek'); return; } } catch (e) {} goHome(); }
+    function leave() { try { if (typeof window.openMcpMode === 'function') { window.openMcpMode('hub', 'peek'); return; } } catch (e) {} goHome(); }   // 查岗早就搬进「MCP」应用了，别再回旧的「生活 → 查岗」（那里已经没有这一页，会回到空白的生活页）
     async function ask() {
         if (mode !== 'ta' || sess.chosen) return;
         const c = getChar(cid()); if (!c) return;

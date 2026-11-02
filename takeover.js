@@ -4,6 +4,8 @@
  *   ② 冒充我发消息（只能对你勾选的通讯录角色；可事后撤回）
  *   ③ 锁我的软件（只能锁你勾选的软件；限时、自动解开；随时可哄好或强制解锁）
  *   ④ 小号加我好友（伪装成陌生人；可选剧透 / 盲盒；随时可以揭穿或删除）
+ *      —— v50：好友申请出现在「微信 → 通讯录 → 新的朋友」，通过后是一个普通联系人，聊天都在微信里；
+ *         TA 做过的每一件事都会写进 TA 自己（和相关角色）的记忆里，和别的软件里的互动是同一份记忆。
  * 一切只发生在这个小手机里，总开关一关，所有锁立刻解除。只新增，出错只影响本页面。 */
 (function () {
     'use strict';
@@ -43,6 +45,21 @@
     function addLog(e) { e.ts = e.ts || Date.now(); dd((o) => { o.log.unshift(e); }); }
     function countSince(k, ms) { const t = Date.now() - ms; return dat().log.filter((l) => l.k === k && l.ts > t && !l.undone).length; }
     const quiet = () => { const h = new Date().getHours(); return cfg().quiet && (h >= 23 || h < 8); };
+    const clip = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+    const nameOf = (id) => { const c = getChar(id); return c ? c.name : 'TA'; };
+
+    // ---------- 记忆：TA 做的每件事，都写进相关角色自己的记忆（和聊天、别的软件里的互动是同一份） ----------
+    // 口吻跟聊天里一致：「我」= 用户，「你」= 收到这条记忆的角色本人
+    function remember(charId, text, o) {
+        o = o || {}; text = clip(text, 170); if (!text) return;
+        try {
+            const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c) return;
+            c.activity = c.activity || []; c.activity.unshift({ type: o.type || 'tk', text: text, ts: Date.now(), tag: o.tag || undefined }); c.activity = c.activity.slice(0, 30);
+            if (o.fact && window.MemPlus && MemPlus.applyOps) MemPlus.applyOps(c, { add: [{ k: o.k || '事件', t: clip(text, 88), imp: o.imp || 2 }] }, 'both');
+            saveChars(cs);
+        } catch (e) {}
+    }
+    function forgetTag(charId, tag) { try { const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c || !c.activity) return; c.activity = c.activity.filter((a) => a.tag !== tag); saveChars(cs); } catch (e) {} }
 
     // ---------- 可被锁的软件 ----------
     function lockables() { try { return HOME_APPS.filter((a) => EXEMPT.indexOf(a.id) < 0).map((a) => ({ id: a.id, name: a.name })); } catch (e) { return []; } }
@@ -63,15 +80,17 @@
             const go = () => { stageClose(); bypass = true; try { openApp(want || L.app); } finally { bypass = false; } };
             $('tkCoax').onclick = async () => {
                 const t = await uiPrompt('对 ' + nm + ' 说点什么，哄哄 TA～', '', { placeholder: '比如：我错了，下次先跟你说', ok: '发送' }); if (!t || !String(t).trim()) return;
-                if (!API_KEY) { unlock(L.app); uiAlert('已解锁', 1400); go(); return; }
+                if (!API_KEY) { unlock(L.app); remember(L.by, '你把我的「' + app.name + '」锁住了，我哄了你一句「' + clip(t, 50) + '」，你解开了', { fact: false }); uiAlert('已解锁', 1400); go(); return; }
                 $('tkCoax').disabled = true; $('tkCoax').textContent = nm + ' 在想……';
                 let r = null; try { r = parseJSONLoose(await callPersona(L.by, timeContext() + '\n你刚刚把我的「' + app.name + '」锁住了（理由：' + (L.why || '吃醋') + '）。我来哄你，说：「' + String(t).slice(0, 80) + '」。请按你的人设决定要不要消气解锁：诚意够就解，不够可以再傲娇一下，但别太难哄。只输出JSON：{"accept":true或false,"say":"你回我的话，口语，40字内"}', 1.0)); } catch (e) {}
                 const ok = !r || r.accept !== false, say = (r && r.say) ? oneLine(r.say) : (ok ? '好啦，这次放过你。' : '再哄哄我。');
+                remember(L.by, '你把我的「' + app.name + '」锁住了，我来哄你：「' + clip(t, 50) + '」，你' + (ok ? '消了气，解开了锁，说「' + clip(say, 40) + '」' : '还没消气，说「' + clip(say, 40) + '」'), { fact: ok, imp: 2 });
                 if (ok) { unlock(L.app); try { bumpMood(L.by, 1); addIntimacy(L.by, 1); } catch (e) {} uiAlert(nm + '：' + say, 2800); go(); } else { $('tkCoax').disabled = false; $('tkCoax').textContent = '再哄一次'; uiAlert(nm + '：' + say, 3200); }
             };
             $('tkForce').onclick = async () => {
                 if (!(await uiConfirm('强制解锁的话，' + nm + ' 会有点不高兴哦。确定吗？', { ok: '强制解锁' }))) return;
                 unlock(L.app); try { bumpMood(L.by, -2); } catch (e) {}
+                remember(L.by, '你把我的「' + app.name + '」锁住了，我没哄你，直接强制解锁了，你有点不高兴', { fact: true, imp: 2 });
                 dd((o) => { o.pend.push({ at: Date.now() + rnd(1, 5) * MIN, charId: L.by, kind: 'sulk', app: app.name }); }); go();
             };
         }, null);
@@ -95,28 +114,43 @@
 
     // ---------- 通知 ----------
     function say2chat(charId, text) { try { pushHistory(charId, { role: 'assistant', content: text }); const c = getChar(charId); if (c) showBanner(c, text); } catch (e) {} }
-    function pseudoBanner(title, text, fn) {
-        const ph = document.querySelector('.phone'); if (!ph) return;
-        let b = $('tkBanner'); if (!b) { b = document.createElement('div'); b.id = 'tkBanner'; b.className = 'phone-banner'; ph.appendChild(b); }
-        b.innerHTML = '<span class="avatar-small tk-av">+</span><div class="pb-text"><b>' + esc(title) + '</b><span>' + esc(text) + '</span></div>';
-        b.onclick = () => { b.classList.remove('show'); if (fn) fn(); };
-        b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 6000);
+    // 弹窗排队：一条一条来，每条停 8 秒；点一下直接跳到对应的地方；锁屏时改成锁屏通知，也不会因为没看到就丢了
+    const _bq = []; let _bShow = false;
+    function pseudoBanner(title, text, fn, avatar) {
+        _bq.push({ title: title, text: text, fn: fn, avatar: avatar }); if (_bq.length > 4) _bq.shift(); if (!_bShow) nextBanner();
     }
+    function nextBanner() {
+        const it = _bq.shift(); if (!it) { _bShow = false; return; } _bShow = true;
+        try {
+            const lock = $('lockScreen'), locked = lock && !lock.classList.contains('hidden');
+            if (locked) { const ln = $('lockNotification'), lt = $('lockNotifyText'); if (ln && lt) { lt.textContent = it.title + '：' + it.text; ln.classList.remove('hidden'); } }
+            const ph = document.querySelector('.phone'); if (!ph) { _bShow = false; return; }
+            let b = $('tkBanner'); if (!b) { b = document.createElement('div'); b.id = 'tkBanner'; b.className = 'phone-banner'; ph.appendChild(b); }
+            b.innerHTML = '<span class="avatar-small tk-av">' + (it.avatar || '+') + '</span><div class="pb-text"><b>' + esc(it.title) + '</b><span>' + esc(it.text) + '</span></div>';
+            b.onclick = () => { b.classList.remove('show'); clearTimeout(b._t); if (it.fn) { try { if (lock && !lock.classList.contains('hidden')) lock.classList.add('hidden'); it.fn(); } catch (e) {} } setTimeout(nextBanner, 300); };
+            b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('show'); setTimeout(nextBanner, 450); }, 8000);
+        } catch (e) { _bShow = false; }
+    }
+    function openNewFriends() {
+        try { if (typeof window.openWechatNew === 'function') { window.openWechatNew(); return; } } catch (e) {}
+        try { openApp('chat'); switchWechatTab('contacts'); } catch (e) {}
+    }
+    function pokeBadge() { try { if (window.XV50 && XV50.badge) XV50.badge(); } catch (e) {} }
 
     // ---------- 素材 ----------
     function recentOthers(actorId, withinMin) {
         const now = Date.now();
-        return getChars().filter((c) => c.id !== actorId && !c.blocked).map((c) => { const lu = (c.chatHistory || []).slice().reverse().find((m) => m.role === 'user'); return { c, lu }; }).filter((o) => o.lu && !o.lu.ghost && now - (o.lu.ts || 0) < withinMin * MIN);
+        return getChars().filter((c) => c.id !== actorId && !c.blocked && !c.ghostOf).map((c) => { const lu = (c.chatHistory || []).slice().reverse().find((m) => m.role === 'user'); return { c, lu }; }).filter((o) => o.lu && !o.lu.ghost && now - (o.lu.ts || 0) < withinMin * MIN);
     }
     function mine(actorId, apps) {
         const a = getChar(actorId); if (!a) return { saw: [], text: '' }; const L = lifeOf(a), saw = [], parts = [];
-        if (apps.chat) { const cs = getChars().filter((x) => x.id !== actorId); if (cs.length) { saw.push('微信聊天'); parts.push('【微信】\n' + cs.map((x) => x.name + '：' + ((x.chatHistory || []).slice(-3).map((m) => (m.role === 'user' ? '我' : x.name) + '说“' + String(m.content || '').slice(0, 40) + '”').join('；') || '暂无聊天')).join('\n')); } }
+        if (apps.chat) { const cs = getChars().filter((x) => x.id !== actorId && !x.ghostOf); if (cs.length) { saw.push('微信聊天'); parts.push('【微信】\n' + cs.map((x) => x.name + '：' + ((x.chatHistory || []).slice(-3).map((m) => (m.role === 'user' ? '我' : x.name) + '说“' + String(m.content || '').slice(0, 40) + '”').join('；') || '暂无聊天')).join('\n')); } }
         if (apps.album) { const p = (L.photos || []).slice(-4).map((x) => x.scene || x.caption).filter(Boolean); if (p.length) { saw.push('相册'); parts.push('【相册】' + p.join('、')); } }
         if (apps.order) { const p = (L.orders || []).slice(-4).map((x) => x.item).filter(Boolean); if (p.length) { saw.push('订单'); parts.push('【订单】' + p.join('、')); } }
         if (apps.map) { const p = (L.places || []).slice(-4).map((x) => x.name).filter(Boolean); if (p.length) { saw.push('足迹'); parts.push('【足迹】' + p.join('、')); } }
         return { saw, text: parts.join('\n') };
     }
-    function targetsOf(actorId) { const C = cfg(); return getChars().filter((c) => c.id !== actorId && !c.blocked && C.imp.targets[c.id]); }
+    function targetsOf(actorId) { const C = cfg(); return getChars().filter((c) => c.id !== actorId && !c.blocked && !c.ghostOf && C.imp.targets[c.id]); }
 
     // ---------- 可用的动作 ----------
     function feats(actorId) {
@@ -127,25 +161,34 @@
         if (C.ghost.on && dat().ghosts.filter((g) => g.st === 'pending').length < 2 && dat().ghosts.filter((g) => Date.now() - g.ts < 7 * DAY).length < C.ghost.perWeek) out.push('ghost');
         return out;
     }
+    // 冒充的人选：连同「我最近和 TA 聊到哪了」一起给 TA 看，这样冒充出来的话才接得上真实的聊天，不会凭空编
+    function impTargetLine(t) {
+        const h = (t.chatHistory || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.noMem && !m.recalled).slice(-3).map((m) => (m.role === 'user' ? '我' : t.name) + '：' + clip(m.content, 28)).join(' / ');
+        const last = (t.chatHistory || []).slice(-1)[0];
+        return t.id + '=' + t.name + '（' + (last && last.ts ? agoText(last.ts) + '聊过：' : '') + (h || '还没怎么聊过') + '）';
+    }
     function planPrompt(a, reason, avail, forced) {
         const C = cfg(), L = [];
         if (avail.indexOf('peek') >= 0) L.push('peek：偷偷翻我的手机（只能看：' + PEEK_APPS.filter((p) => C.peek.apps[p[0]]).map((p) => p[1]).join('、') + '）');
-        if (avail.indexOf('imp') >= 0) L.push('imp：假装是我，给我通讯录里的某个人发一条消息。to 只能从这些里选：' + targetsOf(a.id).map((t) => t.id + '=' + t.name).join('、') + '；text 要像我平时的口吻，30字内');
+        if (avail.indexOf('imp') >= 0) L.push('imp：假装是我，给我通讯录里的某个人发一条消息。to 只能从这些里选：' + targetsOf(a.id).map(impTargetLine).join('；') + '；text 要像我平时对 TA 说话的口吻，30字内，要和括号里的最近聊天自然衔接，不要编造我们没发生过的事（比如凭空说“好几天没联系”）');
         if (avail.indexOf('lock') >= 0) L.push('lock：把我的某个软件锁住一会儿（吃醋时的小惩罚）。app 只能选：' + lockables().filter((x) => C.lock.apps[x.id]).map((x) => x.id + '=' + x.name).join('、') + '；min 不超过 ' + C.lock.maxMin);
-        if (avail.indexOf('ghost') >= 0) L.push('ghost：偷偷开个微信小号，伪装成陌生人来加我好友。nick 是小号昵称，text 是好友验证消息（20字内，不能出现你的真名）');
+        if (avail.indexOf('ghost') >= 0) L.push('ghost：偷偷开个微信小号，伪装成陌生人来加我好友。nick 是小号昵称（别带你的名字），text 是好友验证消息（20字内，不能出现你的真名，像陌生人搭讪）');
         return '【小手机里的互动玩法】这是我主动开启的、只发生在这个小手机里的恋爱互动小游戏，不涉及任何现实操作，我随时能关掉。\n现在是 ' + timeContext() + '。触发原因：' + reason + '。\n' + (forced ? '这一次你决定去做下面这件事：' : '你可以从下面选 0~2 件想做的事（也可以什么都不做，do 填 []）：') + '\n- ' + L.join('\n- ') + '\n吃醋强度：' + JEAL[C.jeal] + '。要求：保持你的人设，是恋人之间撒娇、小任性式的占有欲；不要恶意、不要辱骂威胁、不要真的伤害我。\n只输出JSON：{"inner":"你的内心OS，15字内","do":[{"t":"peek或imp或lock或ghost","to":"角色id(仅imp)","text":"代发内容/验证消息(imp、ghost用)","app":"软件id(仅lock)","min":分钟数(仅lock),"nick":"小号昵称(仅ghost)","why":"理由15字内","after":"事后你对我说的话，口语50字内，按你的性格(坦白/嘴硬/撒娇都行)"}]}';
     }
+    // 防卡死：接口一直不回时，_busy 不会永远是 true（以前卡住一次，之后 TA 就再也不行动了，弹窗也就一直收不到）
+    const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
     async function act(actorId, reason, o) {
         o = o || {}; if (_busy) return null; if (!API_KEY) return null; _busy = true;
+        const guard = setTimeout(() => { _busy = false; }, 150000);
         try {
             const a = getChar(actorId); if (!a) return null;
             const avail = feats(actorId).filter((k) => !o.only || o.only === k); if (!avail.length) return null;
-            const r = parseJSONLoose(await callPersona(actorId, planPrompt(a, reason, avail, !!o.only), 1.0)); if (!r) return null;
+            const r = parseJSONLoose(await withTimeout(callPersona(actorId, planPrompt(a, reason, avail, !!o.only), 1.0), 70000)); if (!r) return null;
             const todo = (Array.isArray(r.do) ? r.do : []).filter((x) => x && avail.indexOf(x.t) >= 0).slice(0, 2), done = [];
             if (o.only && !todo.length) todo.push({ t: o.only });
             for (const d of todo) { try { if (await exec(actorId, d, reason, 0)) done.push(d.t); } catch (e) {} }
             return done;
-        } catch (e) { return null; } finally { _busy = false; refresh(); }
+        } catch (e) { return null; } finally { clearTimeout(guard); _busy = false; refresh(); }
     }
     async function exec(actorId, d, reason, depth) {
         if (d.t === 'peek') return doPeek(actorId, d, reason, depth);
@@ -160,12 +203,15 @@
         const C = cfg(), a = getChar(actorId); if (!C.peek.on || !a) return false;
         const m = mine(actorId, C.peek.apps); if (!m.saw.length) return false;
         const follow = depth < 1 ? ['imp', 'lock', 'ghost'].filter((k) => feats(actorId).indexOf(k) >= 0) : [];
-        const r = parseJSONLoose(await callPersona(actorId, timeContext() + '\n你刚刚偷偷翻了我的手机（真实内容）：\n' + m.text.slice(0, 900) + '\n触发原因：' + reason + '\n吃醋强度：' + JEAL[C.jeal] + '\n请以角色口吻反应。只输出JSON：{"say":"你立刻想对我说的话，口语50字内","after":"如果过一会儿才坦白你偷看了，你会怎么说，口语50字内，要提到你翻了我手机","act":"翻手机时的小动作或内心OS，12字内"' + (follow.length ? ',"do":[可选的后续动作，格式同前：' + follow.map((k) => '{"t":"' + k + '",…}').join('、') + '，不想做就填[]]' : '') + '}', 1.0));
+        const r = parseJSONLoose(await withTimeout(callPersona(actorId, timeContext() + '\n你刚刚偷偷翻了我的手机（真实内容）：\n' + m.text.slice(0, 900) + '\n触发原因：' + reason + '\n吃醋强度：' + JEAL[C.jeal] + '\n请以角色口吻反应，只依据上面真的看到的内容，别编没看到的。只输出JSON：{"say":"你立刻想对我说的话，口语50字内","after":"如果过一会儿才坦白你偷看了，你会怎么说，口语50字内，要提到你翻了我手机","act":"翻手机时的小动作或内心OS，12字内"' + (follow.length ? ',"do":[可选的后续动作，格式同前：' + follow.map((k) => '{"t":"' + k + '",…}').join('、') + '，不想做就填[]]' : '') + '}', 1.0), 70000));
         if (!r || !String(r.say || '').trim()) return false;
         const say = oneLine(r.say), after = oneLine(r.after || r.say);
         addLog({ k: 'peek', actor: actorId, saw: m.saw, say: say, act: String(r.act || ''), notify: C.peek.notify });
+        // 记忆：看了什么、怎么反应的、有没有告诉我——聊天里问起来，TA 才答得上
+        const how = C.peek.notify === 'banner' ? '，当场对我说了「' + clip(say, 50) + '」' : C.peek.notify === 'confess' ? '，心里想着「' + clip(say, 40) + '」，打算过一会儿再向我坦白' : '，没有告诉我（心里想着「' + clip(say, 40) + '」）';
+        remember(actorId, '你偷偷翻了我的手机（' + m.saw.join('、') + '）' + (r.act ? '，' + clip(r.act, 20) : '') + how, { fact: true, imp: 2 });
         if (C.peek.notify === 'banner') { try { pushHistory(actorId, { role: 'assistant', content: say }); peekBanner(a, m.saw, say, actorId); } catch (e) {} }
-        else if (C.peek.notify === 'confess') dd((o) => { o.pend.push({ at: Date.now() + rnd(20, 90) * MIN, charId: actorId, kind: 'say', text: after }); });
+        else if (C.peek.notify === 'confess') dd((o) => { o.pend.push({ at: Date.now() + rnd(20, 90) * MIN, charId: actorId, kind: 'say', text: after, mem: '你翻我手机的事，你过了一会儿主动向我坦白了：「' + clip(after, 60) + '」' }); });
         if (Array.isArray(r.do)) { for (const x of r.do.slice(0, 1)) { if (x && follow.indexOf(x.t) >= 0) { try { await exec(actorId, x, reason, depth + 1); } catch (e) {} } } }
         return true;
     }
@@ -173,22 +219,38 @@
     // ---------- ② 冒充 ----------
     async function doImp(actorId, d) {
         const C = cfg(), a = getChar(actorId); if (!C.imp.on || !a) return false;
-        let t = getChar(d.to); if (!t || t.id === actorId || t.blocked || !C.imp.targets[t.id]) { const ts = targetsOf(actorId); if (!ts.length) return false; t = pick(ts); }
-        let text = oneLine(String(d.text || '')).slice(0, 60); if (!text) return false;
-        const ts1 = Date.now(); pushHistory(t.id, { role: 'user', content: text, ts: ts1, ghost: actorId });
-        const hist = getHistory(t.id).slice(-9, -1).map((m) => (m.role === 'user' ? '我' : t.name) + '：' + String(m.content || '').slice(0, 60)).join('\n');
-        let reply = ''; try { reply = oneLine(await callPersona(t.id, timeContext() + '\n最近的聊天：\n' + (hist || '（还没聊过）') + '\n我刚给你发来：「' + text + '」\n请你像平时一样回复我，口语，1~2句。只输出回复。', 1.0)); } catch (e) {}
-        let ts2 = 0; if (reply) { ts2 = Date.now(); pushHistory(t.id, { role: 'assistant', content: reply, ts: ts2 }); }
-        addLog({ k: 'imp', actor: actorId, to: t.id, text: text, reply: reply, ts1: ts1, ts2: ts2, why: String(d.why || '') });
-        const after = oneLine(d.after || '');
+        let t = getChar(d.to); if (!t || t.id === actorId || t.blocked || t.ghostOf || !C.imp.targets[t.id]) { const ts = targetsOf(actorId); if (!ts.length) return false; t = pick(ts); }
+        const text = oneLine(String(d.text || '')).slice(0, 60); if (!text) return false;
+        const why = clip(d.why || '吃醋了', 30), ts1 = Date.now();
+        // noMem：这条是别人冒充的，不让「整理记忆」把它当成我说过的话（真实经过由下面的 remember 以正确的口吻记）
+        pushHistory(t.id, { role: 'user', content: text, ts: ts1, ghost: actorId, noMem: true });
+        const hist = getHistory(t.id).slice(-9, -1).filter((m) => !m.noMem).map((m) => (m.role === 'user' ? '我' : t.name) + '：' + String(m.content || '').slice(0, 60)).join('\n');
+        let reply = '';
+        for (let i = 0; i < 2 && !reply; i++) { try { reply = oneLine(await withTimeout(callPersona(t.id, timeContext() + '\n最近的聊天：\n' + (hist || '（还没聊过）') + '\n我刚给你发来：「' + text + '」\n请你像平时一样回复我，口语，1~2句。只依据上面的聊天记录和你的记忆来回应，不要编造我们之间没发生过的事（比如没说过的天数、约定）。只输出回复。', 1.0), 60000)); } catch (e) {} }
+        const tag = 'imp' + ts1;
+        let ts2 = 0; if (reply) { ts2 = Date.now(); pushHistory(t.id, { role: 'assistant', content: reply, ts: ts2, noMem: true, noBanner: C.imp.tell !== 'tell' }); }
+        try { if (typeof chatRoomOpen === 'function' && chatRoomOpen() && currentChatCharId === t.id && !currentGroupId) renderChatMessages(); } catch (e) {}
+        // 对方（被发消息的那个人）：从 TA 的角度，就是我发来一句话、TA 回了一句
+        remember(t.id, '我给你发来「' + clip(text, 50) + '」，你' + (reply ? '回了「' + clip(reply, 50) + '」' : '还没来得及回'), { fact: false, tag: tag });
+        // 冒充的人：事后的话要在知道对方真的怎么回之后再说，这样不会和实际发生的事对不上
+        let after = '';
+        if (C.imp.tell === 'tell' || C.imp.tell === 'confess') {
+            try { after = oneLine(await withTimeout(callPersona(actorId, timeContext() + '\n你刚才偷偷冒充我，给' + t.name + '发了「' + text + '」（理由：' + why + '），' + t.name + (reply ? '回了「' + reply + '」' : '暂时没回') + '。现在你要对我说起这件事，按你的人设（坦白 / 嘴硬 / 撒娇都行），口语50字内，要提到你冒充我给 ' + t.name + ' 发了消息' + (reply ? '以及对方的反应' : '') + '。只输出这句话。', 1.0), 60000)); } catch (e) {}
+            if (!after) after = oneLine(d.after || '');
+        }
+        addLog({ k: 'imp', actor: actorId, to: t.id, text: text, reply: reply, ts1: ts1, ts2: ts2, why: why, after: after });
+        remember(actorId, '你偷偷冒充我，给' + t.name + '发了「' + clip(text, 40) + '」（' + why + '），' + t.name + (reply ? '回了「' + clip(reply, 40) + '」' : '没回') + '；' + (C.imp.tell === 'tell' ? '你当场告诉了我' : C.imp.tell === 'confess' ? '你打算过一会儿再向我坦白' : '你没告诉我'), { fact: true, imp: 2, tag: tag });
         if (C.imp.tell === 'tell') { if (after) say2chat(actorId, after); else if (reply) showBanner(t, reply); }
-        else if (C.imp.tell === 'confess' && after) dd((o) => { o.pend.push({ at: Date.now() + rnd(20, 90) * MIN, charId: actorId, kind: 'say', text: after }); });
+        else if (C.imp.tell === 'confess' && after) dd((o) => { o.pend.push({ at: Date.now() + rnd(20, 90) * MIN, charId: actorId, kind: 'say', text: after, mem: '冒充我给' + t.name + '发消息的事，你过了一会儿向我坦白了：「' + clip(after, 60) + '」' }); });
         return true;
     }
     function undoImp(i) {
         const l = dat().log[i]; if (!l || l.k !== 'imp' || l.undone) return;
         const chars = getChars(), t = chars.find((c) => c.id === l.to);
         if (t) { t.chatHistory = (t.chatHistory || []).filter((m) => !((m.ghost === l.actor && m.ts === l.ts1) || (l.ts2 && m.role === 'assistant' && m.ts === l.ts2))); saveChars(chars); }
+        // 记忆跟着改：对方的「收到过这条」整段忘掉；冒充的人记下「被我撤回了」
+        forgetTag(l.to, 'imp' + l.ts1); forgetTag(l.actor, 'imp' + l.ts1);
+        remember(l.actor, '你冒充我给' + nameOf(l.to) + '发「' + clip(l.text, 40) + '」的事，被我发现并撤回了', { fact: true, imp: 2 });
         dd((o) => { if (o.log[i]) o.log[i].undone = true; }); try { renderChatList(); } catch (e) {} uiAlert('已撤回，聊天记录里不会再有这条了', 2000); render();
     }
 
@@ -201,56 +263,92 @@
         const why = String(d.why || '吃醋了').slice(0, 30);
         dd((o) => { o.locks[app.id] = { by: actorId, until: Date.now() + min * MIN, why: why }; });
         addLog({ k: 'lock', actor: actorId, app: app.name, min: min, why: why }); paintLocks();
-        const after = oneLine(d.after || ('哼，「' + app.name + '」先别用了。')); say2chat(actorId, after);
+        const after = oneLine(d.after || ('哼，「' + app.name + '」先别用了。'));
+        remember(actorId, '你因为「' + why + '」把我的「' + app.name + '」锁了 ' + min + ' 分钟，对我说了「' + clip(after, 50) + '」', { fact: true, imp: 2 });
+        say2chat(actorId, after);
         return true;
     }
 
     // ---------- ④ 小号 ----------
+    // 流程：TA 发出好友申请（出现在 微信 → 通讯录 → 新的朋友）→ 我通过 → 小号成为一个普通联系人，在微信里直接聊天。
+    // 小号和 TA 本人共用同一份记忆（v50.js 里把两边的记忆合在一起看），聊天时伪装成陌生人（见 v50.js 的 disguise）。
     async function doGhost(actorId, d) {
         const C = cfg(), a = getChar(actorId); if (!C.ghost.on || !a) return false;
         const nick = String(d.nick || '').trim().slice(0, 10) || pick(['晚风', '路过的人', '阿远', '小满', '云朵']), hello = oneLine(d.text || '你好，可以认识一下吗？').slice(0, 40);
-        dd((o) => { o.ghosts.unshift({ id: 'gh_' + Date.now(), charId: actorId, nick: nick, hello: hello, st: 'pending', ts: Date.now(), msgs: [], spoil: !!C.ghost.spoil, revealed: false }); });
-        addLog({ k: 'ghost', actor: actorId, nick: nick, hello: hello });
-        pseudoBanner('新的朋友', nick + '：' + hello, () => window.openTk('friends')); return true;
+        const gid = 'gh_' + Date.now();
+        dd((o) => { o.ghosts.unshift({ id: gid, charId: actorId, nick: nick, hello: hello, st: 'pending', ts: Date.now(), spoil: !!C.ghost.spoil, revealed: false }); });
+        addLog({ k: 'ghost', actor: actorId, nick: nick, hello: hello, gid: gid });
+        remember(actorId, '你偷偷开了微信小号「' + nick + '」，用验证消息「' + clip(hello, 30) + '」来加我好友（我还没通过，' + (C.ghost.spoil ? '我知道这是你' : '我不知道是你') + '）', { fact: true, imp: 2 });
+        pokeBadge();
+        pseudoBanner('新的朋友', nick + '：' + hello, openNewFriends, esc(nick.slice(0, 1)));
+        return true;
     }
     function ghostById(id) { return dat().ghosts.find((g) => g.id === id); }
-    function ghostSave(id, fn) { dd((o) => { const g = o.ghosts.find((x) => x.id === id); if (g) fn(g); }); }
-    function ghostChat(id) {
-        let g = ghostById(id); if (!g) return; const a = getChar(g.charId); if (!a) return;
-        const title = g.nick + (g.spoil || g.revealed ? '（' + a.name + ' 的小号）' : '');
-        stageOpen(title, (b) => {
-            b.innerHTML = '<div class="tk-gh"><div class="tk-msgs" id="tkGm"></div><div class="tk-in"><input id="tkGi" class="input-text" placeholder="说点什么…"><button class="btn-small" id="tkGs">发送</button></div><div class="stg-btns"><button class="ghost" id="tkGsus">' + (g.revealed ? '已揭穿' : '我怀疑对方是…') + '</button><button class="ghost" id="tkGdel">删除好友</button></div></div>';
-            const paint = () => { g = ghostById(id) || g; const box = $('tkGm'); if (!box) return; box.innerHTML = g.msgs.map((m) => m.r === 'sys' ? '<div class="tk-sys">' + esc(m.t) + '</div>' : '<div class="sw-b ' + (m.r === 'me' ? 'self' : '') + '">' + esc(m.t) + '</div>').join(''); box.scrollTop = box.scrollHeight; };
-            paint(); let busy = false;
-            const send = async () => {
-                const inp = $('tkGi'), t = (inp.value || '').trim(); if (!t || busy) return; if (needKey()) return; inp.value = ''; busy = true;
-                ghostSave(id, (x) => x.msgs.push({ r: 'me', t: t })); paint();
-                try {
-                    g = ghostById(id); const n = g.msgs.filter((m) => m.r === 'me').length;
-                    const ms = [{ role: 'system', content: personaSystem(a) + '\n\n【小号伪装任务】你现在用微信小号「' + g.nick + '」伪装成陌生人和我聊天（我并不知道是你）。要求：1) 说话方式要刻意和你平时不同（换种语气、不用口头禅），但可以在无意的小细节里露出一点破绽；2) 不要主动承认身份，除非我明确认出你，或你实在忍不住、时机特别合适（我们已聊了 ' + n + ' 句）；3) 保持你对我的感情，想亲近我、试探我；4) 一切只发生在这个小手机的故事里。\n只输出JSON：{"say":"回复，口语1~2句","reveal":false}；reveal 为 true 表示这句话之后你主动揭开身份。' }, { role: 'user', content: '（我通过了你的好友申请）' }]
-                        .concat(g.msgs.filter((m) => m.r !== 'sys').slice(-14).map((m) => ({ role: m.r === 'me' ? 'user' : 'assistant', content: m.t })));
-                    const r = parseJSONLoose(await chatCompletion(ms, 1.0)); const say = r && r.say ? oneLine(r.say) : '';
-                    if (say) { ghostSave(id, (x) => x.msgs.push({ r: 'them', t: say })); paint(); }
-                    if (r && r.reveal === true && !g.revealed) await reveal(id, 'self', paint);
-                } catch (e) { uiAlert('对方暂时没回，稍后再试', 1800); } finally { busy = false; }
-            };
-            $('tkGs').onclick = send; $('tkGi').onkeydown = (e) => { if (e.key === 'Enter') send(); };
-            $('tkGsus').onclick = async () => {
-                if (g.revealed) return; const cs = getChars().slice(0, 8);
-                const v = await uiChoose('你觉得对方是谁？', cs.map((c) => ({ label: c.name, v: c.id })).concat([{ label: '算了', v: null }])); if (!v) return;
-                if (v === g.charId) await reveal(id, 'caught', paint); else { ghostSave(id, (x) => x.msgs.push({ r: 'them', t: '哈哈，你认错人了吧？' })); paint(); }
-            };
-            $('tkGdel').onclick = async () => { if (!(await uiConfirm('删除这个好友？聊天记录也会一起删掉。', { ok: '删除' }))) return; dd((o) => { o.ghosts = o.ghosts.filter((x) => x.id !== id); }); stageClose(); render(); };
-        }, () => render());
+    function ghostAvatar(nick) {
+        const h = hueOf(nick), ch = esc((String(nick).trim().slice(0, 1) || '?').toUpperCase());
+        return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="hsl(' + h + ',14%,70%)"/><text x="40" y="53" text-anchor="middle" font-size="38" font-family="-apple-system,PingFang SC,sans-serif" font-weight="600" fill="#fff">' + ch + '</text></svg>');
     }
-    async function reveal(id, how, paint) {
-        const g = ghostById(id), a = g && getChar(g.charId); if (!g || !a || g.revealed) return;
-        let line = ''; if (API_KEY) { try { const r = parseJSONLoose(await callPersona(g.charId, timeContext() + '\n你用小号「' + g.nick + '」伪装成陌生人和我聊天，现在身份被揭开了（' + (how === 'caught' ? '我认出了你' : '你自己忍不住坦白了') + '）。请按你的人设说一句话，可以害羞、嘴硬、得意或撒娇，口语50字内。只输出JSON：{"say":"..."}', 1.0)); line = r && r.say ? oneLine(r.say) : ''; } catch (e) {} }
+    function acceptGhost(id) {
+        const g = ghostById(id); if (!g || g.st !== 'pending') return null;
+        const a = getChar(g.charId); if (!a) { dd((o) => { o.ghosts = o.ghosts.filter((x) => x.id !== id); }); return null; }
+        const cid = 'ghost_' + Date.now().toString(36), now = Date.now();
+        const ch = { id: cid, name: g.nick, avatar: String(g.nick).slice(0, 1), avatarData: ghostAvatar(g.nick), card: {}, gender: a.gender, worldIds: Array.isArray(a.worldIds) ? a.worldIds.slice() : undefined, look: a.look,
+            chatHistory: [{ role: 'assistant', content: g.hello, ts: now - 1000, read: true, noBanner: true, off: false }, { role: 'system', content: '你通过了「' + g.nick + '」的朋友验证请求，现在可以开始聊天了', ts: now }],
+            moments: [], ghostOf: g.charId, revealed: !!g.spoil, peekOn: false, createdTs: now, remark: g.spoil ? g.nick + '（' + a.name + ' 的小号）' : '' };
+        const cs = getChars(); cs.push(ch); saveChars(cs);
+        dd((o) => { const x = o.ghosts.find((v) => v.id === id); if (x) { x.st = 'accepted'; x.gid = cid; x.at = now; x.revealed = !!g.spoil; } });
+        remember(g.charId, '我通过了你小号「' + g.nick + '」的好友申请，现在可以在微信里和你（小号）聊天了' + (g.spoil ? '（我知道这是你）' : '（我不知道是你）'), { fact: true, imp: 2 });
+        try { renderChatList(); renderContacts(); renderAllPickers(); } catch (e) {}
+        pokeBadge();
+        return cid;
+    }
+    function ignoreGhost(id) {
+        const g = ghostById(id); if (!g) return;
+        dd((o) => { const x = o.ghosts.find((v) => v.id === id); if (x) x.st = 'ignored'; });
+        remember(g.charId, '我没理你小号「' + g.nick + '」的好友申请', { fact: false });
+        pokeBadge();
+    }
+    // 揭穿：我认出来了（caught）/ TA 自己忍不住了（self）
+    async function revealGhost(cid, how) {
+        const ch = getChar(cid), a = ch && getChar(ch.ghostOf); if (!ch || !a || ch.revealed) return false;
+        const cs = getChars(), c2 = cs.find((x) => x.id === cid); c2.revealed = true; c2.remark = ch.name + '（' + a.name + ' 的小号）'; saveChars(cs);   // 先标记，之后 TA 的提示词就不再叫它继续伪装
+        let line = '';
+        if (API_KEY) { try { const r = parseJSONLoose(await withTimeout(callPersona(cid, timeContext() + '\n你用小号「' + ch.name + '」伪装成陌生人和我聊天，现在身份被揭开了（' + (how === 'caught' ? '我认出了你' : '你自己忍不住坦白了') + '）。请按你的人设说一句话，可以害羞、嘴硬、得意或撒娇，口语50字内。只输出JSON：{"say":"..."}', 1.0), 60000)); line = r && r.say ? oneLine(r.say) : ''; } catch (e) {} }
         if (!line) line = '……被你发现了。';
-        ghostSave(id, (x) => { x.revealed = true; x.msgs.push({ r: 'sys', t: '「' + g.nick + '」其实是 ' + a.name }); x.msgs.push({ r: 'them', t: line }); });
-        try { pushHistory(g.charId, { role: 'assistant', content: line }); bumpMood(g.charId, 1); addIntimacy(g.charId, 1); } catch (e) {}
-        if (paint) paint();
+        pushHistory(cid, { role: 'system', content: '「' + ch.name + '」其实是 ' + a.name + ' 的小号' });
+        pushHistory(cid, { role: 'assistant', content: line });
+        const gr = dat().ghosts.find((x) => x.gid === cid); if (gr) dd((o) => { const x = o.ghosts.find((v) => v.id === gr.id); if (x) x.revealed = true; });
+        remember(a.id, '你用小号「' + ch.name + '」的身份被揭开了（' + (how === 'caught' ? '我认出了你' : '你自己忍不住坦白了') + '），你说「' + clip(line, 50) + '」', { fact: true, imp: 3, k: '关系' });
+        try { bumpMood(a.id, 1); addIntimacy(a.id, 1); renderChatList(); renderContacts(); } catch (e) {}
+        try { if (typeof chatRoomOpen === 'function' && chatRoomOpen() && currentChatCharId === cid) renderChatMessages(); } catch (e) {}
+        return true;
     }
+    // 我猜 TA 是谁：猜对就揭穿，猜错对方否认
+    async function guessGhost(cid, guessId) {
+        const ch = getChar(cid); if (!ch || !ch.ghostOf || ch.revealed) return null;
+        if (guessId === ch.ghostOf) { await revealGhost(cid, 'caught'); return true; }
+        pushHistory(cid, { role: 'assistant', content: pick(['哈哈，你认错人了吧？', '谁呀？我就是我呀。', '你把我当成谁了？']) });
+        try { if (typeof chatRoomOpen === 'function' && chatRoomOpen() && currentChatCharId === cid) renderChatMessages(); } catch (e) {}
+        return false;
+    }
+    // 旧版本里「通过」后在单独页面里聊的小号：搬成微信里的普通联系人（只做一次）
+    function migrateGhosts() {
+        try {
+            const o = dat(); const old = o.ghosts.filter((g) => g.st === 'accepted' && !g.gid && getChar(g.charId)); if (!old.length) return;
+            const cs = getChars();
+            old.forEach((g) => {
+                const a = cs.find((x) => x.id === g.charId); if (!a) return; const cid = 'ghost_' + g.id.replace(/\D/g, '').slice(-9);
+                if (cs.some((x) => x.id === cid)) { g.gid = cid; return; }
+                const base = g.ts || Date.now(), hist = [{ role: 'assistant', content: g.hello, ts: base, read: true, noBanner: true, off: false }];
+                (g.msgs || []).forEach((m, i) => { if (m.r === 'sys') hist.push({ role: 'system', content: m.t, ts: base + (i + 1) * 1000 }); else hist.push({ role: m.r === 'me' ? 'user' : 'assistant', content: m.t, ts: base + (i + 1) * 1000, read: true, noBanner: true, off: false }); });
+                cs.push({ id: cid, name: g.nick, avatar: String(g.nick).slice(0, 1), avatarData: ghostAvatar(g.nick), card: {}, gender: a.gender, worldIds: Array.isArray(a.worldIds) ? a.worldIds.slice() : undefined, look: a.look, chatHistory: hist, moments: [], ghostOf: g.charId, revealed: !!(g.revealed || g.spoil), peekOn: false, createdTs: base, remark: (g.revealed || g.spoil) ? g.nick + '（' + a.name + ' 的小号）' : '' });
+                g.gid = cid;
+            });
+            saveChars(cs); saveDat(o);
+        } catch (e) {}
+    }
+    function pendingGhosts() { return dat().ghosts.filter((g) => g.st === 'pending' && getChar(g.charId)); }
+    window.TK = { pending: pendingGhosts, all: () => dat().ghosts.filter((g) => getChar(g.charId)), accept: acceptGhost, ignore: ignoreGhost, reveal: revealGhost, guess: guessGhost, remember: remember, openSettings: () => window.openTk('main') };
 
     // ---------- 自动触发 ----------
     async function processPend() {
@@ -259,15 +357,24 @@
         for (const p of due) {
             try {
                 if (!getChar(p.charId)) continue;
-                if (p.kind === 'say' && p.text) say2chat(p.charId, p.text);
-                else if (p.kind === 'sulk' && API_KEY) { const r = oneLine(await callPersona(p.charId, '我刚刚强行把你锁住的「' + (p.app || '软件') + '」解开了。请你按人设有点小别扭地说一句，口语40字内，别真的生气。只输出这句话。', 1.0)); if (r) say2chat(p.charId, r); }
+                if (p.kind === 'say' && p.text) { say2chat(p.charId, p.text); if (p.mem) remember(p.charId, p.mem, { fact: false }); }
+                else if (p.kind === 'sulk' && API_KEY) { const r = oneLine(await callPersona(p.charId, '我刚刚强行把你锁住的「' + (p.app || '软件') + '」解开了。请你按人设有点小别扭地说一句，口语40字内，别真的生气。只输出这句话。', 1.0)); if (r) { say2chat(p.charId, r); remember(p.charId, '我强行解开了你锁的「' + (p.app || '软件') + '」，你别扭地说了「' + clip(r, 40) + '」', { fact: false }); } }
             } catch (e) {}
         }
+    }
+    // 小号聊久了、而且我正在聊的时候，TA 偶尔会自己忍不住坦白
+    async function autoReveal() {
+        for (const g of getChars().filter((c) => c.ghostOf && !c.revealed)) {
+            const H = g.chatHistory || [], n = H.filter((m) => m.role === 'user').length, last = H[H.length - 1];
+            if (n >= 10 && last && Date.now() - (last.ts || 0) < 20 * MIN && Math.random() < .12) { try { return await revealGhost(g.id, 'self'); } catch (e) {} }
+        }
+        return false;
     }
     async function tick() {
         paintLocks(); if (document.hidden || !API_KEY || _busy) return;
         const C = cfg(); if (!C.consent || !C.master || quiet()) return;
         await processPend();
+        if (await autoReveal()) return;
         const fr = FREQ[C.freq] || FREQ.low, now = Date.now();
         const ids = Object.keys(C.chars).filter((id) => C.chars[id] && getChar(id) && !getChar(id).blocked).slice(0, 2);
         for (const id of ids) {
@@ -280,7 +387,7 @@
             const r = await act(id, why); if (r && r.length) return;
         }
     }
-    setInterval(tick, 60000); setTimeout(() => { wrapGates(); paintLocks(); tick(); }, 6000); wrapGates();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 400); }); setInterval(tick, 60000); setTimeout(() => { wrapGates(); paintLocks(); tick(); }, 6000); wrapGates();
 
     // ---------- 界面 ----------
     let page = 'main';
@@ -288,33 +395,34 @@
         if ($('tkApp')) return; const el = document.createElement('div'); el.id = 'tkApp'; el.className = 'app-screen hidden';
         el.innerHTML = '<div class="app-header"><button id="tkBack">‹ 返回</button><span id="tkTitle">TA 的小动作</span><span></span></div><div class="scroll-area" id="tkBody"></div>';
         ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
-        $('tkBack').onclick = () => { try { if (typeof switchToolkitTab === 'function') { openApp('toolkit'); switchToolkitTab('peek'); return; } } catch (e) {} goHome(); };
+        $('tkBack').onclick = () => { try { if (typeof window.openMcpMode === 'function') { window.openMcpMode('hub', 'peek'); return; } } catch (e) {} goHome(); };   // 回到 MCP → 查岗（旧的「生活 → 查岗」已不存在，回去是空白页）
         new MutationObserver(() => { if (!el.classList.contains('hidden')) render(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
         $('tkBody').addEventListener('change', onChange); $('tkBody').addEventListener('click', onClick);
     }
     window.openTk = (p) => { ensure(); page = p || 'main'; openApp('tk'); render(); };
     const sw = (path, on) => '<input type="checkbox" class="ios-switch" data-tk="' + path + '" ' + (on ? 'checked' : '') + '>';
-    const row = (label, ctl, sub) => '<div class="pk-permrow"><span>' + label + (sub ? '<small class="tk-sub">' + sub + '</small>' : '') + '</span>' + ctl + '</div>';
-    const seg = (path, opts, cur) => '<div class="seg pk-seg" data-seg="' + path + '">' + opts.map((o) => '<button data-v="' + o[0] + '" class="' + (String(o[0]) === String(cur) ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>';
+    const row = (label, ctl, sub) => '<div class="pk-permrow' + (ctl.indexOf('data-long="1"') >= 0 ? ' tk-stack' : '') + '"><span>' + label + (sub ? '<small class="tk-sub">' + sub + '</small>' : '') + '</span>' + ctl + '</div>';
+    // 选项总字数多的（事后 / 被发现的方式…）整行铺开，短的（1次 2次 4次）靠右一排；按钮一律不换行、不竖排
+    const seg = (path, opts, cur) => { const long = opts.reduce((n, o) => n + String(o[1]).length, 0) > 8; return '<div class="seg pk-seg tk-seg" data-seg="' + path + '"' + (long ? ' data-long="1"' : '') + '>' + opts.map((o) => '<button data-v="' + o[0] + '" class="' + (String(o[0]) === String(cur) ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>'; };
     const card = (title, on, path, body, tryKey) => '<div class="tk-card' + (on ? ' on' : '') + '"><div class="tk-ch"><b>' + title + '</b>' + sw(path + '.on', on) + '</div>' + (on ? '<div class="tk-cb">' + body + (tryKey ? '<button class="btn-secondary tk-try" data-try="' + tryKey + '">现在试一次</button>' : '') + '</div>' : '') + '</div>';
     function render() {
         const body = $('tkBody'); if (!body) return; ensure();
-        const C = cfg(), D = dat(), id = getActiveCharId(), cs = getChars();
+        const C = cfg(), D = dat(), id = getActiveCharId(), cs = getChars().filter((c) => !c.ghostOf);
         if (!cs.length) { body.innerHTML = '<div class="stg-empty">先去通讯录创建一个角色吧</div>'; return; }
-        if (page === 'friends') { renderFriends(body); return; }
+        if (page === 'friends') { page = 'main'; openNewFriends(); return; }
         $('tkTitle').textContent = page === 'log' ? '小动作记录' : 'TA 的小动作';
         if (page === 'log') { renderLog(body); return; }
         if (!C.consent) {
             body.innerHTML = '<div class="pk-consent"><div class="pk-big">⌕</div><h3>让 TA 有点“小动作”？</h3><p>开启后，TA 会在你允许的范围内自己行动：偷偷翻你的手机、吃醋时冒充你给别人发消息、把你的某个软件锁一会儿、甚至开小号伪装成陌生人来加你。</p><p class="pk-note">全部<b>默认关闭</b>，每个板块你单独打开、单独划范围；一切只发生在这个小手机里，不涉及任何现实操作。总开关一关，所有锁立刻解除；锁也一定能“哄好”或“强制解锁”。内容只在 TA 行动时才会发给你填的 AI 接口。</p><button class="btn-primary" id="tkConsent">我了解了，打开面板</button></div>'; return;
         }
-        const pend = D.ghosts.filter((g) => g.st === 'pending').length, actor = getChar(id);
-        let h = '<div class="tk-top"><div class="pk-permrow master"><span>总开关</span>' + sw('master', C.master) + '</div>' + (D.ghosts.length ? '<button class="btn-secondary" data-go="friends">新的朋友' + (pend ? '（' + pend + ' 条待处理）' : '') + '</button>' : '') + '<button class="btn-secondary" data-go="log">小动作记录（' + D.log.length + '）</button></div>';
+        const pend = pendingGhosts().length, actor = getChar(id);
+        let h = '<div class="tk-top"><div class="pk-permrow master"><span>总开关</span>' + sw('master', C.master) + '</div>' + (D.ghosts.length ? '<button class="btn-secondary" data-go="friends">去「微信 → 通讯录 → 新的朋友」' + (pend ? '（' + pend + ' 条待处理）' : '') + '</button>' : '') + '<button class="btn-secondary" data-go="log">小动作记录（' + D.log.length + '）</button></div>';
         h += '<p class="section-title">谁可以行动</p><div class="pk-perm">' + cs.map((c) => row(esc(c.name), sw('chars.' + c.id, !!C.chars[c.id]))).join('') + '</div><p class="hint-line">只有被打开的角色才会自己行动；每次最多处理 2 个角色。</p>';
         h += '<p class="section-title">板块</p>';
         h += card('① 偷看我的手机', C.peek.on, 'peek', '<p class="hint-line">TA 能看哪些：</p>' + PEEK_APPS.map((p) => row(p[1], sw('peek.apps.' + p[0], !!C.peek.apps[p[0]]))).join('') + row('被发现的方式', seg('peek.notify', [['banner', '直接告诉我'], ['confess', '过会儿坦白'], ['silent', '悄悄的']], C.peek.notify), '悄悄的只会出现在“记录”里'), 'peek');
         h += card('② 冒充我发消息', C.imp.on, 'imp', '<p class="hint-line">TA 可以冒充你，给这些人发消息（没勾的绝不会碰）：</p>' + (cs.filter((c) => c.id !== id).map((c) => row(esc(c.name), sw('imp.targets.' + c.id, !!C.imp.targets[c.id]))).join('') || '<p class="hint-line">通讯录里还没有别的角色</p>') + row('事后', seg('imp.tell', [['tell', '立刻告诉我'], ['confess', '过会儿坦白'], ['never', '只记录']], C.imp.tell), '每条都能在“记录”里一键撤回') + row('每天最多', seg('imp.perDay', [[1, '1次'], [2, '2次'], [4, '4次']], C.imp.perDay)), 'imp');
         h += card('③ 锁我的软件', C.lock.on, 'lock', '<p class="hint-line">TA 能锁哪些（设置、TA 的生活页永远锁不了）：</p><div class="tk-chips">' + lockables().map((a) => '<label class="tk-chip' + (C.lock.apps[a.id] ? ' on' : '') + '"><input type="checkbox" data-tk="lock.apps.' + a.id + '" ' + (C.lock.apps[a.id] ? 'checked' : '') + '>' + esc(a.name) + '</label>').join('') + '</div>' + row('最长锁多久', seg('lock.maxMin', [[10, '10分'], [30, '30分'], [60, '1小时'], [120, '2小时']], C.lock.maxMin), '到点自动解开') + row('每天最多', seg('lock.perDay', [[1, '1次'], [2, '2次']], C.lock.perDay)) + '<p class="hint-line">被锁时你可以去哄 TA（TA 看诚意决定），也可以直接强制解锁（TA 会小小地不高兴）。</p>', 'lock');
-        h += card('④ 小号加我好友', C.ghost.on, 'ghost', row('身份提示', seg('ghost.spoil', [[false, '盲盒（不告诉我）'], [true, '剧透（我知道是TA）']], C.ghost.spoil), '盲盒模式下你可以自己猜，猜中就揭穿') + row('每周最多', seg('ghost.perWeek', [[1, '1个'], [2, '2个']], C.ghost.perWeek)) + '<p class="hint-line">好友申请会出现在“新的朋友”里，你可以通过、忽略，随时揭穿或删除。</p>', 'ghost');
+        h += card('④ 小号加我好友', C.ghost.on, 'ghost', row('身份提示', seg('ghost.spoil', [[false, '盲盒（不告诉我）'], [true, '剧透（我知道是TA）']], C.ghost.spoil), '盲盒模式下你可以自己猜，猜中就揭穿') + row('每周最多', seg('ghost.perWeek', [[1, '1个'], [2, '2个']], C.ghost.perWeek)) + '<p class="hint-line">好友申请会出现在「微信 → 通讯录 → 新的朋友」里。通过后 TA 的小号就是微信里一个普通联系人，直接在微信里聊；聊天详情（右上角「…」）里可以“我认出 TA 了”，TA 也可能自己忍不住坦白。</p>', 'ghost');
         h += '<p class="section-title">通用</p><div class="pk-perm">' + row('吃醋强度', seg('jeal', [['soft', '轻微'], ['mid', '正常'], ['hard', '强烈']], C.jeal)) + row('行动频率', seg('freq', [['low', '偶尔'], ['mid', '常常'], ['high', '盯紧点']], C.freq)) + row('夜里 23:00–08:00 不行动', sw('quiet', C.quiet)) + '</div>';
         const locks = Object.keys(D.locks).filter((k) => D.locks[k].until > Date.now());
         if (locks.length) h += '<p class="section-title">现在被锁着的</p>' + locks.map((k) => { const a = lockables().find((x) => x.id === k) || { name: k }; return '<div class="tk-lk"><b>' + esc(a.name) + '</b><small>剩 ' + leftText(D.locks[k].until) + '</small><button class="btn-small" data-unlock="' + k + '">解锁</button></div>'; }).join('');
@@ -328,16 +436,9 @@
             if (l.k === 'peek') t = '偷看了你的 ' + (l.saw || []).join('、') + (l.act ? '（' + esc(l.act) + '）' : '') + '<p>' + (l.notify === 'banner' ? '' : 'TA 心里想说：') + esc(l.say || '') + '</p>';
             else if (l.k === 'imp') { const to = getChar(l.to); t = '冒充你对 ' + esc(to ? to.name : '某人') + ' 说：<p>“' + esc(l.text) + '”' + (l.reply ? '<br>对方回：“' + esc(l.reply) + '”' : '') + '</p>' + (l.undone ? '<small>已撤回</small>' : '<div class="tk-lb"><button class="btn-small" data-undo="' + i + '">撤回</button>' + (to ? '<button class="btn-small" data-chat="' + esc(to.id) + '">去聊天解释</button>' : '') + '</div>'); }
             else if (l.k === 'lock') t = '把你的「' + esc(l.app) + '」锁了 ' + l.min + ' 分钟<p>理由：' + esc(l.why || '') + '</p>';
-            else if (l.k === 'ghost') t = '开了小号「' + esc(l.nick) + '」来加你<p>验证消息：' + esc(l.hello) + '</p>';
+            else if (l.k === 'ghost') { const gr = dat().ghosts.find((x) => x.id === l.gid), st = !gr ? '已删除' : gr.st === 'pending' ? '待处理' : gr.st === 'ignored' ? '已忽略' : '已通过'; t = '开了小号「' + esc(l.nick) + '」来加你<p>验证消息：' + esc(l.hello) + '（' + st + '）</p>' + (gr && gr.st === 'pending' ? '<div class="tk-lb"><button class="btn-small" data-go="friends">去处理</button></div>' : gr && gr.gid && getChar(gr.gid) ? '<div class="tk-lb"><button class="btn-small" data-chat="' + esc(gr.gid) + '">去聊天</button></div>' : ''); }
             return '<div class="sw-log"><small>' + fmtTs(l.ts) + ' · ' + FEAT_NAME[l.k] + '</small><b>' + esc(nm) + ' ' + t.split('<p>')[0] + '</b>' + (t.indexOf('<p>') >= 0 ? '<p>' + t.split('<p>').slice(1).join('<p>') : '') + '</div>';
         }).join('') : '<div class="stg-empty">还没有小动作</div>');
-    }
-    function renderFriends(body) {
-        $('tkTitle').textContent = '新的朋友'; const G = dat().ghosts, C = cfg();
-        body.innerHTML = '<button class="btn-secondary" data-go="main" style="margin-bottom:10px">‹ 回到面板</button>' + (G.length ? G.map((g) => {
-            const a = getChar(g.charId), tag = (g.spoil || g.revealed) && a ? '<em class="tk-tag">' + esc(a.name) + ' 的小号</em>' : '';
-            return '<div class="sw-row" style="cursor:default"><i style="--h:' + hueOf(g.nick) + '">' + esc(g.nick.slice(0, 1)) + '</i><div><b>' + esc(g.nick) + tag + '</b><p>' + esc(g.st === 'pending' ? g.hello : (g.msgs.slice(-1)[0] || { t: '' }).t) + '</p></div>' + (g.st === 'pending' ? '<span class="tk-fb"><button class="btn-small" data-gacc="' + g.id + '">通过</button><button class="btn-small" data-gign="' + g.id + '">忽略</button></span>' : '<button class="btn-small" data-gopen="' + g.id + '">聊天</button>') + '</div>';
-        }).join('') : '<div class="stg-empty">没有好友申请</div>');
     }
     function onChange(e) {
         const t = e.target, p = t.dataset && t.dataset.tk; if (!p) return;
@@ -347,14 +448,11 @@
     async function onClick(e) {
         const t = e.target, B = (s) => t.closest(s);
         if (t.id === 'tkConsent') { const id = getActiveCharId(); upd((c) => { c.consent = true; c.master = true; if (id) c.chars[id] = true; }); render(); return; }
-        const go = B('[data-go]'); if (go) { page = go.dataset.go; render(); return; }
+        const go = B('[data-go]'); if (go) { if (go.dataset.go === 'friends') { openNewFriends(); return; } page = go.dataset.go; render(); return; }
         const sg = B('[data-seg]'); if (sg) { const b = t.closest('button[data-v]'); if (!b) return; let v = b.dataset.v; if (/^\d+$/.test(v)) v = +v; else if (v === 'true') v = true; else if (v === 'false') v = false; upd((c) => setPath(c, sg.dataset.seg, v)); render(); return; }
         const un = B('[data-unlock]'); if (un) { unlock(un.dataset.unlock); render(); return; }
         const ud = B('[data-undo]'); if (ud) { undoImp(+ud.dataset.undo); return; }
         const ch = B('[data-chat]'); if (ch) { try { openChatWith(ch.dataset.chat); } catch (e2) {} return; }
-        const ga = B('[data-gacc]'); if (ga) { ghostSave(ga.dataset.gacc, (g) => { g.st = 'accepted'; g.msgs.push({ r: 'them', t: '你好呀，谢谢你通过～' }); }); render(); ghostChat(ga.dataset.gacc); return; }
-        const gi = B('[data-gign]'); if (gi) { dd((o) => { o.ghosts = o.ghosts.filter((g) => g.id !== gi.dataset.gign); }); render(); return; }
-        const go2 = B('[data-gopen]'); if (go2) { ghostChat(go2.dataset.gopen); return; }
         const tr = B('[data-try]'); if (tr) { await runNow(tr.dataset.try, tr); return; }
         if (t.id === 'tkNow') await runNow(null, t);
     }
@@ -378,5 +476,5 @@
             if (tp && !tp.querySelector('#tkToolBtn')) { const b = document.createElement('button'); b.id = 'tkToolBtn'; b.className = 'btn-primary'; b.style.margin = '0 0 12px'; b.textContent = 'TA 的小动作（吃醋 / 小号 / 上锁）'; b.onclick = () => window.openTk('main'); tp.insertBefore(b, tp.firstChild); }
         } catch (e) {}
     }
-    ensure(); patchEntry();
+    ensure(); patchEntry(); migrateGhosts();
 })();
