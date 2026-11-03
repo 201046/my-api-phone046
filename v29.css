@@ -60,7 +60,7 @@ html.sb-off .status-bar { visibility: hidden; }
 
 /* ---------- 聊天输入栏：发送键被挤出屏幕 / 挤成竖排（输入框有最小宽度，把按钮顶出去了） ---------- */
 .input-area > * { min-width: 0; }
-.input-area input[type="text"] { min-width: 0; flex: 1 1 0; width: 0; }
+.input-area :is(input[type="text"],textarea) { min-width: 0; flex: 1 1 0; width: 0; }
 .input-area .attach-btn { flex: none; min-width: 34px; }
 .input-area #sendBtn { flex: none; white-space: nowrap; min-width: 56px; }
 

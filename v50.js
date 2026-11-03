@@ -245,3 +245,90 @@
     }
     init(); setTimeout(init, 1800);
 })();
+
+/* ---- 聊天输入框自动长高：文字多了就多显示几行，不再只看得到一行 ---- */
+(function () {
+    'use strict';
+    function init() {
+        const ta = document.getElementById('userInput'); if (!ta || ta.tagName !== 'TEXTAREA' || ta.__fit) return; ta.__fit = 1;
+        const area = ta.closest('.input-area');
+        let base = 0;
+        function fit() {
+            if (!ta.offsetParent) return;
+            ta.style.height = 'auto';
+            const cs = getComputedStyle(ta), max = parseFloat(cs.maxHeight) || 120, min = parseFloat(cs.minHeight) || 0;
+            const h = Math.max(min, Math.min(ta.scrollHeight + (cs.boxSizing === 'border-box' ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) : 0), max));
+            ta.style.height = h + 'px';
+            if (!base || h < base) base = h;
+            if (area) area.classList.toggle('ta-multi', h > base + 6);
+        }
+        const d = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+        Object.defineProperty(ta, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); if (!v) base = 0; fit(); } });
+        ta.addEventListener('input', fit);
+        window.addEventListener('resize', () => setTimeout(fit, 50));
+        const app = document.getElementById('chatRoomApp'); if (app && window.MutationObserver) new MutationObserver(() => setTimeout(fit, 30)).observe(app, { attributes: true, attributeFilter: ['class'] });
+        fit();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+/* ---- 聊天多选删除：长按消息 → 「多选」→ 点选多条 → 一次删除 ---- */
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    function init() {
+        const app = $('chatRoomApp'), box = $('chatBox'), sheetActs = document.querySelector('#msgSheet .msg-actions'), delBtn = $('msgDelBtn'), inputArea = app && app.querySelector('.input-area');
+        if (!app || !box || !sheetActs || !delBtn || !inputArea || $('msBar')) return;
+        const sel = new Set(); let on = false;
+
+        // 菜单里加「多选」按钮（放在「删除」前面）
+        const mb = document.createElement('button'); mb.className = 'btn-secondary'; mb.id = 'msgMultiBtn'; mb.textContent = '多选';
+        sheetActs.insertBefore(mb, delBtn);
+
+        // 底部操作栏
+        const bar = document.createElement('div'); bar.id = 'msBar'; bar.className = 'ms-bar hidden';
+        bar.innerHTML = '<button type="button" data-a="cancel">取消</button><span class="ms-n">已选 0 条</span><button type="button" data-a="all">全选</button><button type="button" data-a="del" class="ms-del">删除</button>';
+        inputArea.parentNode.insertBefore(bar, inputArea.nextSibling);
+
+        const rows = () => Array.from(box.querySelectorAll('.message[data-idx]'));
+        function paint() {
+            rows().forEach((r) => r.classList.toggle('ms-on', sel.has(+r.dataset.idx)));
+            bar.querySelector('.ms-n').textContent = '已选 ' + sel.size + ' 条';
+            bar.querySelector('.ms-del').disabled = !sel.size;
+            const all = rows(); bar.querySelector('[data-a="all"]').textContent = (all.length && all.every((r) => sel.has(+r.dataset.idx))) ? '取消全选' : '全选';
+        }
+        function enter(first) {
+            on = true; sel.clear(); if (first != null) sel.add(first);
+            app.classList.add('msel'); bar.classList.remove('hidden'); paint();
+        }
+        function exit() { on = false; sel.clear(); app.classList.remove('msel'); bar.classList.add('hidden'); rows().forEach((r) => r.classList.remove('ms-on')); }
+
+        mb.addEventListener('click', () => { const i = (typeof msgSel !== 'undefined' && msgSel) ? msgSel.idx : null; closeMsgSheet(); enter(i); });
+
+        // 多选状态下：点哪条就勾哪条（抢在「点气泡弹菜单」前面处理）
+        box.addEventListener('click', (e) => {
+            if (!on) return;
+            const r = e.target.closest('.message[data-idx]'); e.stopPropagation(); e.preventDefault(); if (!r) return;
+            const i = +r.dataset.idx; sel.has(i) ? sel.delete(i) : sel.add(i); paint();
+        }, true);
+
+        bar.addEventListener('click', async (e) => {
+            const b = e.target.closest('button[data-a]'); if (!b) return; const a = b.dataset.a;
+            if (a === 'cancel') exit();
+            else if (a === 'all') { const all = rows().map((r) => +r.dataset.idx); const full = all.length && all.every((i) => sel.has(i)); sel.clear(); if (!full) all.forEach((i) => sel.add(i)); paint(); }
+            else if (a === 'del') {
+                if (!sel.size) return;
+                if (typeof currentAbort !== 'undefined' && currentAbort) { uiAlert('TA 正在回复，等一下再删吧'); return; }
+                const n = sel.size; if (!(await uiConfirm('删除选中的 ' + n + ' 条消息？删除后不能恢复'))) return;
+                const idxs = Array.from(sel).sort((x, y) => y - x); exit();
+                mutateHistory((h) => { idxs.forEach((i) => { if (i >= 0 && i < h.length) h.splice(i, 1); }); });
+            }
+        });
+
+        // 聊天内容刷新（TA 发来新消息等）后，勾选状态还在
+        if (window.MutationObserver) new MutationObserver(() => { if (on) requestAnimationFrame(paint); }).observe(box, { childList: true });
+        // 离开聊天页就退出多选
+        if (window.MutationObserver) new MutationObserver(() => { if (on && app.classList.contains('hidden')) exit(); }).observe(app, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

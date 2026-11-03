@@ -997,7 +997,7 @@ async function sendMessage() {
 }
 on('offlineBtn', 'click', toggleOffline);
 on('sendBtn', 'click', () => { if (currentAbort) { currentAbort.abort(); return; } sendMessage(); });
-on('userInput', 'keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+on('userInput', 'keypress', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); } });
 
 function bindButton(btnId, contentId, prompt, typeLabel) {
     const btn = document.getElementById(btnId);

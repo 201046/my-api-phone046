@@ -77,6 +77,26 @@
         desk.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') end(e.clientX, e.clientY); });
         desk.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) < 30) return; go((window.homePage || 0) + (e.deltaX > 0 ? 1 : -1)); }, { passive: true });
     })();
+    // ---------- 防误退：via 等浏览器会把「从屏幕左边缘右滑」当成「后退」，在桌面右滑回第一页时一不小心就整个退出去了 ----------
+    // 做法：桌面上多垫一格历史记录，后退手势只会用掉这一格（页面纹丝不动）。第 2 页起，后退 = 回上一页；
+    // 第 1 页：第一次只轻轻弹一下，1.5 秒内再来一次才真的放行退出。打开别的应用时不拦，行为和以前一样。
+    (function () {
+        if (!window.history || !history.pushState) return;
+        let armed = false, lastBack = 0, passing = false;
+        const hidden = () => desk.classList.contains('hidden');
+        function arm() { if (armed || passing) return; try { history.pushState({ xsjGuard: 1 }, '', location.href); armed = true; } catch (e) { } }
+        function bounce() { const g = $('desktopGrid'); if (!g) return; g.style.transition = 'transform .16s ease'; g.style.transform = 'translateX(14px)'; setTimeout(() => { g.style.transform = ''; }, 160); }
+        window.addEventListener('popstate', () => {
+            if (!armed) return; armed = false;
+            if (hidden()) { passing = true; try { history.back(); } catch (e) { } return; }   // 在别的应用里：照旧，继续往后退
+            const now = Date.now(), p = window.homePage || 0;
+            if (p > 0) { go(p - 1); lastBack = 0; arm(); return; }
+            if (now - lastBack < 1500) { passing = true; try { history.back(); } catch (e) { } return; }
+            lastBack = now; bounce(); arm();
+        });
+        new MutationObserver(() => { if (!hidden()) arm(); }).observe(desk, { attributes: true, attributeFilter: ['class'] });
+        arm();
+    })();
     // ---------- 状态栏：信号 / Wi-Fi / 电量 ----------
     (function () {
         const el = document.querySelector('.status-bar .status-icons'); if (!el) return;
@@ -134,7 +154,7 @@
         const el = e.target.closest('[data-app],[data-w],[data-fo]'); if (!el) return;
         dr = { el, id: el.dataset.app || el.dataset.w || el.dataset.fo, app: !!el.dataset.app, fo: !!el.dataset.fo, dock: !!el.closest('#desktopDock'), sx: e.clientX, sy: e.clientY, on: false, pid: e.pointerId, held: e.pointerType === 'mouse', st0: $('desktopGrid').scrollTop };
         // 手指：按住约 0.25 秒才开始拖动；一按下就滑动 = 正常滚动页面（所以编辑时也能上下滑）
-        if (!dr.held) { const d0 = dr; d0.t = setTimeout(() => { if (dr === d0) { d0.held = true; el.classList.add('hm-hold'); try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} } }, 250); }
+        if (!dr.held) { const d0 = dr; d0.t = setTimeout(() => { if (dr === d0) { d0.held = true; el.classList.add('hm-hold'); try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} } }, 200); }
         try { el.setPointerCapture(e.pointerId); } catch (_) {}
     });
     function aim(e) {
@@ -256,7 +276,10 @@
     function mark(t) { desk.querySelectorAll('.hm-over,.hm-merge').forEach(x => x.classList.remove('hm-over', 'hm-merge')); insBar(t); if (!t) return; if (t.el) t.el.classList.add(t.merge ? 'hm-merge' : 'hm-over'); else if (t.dot != null) { const d = desk.querySelector('.hm-dot[data-pg="' + t.dot + '"]'); if (d) d.classList.add('hm-over'); } }
     desk.addEventListener('pointermove', (e) => {
         if (!dr) return; const dx = e.clientX - dr.sx, dy = e.clientY - dr.sy;
-        if (!dr.held) { if (Math.hypot(dx, dy) > 8) { clearTimeout(dr.t); dr = null; } return; }
+        if (!dr.held) {   // 还没按够时间就动了 = 想滚动页面。图标上 touch-action 是 none（浏览器不会再抢手势把拖动取消掉），所以上下滚动由这里自己来
+            if (dr.pan || Math.hypot(dx, dy) > 12) { clearTimeout(dr.t); dr.pan = true; const g = $('desktopGrid'); if (!dr.dock && g && g.scrollHeight > g.clientHeight + 2 && Math.abs(dy) >= Math.abs(dx) * .6) g.scrollTop = (dr.st0 || 0) - dy; }
+            return;
+        }
         if (!dr.on) { if (Math.hypot(dx, dy) < 8) return; dr.on = true; if (!dr.dock) dr.origin = originOf(dr.el); dr.el.classList.remove('hm-hold'); dr.el.classList.add('hm-drag'); }
         place(e); edge(e); autoscroll(e);
     });
@@ -380,6 +403,20 @@
         return { x: 0, y: bottom + 8, w: w, h: h };
     }
     /*PURE3-END*/
+    // 没记过位置、自然位置又被占了的图标：对齐到图标的格子里找最靠前的空位（以前按 8px 一档乱找，会停在两格中间）
+    function gridSpot(rs, w, h, cw, cg, rg) {
+        if (!(cw > 0) || !(w > 0)) return null;
+        const n = COLS, colW = (cw - (n - 1) * cg) / n; if (!(colW > 0)) return null;
+        const xs = []; for (let i = 0; i < n; i++) { const x = Math.round(i * (colW + cg)); if (x + w <= cw + 2) xs.push(Math.max(0, Math.min(cw - w, x))); }
+        if (!xs.length) return null;
+        const pitch = Math.max(h, parseFloat($('desktopGrid').style.getPropertyValue('--hm-row')) || 0) + rg, same = rs.filter(o => Math.abs(o.h - h) <= 3), ys = {};
+        same.forEach(o => { ys[Math.round(o.y)] = 1; });
+        const bottom = Math.max.apply(null, [0].concat(rs.map(o => o.y + o.h)));
+        let y0 = same.length ? Math.min.apply(null, same.map(o => o.y)) : 0; for (let y = y0; y <= bottom + pitch; y += pitch) ys[Math.round(y)] = 1;
+        const rows = Object.keys(ys).map(Number).sort((a, b) => a - b);
+        for (let i = 0; i < rows.length; i++) for (let j = 0; j < xs.length; j++) { const q = { x: xs[j], y: rows[i], w: w, h: h }; if (fFree(rs, q)) return q; }
+        return null;
+    }
     function freeGeo() {   // 桌面内容区的原点（已减掉滚动量）和宽度
         const g = $('desktopGrid'); if (!g) return null; const r = g.getBoundingClientRect(); if (!r.width) return null;
         const cs = getComputedStyle(g), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, pt = parseFloat(cs.paddingTop) || 0;
@@ -390,19 +427,22 @@
         const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden')) return;
         g.classList.remove('free'); Array.from(g.querySelectorAll('.hm-fsp')).forEach(n => n.remove());
         const kids = Array.from(g.children).filter(n => n.matches && n.matches(FKIDS)); if (!kids.length) return;
-        kids.forEach(n => { n.style.position = ''; n.style.left = n.style.top = n.style.width = ''; if (!n.classList.contains('hw-custom')) n.style.height = ''; /* 自定义组件的高度是用户设的，不能清掉，否则量出来只剩一行格子高 */ if (!n.dataset.w) n.style.alignSelf = 'start'; });
+        kids.forEach(n => { n.style.position = ''; n.style.left = n.style.top = n.style.width = n.style.height = ''; if (!n.dataset.w) n.style.alignSelf = 'start'; });
         const G = freeGeo(); if (!G) return; const cw = G.cw;
+        const gcs = getComputedStyle(g), CG = parseFloat(gcs.columnGap) || 8, RG = parseFloat(gcs.rowGap) || 14;
         const pg = window.homePage || 0, h = getHome(), by = {}; h.items.forEach(i => { if ((i.page || 0) === pg) by[i.id] = i; });
+        // 一次性：旧版本把 MCP 图标记在了两格中间的位置，清掉这个旧位置，让它重新对齐进格子
+        let mig = false; if (!h.mcpFix) { h.mcpFix = 1; mig = true; const m = h.items.find(x => x.t === 'a' && x.id === 'mcphub'); if (m) { delete m.fx; delete m.fy; delete m.chk; } }
         const L = kids.map(n => { const r = n.getBoundingClientRect(), it = by[n.dataset.app || n.dataset.w || n.dataset.fo]; return { n, it, w: Math.round(r.width), h: Math.round(r.height), nx: r.left - G.ox, ny: r.top - G.oy, widget: !!n.dataset.w }; }).filter(o => o.w > 0 && o.it);
         if (!L.length) return;
-        const placed = []; let dirty = false;
+        const placed = []; let dirty = mig;
         const put = (o, q, save) => { o.x = Math.round(q.x); o.y = Math.round(q.y); placed.push({ x: o.x, y: o.y, w: o.w, h: o.h }); if (save) { o.it.fx = +(o.x / cw).toFixed(4); o.it.fy = o.y; delete o.it.chk; dirty = true; } };
         // 1) 已经记过位置的，原地不动（超出右边的拉回来）
         L.filter(o => o.it.fx != null && o.it.fy != null && !o.it.chk).forEach(o => put(o, { x: Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), y: Math.max(0, o.it.fy) }, false));
         // 2) 刚改过大小的：压到别的图标就挪到最近的空位
         L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk).forEach(o => put(o, nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.max(0, o.it.fy), o.w, o.h, cw), true));
         // 3) 没记过的：自然位置没被占就用自然位置，否则找最靠前的空位；然后记下来，以后别的图标动了也不会连带乱跑
-        L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h }; put(o, fFree(placed, q) ? q : firstSpot(placed, o.w, o.h, cw), true); });
+        L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h }; put(o, fFree(placed, q) ? q : ((!o.widget && gridSpot(placed, o.w, o.h, cw, CG, RG)) || firstSpot(placed, o.w, o.h, cw)), true); });
         if (dirty) saveHome(h);
         g.classList.add('free'); let bottom = 0;
         L.forEach(o => { const s = o.n.style; s.position = 'absolute'; s.left = (G.pl + o.x) + 'px'; s.top = (G.pt + o.y) + 'px'; s.width = o.w + 'px'; s.margin = '0'; if (o.widget) s.height = o.h + 'px'; bottom = Math.max(bottom, o.y + o.h); });
