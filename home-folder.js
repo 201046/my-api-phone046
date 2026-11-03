@@ -32,7 +32,7 @@
         const h0 = getHome(), f0 = find(h0, id); if (!f0) return;
         if (!(await uiConfirm('解散「' + (f0.name || '文件夹') + '」？里面的应用会回到桌面'))) return;
         const h = getHome(), f = find(h, id); if (!f) return; const i = h.items.indexOf(f);
-        h.items.splice(i, 1, ...f.apps.map((a, k) => (k === 0 && f.gr != null) ? { t: 'a', id: a, page: f.page || 0, gr: f.gr, gc: f.gc } : { t: 'a', id: a, page: f.page || 0 })); saveHome(h);
+        h.items.splice(i, 1, ...f.apps.map((a, k) => (k === 0 && (f.gr != null || f.fx != null)) ? { t: 'a', id: a, page: f.page || 0, gr: f.gr, gc: f.gc, fx: f.fx, fy: f.fy } : { t: 'a', id: a, page: f.page || 0 })); saveHome(h);
         const p = $('hmFolder'); if (p) p.classList.add('hidden'); try { renderHome(); } catch (e) { }
     }
     window.HOMEFOLDER = { open: open, dissolve: dissolve, close: close };

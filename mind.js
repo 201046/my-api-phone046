@@ -107,7 +107,7 @@
         if (end < 5) return [];
         const ind = c.memSync === false && scene, qg = grams(q), trig = TRIG.test(q), th = trig ? 3 : 6, hits = [];
         for (let i = Math.max(0, end - 4000); i < end; i++) {
-            const m = H[i]; if (!m || (m.role !== 'user' && m.role !== 'assistant') || m.recalled || m.thought) continue;
+            const m = H[i]; if (!m || (m.role !== 'user' && m.role !== 'assistant') || m.recalled || m.thought === true) continue;
             if (ind && !!m.off !== (scene === 'offline')) continue;
             const s = String(m.content || ''); if (s.length < 6 || s.length > 600 || /^\[/.test(s)) continue;
             const g = grams(s), n = inter(g, qg); if (n >= th) hits.push({ i: i, sc: n / Math.sqrt(g.size || 1) });

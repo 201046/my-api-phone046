@@ -1231,7 +1231,7 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】只发微信式的短消息，不要写场景、动作、神态描写，不要沿用之前线下叙述的文风。';
     if (char) { systemContent += (trustOn() ? TRUST_RULES : '') + timeTail(); try { if (window.langRule) systemContent += window.langRule(); } catch (e) { } }
     if (!off && opts.chat && window.XMoney) systemContent += XMoney.rule(id);   // TA 可以主动发转账 / 红包（v4.0）
-    if (!off && opts.chat && window.XThought && XThought.on()) systemContent += XThought.rule();   // 放在提示词最末尾，模型最不容易漏
+    if (!off && opts.chat && window.XThought && XThought.on()) systemContent += (XThought.recent ? XThought.recent(char) : '') + XThought.rule();   // 放在提示词最末尾，模型最不容易漏
     if (char) systemContent += off ? MODE_LOCK_OFF : MODE_LOCK_ON;   // 模式锁放在最末尾
     let msgs = [];
     if (useHistory && char) {
@@ -1328,7 +1328,8 @@ async function chatReply(charId, prompt, opts) {
     const split = getBool('chatSplit', true) && !isOffline(getChar(charId)), stream = getBool('chatStream', true), paced = replyPace() !== 'fast';
     const here = () => charId === currentChatCharId && !currentGroupId;
     // 线上聊天：去掉括号/星号动作描写；[语音:...] 单独成行
-    const segsOf = (t) => {
+    const segsOf = (t0) => { const r = segsOf0(t0); return (window.XThought && XThought.dropLeak) ? XThought.dropLeak(r, t0, charId) : r; };
+    const segsOf0 = (t) => {
         if (window.stripThink) t = stripThink(t);
         if (window.XThought) t = XThought.strip(t); // 心声标签不当正文显示
         if (window.XV37 && XV37.stripCnLeak) t = XV37.stripCnLeak(t); // 模型把中文思考过程写进正文时丢掉
@@ -3329,7 +3330,7 @@ function updateMoodUI() {
 function lastUserTs(c) { const h = c.chatHistory || []; for (let i = h.length - 1; i >= 0; i--) if (h[i].role === 'user' && h[i].ts) return h[i].ts; return c.lastChatTs || 0; }
 function agoText(ts) { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); if (m < 1) return '刚刚'; if (m < 60) return m + '分钟前'; if (m < 1440) return Math.round(m / 60) + '小时前'; return Math.round(m / 1440) + '天前'; }
 function logActivity(charId, type, text) { const chars = getChars(); const c = chars.find(x => x.id === charId); if (!c) return; c.activity = c.activity || []; c.activity.unshift({ type, text, ts: Date.now() }); c.activity = c.activity.slice(0, 30); saveChars(chars); }
-function recentActivityText(c) { return (c.activity || []).filter(a => Date.now() - a.ts < 72 * 36e5).slice(0, 9).map(a => '- ' + agoText(a.ts) + '：' + a.text).join('\n'); }   // 各个软件里发生的互动都写在这里，条数放宽，不然一忙就被挤掉
+function recentActivityText(c) { return (c.activity || []).filter(a => Date.now() - a.ts < (a.type === 'tk' ? 168 : 72) * 36e5).slice(0, 12).map(a => '- ' + agoText(a.ts) + '：' + a.text).join('\n'); }   // 各个软件里发生的互动都写在这里，条数放宽，不然一忙就被挤掉
 const TIME_RULE = '【时间规则】上面是设备的真实系统时间，一切以它为准。你没有钟表，只能依据它来感知时间；谈到早晚、饭点、睡觉、星期几、「今天/明天/昨天」时必须符合此刻真实时间。' +
     '时间会流逝：几分钟内的事才说「刚刚」；隔了几小时要说「下午/刚才」；隔夜要说「昨晚/今早」；隔了几天要说「好几天没找我了」；已经过去的时间不要说成还没到（例如已经是晚上，就不要说「等会儿吃午饭」）；做某件事需要的时间也要合理（刚说出门就不可能马上到）。' +
     '历史对话里用户消息开头括号里的时间是系统标注的真实发送时间，用来判断先后和间隔，你自己的回复里不要出现这种括号时间标注。' +
@@ -4214,7 +4215,7 @@ on('wbEntries', 'click', (e) => {
     const ed = e.target.closest('[data-editwb]');
     if (ed) {
         const i = Number(ed.getAttribute('data-editwb')), en = wbEntries[i]; if (!en) return; wbEditIdx = i;
-        $('wbEntryCat').value = en.cat || '设定'; $('wbEntryKey').value = en.key || ''; $('wbEntryText').value = en.text || ''; $('wbEntryKeys').value = en.keys || '';
+        $('wbEntryCat').value = en.cat || '设定'; $('wbEntryKey').value = en.key || ''; $('wbEntryText').value = en.text || ''; $('wbEntryKeys').value = en.keys || en.keys0 || '';
         $('wbEntryMode').value = entryMode(en); $('wbEntryScene').value = en.scene || 'both'; $('wbEntryPos').value = en.pos || 'system'; $('wbEntryDepth').value = String(entryDepth(en)); $('wbEntryPrio').value = String(entryPrio(en));
         $('wbAddEntryBtn').textContent = '保存修改'; $('wbCancelEditBtn').style.display = ''; $('wbEntryMode0').textContent = '正在修改：' + en.key; wbFormHint();
         $('wbEntryForm').scrollIntoView({ block: 'center' });
@@ -4227,10 +4228,11 @@ on('wbAddEntryBtn', 'click', () => {
     const k = ($('wbEntryKey') || {}).value || '', t = ($('wbEntryText') || {}).value || '', cat = ($('wbEntryCat') || {}).value || '设定';
     const mode = $('wbEntryMode').value, keys = ($('wbEntryKeys').value || '').trim();
     if (!k.trim() || !t.trim()) { uiAlert('词条名和内容都要填'); return; }
-    if (mode !== 'const' && !keys) { uiAlert(mode === 'regex' ? '请填写正则表达式' : '请填写触发词，或者把触发方式改成「常驻」'); return; }
+    if (mode !== 'const' && !keys) { uiAlert(mode === 'regex' ? '请先在下面的框里填好正则表达式，再点保存修改' : '触发词还是空的：请先在下面的「触发词」框里填关键词（用逗号隔开），再点保存修改；不想填的话就把触发方式改回「常驻」'); return; }
     if (mode === 'regex' && !entryRegex(keys)) { uiAlert('这个正则写得不对，请检查括号、斜杠等符号'); return; }
     const old = wbEditIdx >= 0 ? wbEntries[wbEditIdx] : null;
     const en = { key: k.trim(), text: t.trim(), keys: mode === 'const' ? '' : keys, cat: cat, mode: mode, scene: $('wbEntryScene').value, pos: $('wbEntryPos').value, depth: Math.max(1, Math.min(40, Math.round(+$('wbEntryDepth').value) || 4)), prio: isFinite(+$('wbEntryPrio').value) && $('wbEntryPrio').value !== '' ? +$('wbEntryPrio').value : 100, on: old ? old.on !== false : true };
+    if (old && old.keys0) en.keys0 = old.keys0;
     if (old) wbEntries[wbEditIdx] = en; else wbEntries.push(en);
     resetEntryForm(); renderWBEntries();
 });
@@ -4478,6 +4480,7 @@ function entriesFromJson(obj) {
         const ks = [].concat(e.keys || e.key || []).map(x => String(x).trim()).filter(Boolean);
         const title = String(e.comment || e.name || ks[0] || '词条').trim();
         const o = { key: title.slice(0, 30), text: content, keys: e.constant === true ? '' : ks.join(','), cat: '设定' };
+        if (e.constant === true && ks.length) o.keys0 = ks.join(',');   // 常驻条目原本带的触发词先留着：以后改成「关键词」时直接带出来
         o._len = content.replace(/[\s\p{P}\p{S}]/gu, '').length;   // 去掉空白和标点后的字数
         const rx = ks.length === 1 && /^\/(.+)\/[a-z]*$/i.exec(ks[0]);
         if (e.constant !== true && rx && entryRegex(rx[1])) { o.mode = 'regex'; o.keys = rx[1]; }
@@ -5292,10 +5295,10 @@ function homePickImage(cb, size) {
 }
 on('homeEditList', 'click', async (e) => {
     const b = e.target.closest('button[data-he]'); if (!b) return; const h = getHome(), i = +b.dataset.i, it = h.items[i], act = b.dataset.he; if (!it) return;
-    if (act === 'up' && i > 0) { h.items.forEach(x => { if ((x.page || 0) === (it.page || 0)) { delete x.gr; delete x.gc; } }); h.items.splice(i - 1, 0, h.items.splice(i, 1)[0]); }
-    else if (act === 'down' && i < h.items.length - 1) { h.items.forEach(x => { if ((x.page || 0) === (it.page || 0)) { delete x.gr; delete x.gc; } }); h.items.splice(i + 1, 0, h.items.splice(i, 1)[0]); }
+    if (act === 'up' && i > 0) { h.items.forEach(x => { if ((x.page || 0) === (it.page || 0)) { delete x.gr; delete x.gc; delete x.fx; delete x.fy; } }); h.items.splice(i - 1, 0, h.items.splice(i, 1)[0]); }
+    else if (act === 'down' && i < h.items.length - 1) { h.items.forEach(x => { if ((x.page || 0) === (it.page || 0)) { delete x.gr; delete x.gc; delete x.fx; delete x.fy; } }); h.items.splice(i + 1, 0, h.items.splice(i, 1)[0]); }
     else if (act === 'del') { if (!(await uiConfirm('删除这个小组件吗？'))) return; h.items.splice(i, 1); }
-    else if (act === 'size') { const Z = ['s', 'half', 'wide']; it.size = Z[(Z.indexOf(it.size) + 1) % 3]; }
+    else if (act === 'size') { const Z = ['s', 'half', 'wide']; it.size = Z[(Z.indexOf(it.size) + 1) % 3]; it.chk = 1; }
     else if (act === 'vis') { const k = h.hidden.indexOf(it.id); if (k >= 0) h.hidden.splice(k, 1); else h.hidden.push(it.id); }
     else if (act === 'dock') { const k = h.dock.indexOf(it.id); if (k >= 0) h.dock.splice(k, 1); else if (h.dock.length >= 4) { uiAlert('Dock 最多放 4 个'); return; } else h.dock.push(it.id); }
     else if (act === 'photo') { homePickImage((d) => { it.data.img = d; saveHome(h); renderHomeEdit(); renderHome(); }, 1000); return; }

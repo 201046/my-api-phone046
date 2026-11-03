@@ -10,8 +10,12 @@
     // ---------- 渲染包装 ----------
     window.renderHome = function () {
         if (dr && dr.on) return;
+        const g0 = $('desktopGrid'), st0 = g0 ? g0.scrollTop : 0;   // 重排时会先回到网格状态，滚动位置要记着，排完再放回去
         origRender();
+        if (g0) g0.classList.remove('free');   // 先回到网格状态，量出每个图标自然的位置
         try { applyPos(); } catch (e) { }
+        try { freeLayout(); } catch (e) { try { g0.classList.remove('free'); } catch (_) { } }
+        if (g0 && st0) g0.scrollTop = st0;
         if (desk.classList.contains('cream')) cream();
         dots();
         if (editing) decorate();
@@ -42,11 +46,11 @@
     }
     function addPage() { const h = getHome(); if (h.pages >= 6) { uiAlert('最多 6 页'); return; } h.pages++; saveHome(h); window.homePage = h.pages - 1; window.renderHome(); }
     function tidy() {   // 整理：清掉这一页手动摆的位置，图标按顺序自动靠前排好
-        uiConfirm('把这一页的图标自动靠前排好吗？（会清掉你手动摆的位置）').then(ok => { if (!ok) return; const h = getHome(), p = window.homePage || 0; h.items.forEach(i => { if ((i.page || 0) === p) { delete i.gr; delete i.gc; } }); saveHome(h); window.renderHome(); });
+        uiConfirm('把这一页的图标自动排整齐吗？（会清掉你手动摆的位置）').then(ok => { if (!ok) return; const h = getHome(), p = window.homePage || 0; h.items.forEach(i => { if ((i.page || 0) === p) { delete i.gr; delete i.gc; delete i.fx; delete i.fy; delete i.chk; } }); saveHome(h); window.renderHome(); });
     }
     function delPage() {
         const h = getHome(); if (h.pages <= 1) return; const p = window.homePage || 0;
-        uiConfirm('删除这一页吗？页面上的内容会移到前一页。').then(ok => { if (!ok) return; const hh = getHome(); hh.items.forEach(i => { if (i.page === p) { i.page = Math.max(0, p - 1); delete i.gr; delete i.gc; } else if (i.page > p) i.page--; }); hh.pages--; saveHome(hh); window.homePage = Math.max(0, p - 1); window.renderHome(); });
+        uiConfirm('删除这一页吗？页面上的内容会移到前一页。').then(ok => { if (!ok) return; const hh = getHome(); hh.items.forEach(i => { if (i.page === p) { i.page = Math.max(0, p - 1); delete i.gr; delete i.gc; delete i.fx; delete i.fy; } else if (i.page > p) i.page--; }); hh.pages--; saveHome(hh); window.homePage = Math.max(0, p - 1); window.renderHome(); });
     }
     // 左右滑动切页（非编辑模式）：手指跟着走，松手后超过一定距离就翻页
     (function () {
@@ -89,7 +93,7 @@
         let b = $('hmBar');
         if (!b) {
             b = document.createElement('div'); b.id = 'hmBar'; b.className = 'hm-bar hidden';
-            b.innerHTML = '<span>长按图标后拖到想放的格子· 叠到图标上合并成文件夹 · 拖到边缘换页</span><button id="hmAdd">＋组件</button><button id="hmDelPg">删本页</button><button id="hmTidy">整理</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
+            b.innerHTML = '<span>长按图标后可以拖到任意位置 · 叠到图标上合并成文件夹 · 拖到边缘换页</span><button id="hmAdd">＋组件</button><button id="hmDelPg">删本页</button><button id="hmTidy">整理</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
             desk.appendChild(b); $('hmDone').onclick = exit; $('hmDelPg').onclick = delPage; $('hmTidy').onclick = tidy; $('hmMore').onclick = () => { exit(); origOpenEdit(); }; $('hmAdd').onclick = () => { if (window.CW) window.CW.openAdd(); };
         }
         return b;
@@ -117,7 +121,7 @@
         if (fo0) { if (window.HOMEFOLDER) HOMEFOLDER.dissolve(fo0.dataset.fo); return; }
         const item = b.closest('[data-app],[data-w]'); if (!item) return;
         const id = item.dataset.app || item.dataset.w, h = getHome(), act = b.dataset.act, it = h.items.find(x => x.id === id);
-        if (act === 'size' && it) { const i = Z.indexOf(it.size || 'half'); it.size = Z[(i + 1) % 3]; }
+        if (act === 'size' && it) { const i = Z.indexOf(it.size || 'half'); it.size = Z[(i + 1) % 3]; it.chk = 1; }   // chk：大小变了，下次排版时如果压到别的图标就自动挪开
         else if (act === 'del') { uiConfirm('删除这个小组件吗？').then(ok => { if (!ok) return; const hh = getHome(); hh.items = hh.items.filter(x => x.id !== id); saveHome(hh); window.renderHome(); }); return; }
         else if (act === 'hide') { if (!h.hidden.includes(id)) h.hidden.push(id); }
         else if (act === 'undock') { h.dock = h.dock.filter(x => x !== id); }
@@ -138,14 +142,14 @@
         if (!x) return null; const dt = x.closest('.hm-dot'); if (dt) return { dot: +dt.dataset.pg }; const it = x.closest('[data-app],[data-w],[data-fo]');
         if (it && it !== dr.el) {
             if (dr.app && (it.dataset.app || it.dataset.fo) && !it.closest('#desktopDock')) { const r = (it.querySelector('.icon-bg') || it).getBoundingClientRect(); if (e.clientX > r.left + r.width * .2 && e.clientX < r.right - r.width * .2 && e.clientY > r.top + r.height * .2 && e.clientY < r.bottom - r.height * .2) return { el: it, merge: true }; }
-            if (!it.closest('#desktopDock')) { const gi = slotGrid(e); if (gi.cell) return gi; }
+            if (!it.closest('#desktopDock')) { if (isFree()) return { free: true }; const gi = slotGrid(e); if (gi.cell) return gi; }
             return { el: it };
         }
         if (x.closest('#desktopDock')) return slotDock(e);
-        if (x.closest('#desktopGrid')) return slotGrid(e);
+        if (x.closest('#desktopGrid')) return isFree() ? { free: true } : slotGrid(e);
         // 落在桌面左右的留白 / 格子与页点之间的空隙：只要在网格的高度范围内，一样当作放在桌面空白处
         const g = $('desktopGrid').getBoundingClientRect();
-        if (e.clientY >= g.top && e.clientY <= g.bottom && !x.closest('#hmBar,#hmDots,.hm-dots,#hmFolder')) return slotGrid(e);
+        if (e.clientY >= g.top && e.clientY <= g.bottom && !x.closest('#hmBar,#hmDots,.hm-dots,#hmFolder')) return isFree() ? { free: true } : slotGrid(e);
         return null;
     }
     /*PURE-START*/
@@ -284,7 +288,7 @@
     }
     function flip(dir, e) {
         const h = getHome(), cp = window.homePage || 0; let np = cp + dir; if (np >= h.pages && h.pages < 6 && dir > 0) { h.pages++; } np = Math.max(0, Math.min(h.pages - 1, np)); if (np === cp) return;
-        const it = h.items.find(x => x.id === dr.id); if (!it) return; it.page = np; delete it.gr; delete it.gc; if (dr.dock) h.dock = h.dock.filter(x => x !== dr.id); saveHome(h); window.homePage = np;
+        const it = h.items.find(x => x.id === dr.id); if (!it) return; it.page = np; delete it.gr; delete it.gc; delete it.fx; delete it.fy; if (dr.dock) h.dock = h.dock.filter(x => x !== dr.id); saveHome(h); window.homePage = np;
         const keep = dr; dr = null; window.renderHome();
         const el = desk.querySelector('[data-app="' + keep.id + '"],[data-w="' + keep.id + '"],[data-fo="' + keep.id + '"]'); if (!el) return;
         const rc = el.getBoundingClientRect(); dr = { el, id: keep.id, app: keep.app, fo: keep.fo, dock: false, sx: rc.left + rc.width / 2, sy: rc.top + rc.height / 2, on: true, held: true, pid: keep.pid, st0: $('desktopGrid').scrollTop };
@@ -295,7 +299,7 @@
         clearTimeout(edgeT); edgeDir = 0; stopScroll();
         if (!dr) return; const d = dr, t = d.on ? aim(e) : null; mark(null); clearTimeout(d.t); d.el.classList.remove('hm-hold');
         if (!d.on) { dr = null; return; }
-        d.el.classList.remove('hm-drag'); d.el.style.transform = ''; dr = null; dragEndAt = Date.now(); commit(d, t);
+        d.rect = d.el.getBoundingClientRect(); d.el.classList.remove('hm-drag'); d.el.style.transform = ''; dr = null; dragEndAt = Date.now(); commit(d, t);
     }
     desk.addEventListener('pointerup', finish); desk.addEventListener('touchmove', (e) => { if (dr && dr.held && e.cancelable) e.preventDefault(); }, { passive: false });
     desk.addEventListener('pointercancel', () => { stopScroll(); if (dr) { clearTimeout(dr.t); dr.el.classList.remove('hm-hold'); dr.el.classList.remove('hm-drag'); dr.el.style.transform = ''; dr = null; mark(null); } });
@@ -304,7 +308,7 @@
         h.items = h.items.filter(x => !(x.t === 'a' && x.id === d.id)); h.dock = h.dock.filter(x => x !== d.id); h.hidden = h.hidden.filter(x => x !== d.id);
         if (isFo) { const f = h.items.find(x => x.id === tid && x.t === 'f'); if (f && f.apps.indexOf(d.id) < 0) { if (f.apps.length >= 12) { uiAlert('文件夹最多放 12 个应用'); return; } f.apps.push(d.id); } saveHome(h); window.renderHome(); uiAlert('已放进「' + ((f && f.name) || '文件夹') + '」', 1200); return; }
         const i = h.items.findIndex(x => x.t === 'a' && x.id === tid); if (i < 0) { saveHome(h); window.renderHome(); return; }
-        const f = { t: 'f', id: 'fo' + Date.now().toString(36), name: '文件夹', apps: [tid, d.id], page: h.items[i].page || pg, gr: h.items[i].gr, gc: h.items[i].gc };
+        const f = { t: 'f', id: 'fo' + Date.now().toString(36), name: '文件夹', apps: [tid, d.id], page: h.items[i].page || pg, gr: h.items[i].gr, gc: h.items[i].gc, fx: h.items[i].fx, fy: h.items[i].fy };
         h.items[i] = f; saveHome(h); window.renderHome();
         uiPrompt('给文件夹起个名字', '文件夹', { placeholder: '例如：我们的小日子' }).then(v => { const hh = getHome(), ff = hh.items.find(x => x.id === f.id); if (ff && v && v.trim()) { ff.name = v.trim().slice(0, 8); saveHome(hh); window.renderHome(); } });
     }
@@ -326,7 +330,7 @@
             const origTo = to >= from ? to + 1 : to; h.items.splice(from < origTo ? to + 1 : to, 0, item);
         };
         if (t && t.merge && t.el && d.app) { mergeInto(h, d, t); return; }
-        if (t && t.dot != null) { const it = h.items.find(x => x.id === d.id); if (it) { it.page = t.dot; delete it.gr; delete it.gc; if (d.dock) h.dock = h.dock.filter(x => x !== d.id); } window.homePage = t.dot; }
+        if (t && t.dot != null) { const it = h.items.find(x => x.id === d.id); if (it) { it.page = t.dot; delete it.gr; delete it.gc; delete it.fx; delete it.fy; if (d.dock) h.dock = h.dock.filter(x => x !== d.id); } window.homePage = t.dot; }
         else if (t && t.el) {
             const tid = t.el.dataset.app || t.el.dataset.w || t.el.dataset.fo, tDock = !!t.el.closest('#desktopDock');
             if (d.dock && tDock) { const f = h.dock.indexOf(d.id); h.dock.splice(f, 1); h.dock.splice(h.dock.indexOf(tid), 0, d.id); }
@@ -338,6 +342,10 @@
             if (!d.app) uiAlert(d.fo ? '文件夹不能放进 Dock' : '组件不能放进 Dock');
             else if (d.dock) { h.dock = h.dock.filter(x => x !== d.id); h.dock.splice(Math.min(t.idx, h.dock.length), 0, d.id); }
             else if (h.dock.length >= 4) uiAlert('Dock 最多放 4 个'); else h.dock.splice(Math.min(t.idx, h.dock.length), 0, d.id);
+        } else if (t && t.free) {   // 自由摆放：松手的地方就是它的位置（不吸附格子）
+            if (d.dock) h.dock = h.dock.filter(x => x !== d.id);
+            const cur = h.items.find(x => x.id === d.id), P = freeDrop(d);
+            if (cur && P) { cur.page = pg; cur.fx = P.fx; cur.fy = P.fy; delete cur.gr; delete cur.gc; delete cur.chk; }
         } else if (t && t.grid) {   // 落在桌面上：有格子信息就按格子放，没有（读不到布局）就退回「按顺序插」
             if (d.dock) h.dock = h.dock.filter(x => x !== d.id);
             if (t.cell && occ) { placeCell(occ, { id: d.id, w: t.cell.w, origin: d.origin }, t.cell.r, t.cell.c).forEach(o => setPos(o.id, o.r, o.c)); const cur = h.items.find(x => x.id === d.id); if (cur) cur.page = pg; }
@@ -345,5 +353,77 @@
         }
         saveHome(h); window.renderHome();
     }
+    // ===== 自由摆放：图标 / 组件不再吸附格子，想放哪就放哪 =====
+    // 每个图标记 fx（左边缘占桌面内容宽度的比例）和 fy（离内容顶部的像素），所以换屏幕宽度也不会跑偏。
+    // 没记位置的（新装的应用 / 新加的组件 / 刚整理过）：先看自然排的位置有没有被占，没被占就放那里，被占了就找最靠前的空位。
+    const isFree = () => { const g = $('desktopGrid'); return !!(g && g.classList.contains('free')); };
+    const FPAD = 4;   // 判断「压住」时每边让出的缓冲（图标框比图标本身宽一点）
+    const fHit = (a, b) => a.x + FPAD < b.x + b.w - FPAD && b.x + FPAD < a.x + a.w - FPAD && a.y + FPAD < b.y + b.h - FPAD && b.y + FPAD < a.y + a.h - FPAD;
+    const fFree = (rs, q) => !rs.some(o => fHit(q, o));
+    /*PURE3-START*/
+    // 在 rs（已占的矩形）之外，找离 (x,y) 最近的、放得下 w×h 的位置；cw 是内容宽度
+    function nearSpot(rs, x, y, w, h, cw) {
+        const cx = (v) => Math.max(0, Math.min(cw - w, v)), cy = (v) => Math.max(0, v);
+        const q0 = { x: cx(x), y: cy(y), w: w, h: h }; if (fFree(rs, q0)) return q0;
+        for (let R = 8; R <= 640; R += 8) {
+            let best = null, bd = 1e9;
+            const tryAt = (dx, dy) => { const q = { x: cx(x + dx), y: cy(y + dy), w: w, h: h }, d = Math.hypot(q.x - x, q.y - y); if (d < bd && fFree(rs, q)) { best = q; bd = d; } };
+            for (let k = -R; k <= R; k += 8) { tryAt(k, -R); tryAt(k, R); if (k > -R && k < R) { tryAt(-R, k); tryAt(R, k); } }
+            if (best) return best;
+        }
+        return { x: cx(x), y: Math.max.apply(null, [0].concat(rs.map(o => o.y + o.h))) + 8, w: w, h: h };
+    }
+    // 从最上面一行开始，从左到右找第一个放得下的空位
+    function firstSpot(rs, w, h, cw) {
+        const bottom = Math.max.apply(null, [0].concat(rs.map(o => o.y + o.h)));
+        for (let y = 0; y <= bottom + 8; y += 8) for (let x = 0; x <= cw - w; x += 8) { const q = { x: x, y: y, w: w, h: h }; if (fFree(rs, q)) return q; }
+        return { x: 0, y: bottom + 8, w: w, h: h };
+    }
+    /*PURE3-END*/
+    function freeGeo() {   // 桌面内容区的原点（已减掉滚动量）和宽度
+        const g = $('desktopGrid'); if (!g) return null; const r = g.getBoundingClientRect(); if (!r.width) return null;
+        const cs = getComputedStyle(g), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, pt = parseFloat(cs.paddingTop) || 0;
+        return { g, pl, pt, cw: Math.max(1, g.clientWidth - pl - pr), ox: r.left + g.clientLeft + pl, oy: r.top + g.clientTop + pt - g.scrollTop };
+    }
+    const FKIDS = '[data-app],[data-w],[data-fo]';
+    function freeLayout() {
+        const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden')) return;
+        g.classList.remove('free'); Array.from(g.querySelectorAll('.hm-fsp')).forEach(n => n.remove());
+        const kids = Array.from(g.children).filter(n => n.matches && n.matches(FKIDS)); if (!kids.length) return;
+        kids.forEach(n => { n.style.position = ''; n.style.left = n.style.top = n.style.width = n.style.height = ''; if (!n.dataset.w) n.style.alignSelf = 'start'; });
+        const G = freeGeo(); if (!G) return; const cw = G.cw;
+        const pg = window.homePage || 0, h = getHome(), by = {}; h.items.forEach(i => { if ((i.page || 0) === pg) by[i.id] = i; });
+        const L = kids.map(n => { const r = n.getBoundingClientRect(), it = by[n.dataset.app || n.dataset.w || n.dataset.fo]; return { n, it, w: Math.round(r.width), h: Math.round(r.height), nx: r.left - G.ox, ny: r.top - G.oy, widget: !!n.dataset.w }; }).filter(o => o.w > 0 && o.it);
+        if (!L.length) return;
+        const placed = []; let dirty = false;
+        const put = (o, q, save) => { o.x = Math.round(q.x); o.y = Math.round(q.y); placed.push({ x: o.x, y: o.y, w: o.w, h: o.h }); if (save) { o.it.fx = +(o.x / cw).toFixed(4); o.it.fy = o.y; delete o.it.chk; dirty = true; } };
+        // 1) 已经记过位置的，原地不动（超出右边的拉回来）
+        L.filter(o => o.it.fx != null && o.it.fy != null && !o.it.chk).forEach(o => put(o, { x: Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), y: Math.max(0, o.it.fy) }, false));
+        // 2) 刚改过大小的：压到别的图标就挪到最近的空位
+        L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk).forEach(o => put(o, nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.max(0, o.it.fy), o.w, o.h, cw), true));
+        // 3) 没记过的：自然位置没被占就用自然位置，否则找最靠前的空位；然后记下来，以后别的图标动了也不会连带乱跑
+        L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h }; put(o, fFree(placed, q) ? q : firstSpot(placed, o.w, o.h, cw), true); });
+        if (dirty) saveHome(h);
+        g.classList.add('free'); let bottom = 0;
+        L.forEach(o => { const s = o.n.style; s.position = 'absolute'; s.left = (G.pl + o.x) + 'px'; s.top = (G.pt + o.y) + 'px'; s.width = o.w + 'px'; s.margin = '0'; if (o.widget) s.height = o.h + 'px'; bottom = Math.max(bottom, o.y + o.h); });
+        const sp = document.createElement('i'); sp.className = 'hm-fsp'; sp.style.height = Math.ceil(bottom + 8) + 'px'; g.appendChild(sp);
+    }
+    function freeRects(excl) {   // 本页其他图标现在的矩形（桌面内容坐标）
+        const G = freeGeo(); if (!G) return []; const out = [];
+        Array.from(G.g.children).forEach(n => { if (n === excl || !n.matches || !n.matches(FKIDS)) return; const r = n.getBoundingClientRect(); if (r.width) out.push({ x: r.left - G.ox, y: r.top - G.oy, w: r.width, h: r.height }); });
+        return out;
+    }
+    function freeDrop(d) {   // 松手：按图标现在的中心点算出新位置，压到别人就挪到最近的空位
+        const G = freeGeo(), R = d.rect; if (!G || !R) return null; const cw = G.cw;
+        let w = Math.round(d.el.offsetWidth || R.width), h = Math.round(d.el.offsetHeight || R.height);
+        if (d.dock) { const a = G.g.querySelector('.app-icon'); w = a ? Math.round(a.offsetWidth) : Math.round((cw - 36) / 4); h = a ? Math.round(a.offsetHeight) : 84; }
+        const cx = R.left + R.width / 2, cy = R.top + Math.min(R.height, h * 1.07) / 2;
+        const q = nearSpot(freeRects(d.dock ? null : d.el), cx - G.ox - w / 2, cy - G.oy - h / 2, w, h, cw);
+        return { fx: +(q.x / cw).toFixed(4), fy: Math.round(q.y) };
+    }
+    // 从别的应用回到桌面 / 旋转屏幕：桌面刚显示出来时才能量得到尺寸，所以这时候再排一次
+    let wasHid = desk.classList.contains('hidden');
+    new MutationObserver(() => { const hid = desk.classList.contains('hidden'); if (wasHid && !hid && !isFree() && !(dr && dr.on)) window.renderHome(); wasHid = hid; }).observe(desk, { attributes: true, attributeFilter: ['class'] });
+    let rzT = 0; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!(dr && dr.on)) window.renderHome(); }, 200); });
     window.renderHome();
 })();

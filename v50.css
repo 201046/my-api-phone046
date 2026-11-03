@@ -74,3 +74,12 @@
 #desktop .desktop-grid { grid-auto-rows: minmax(var(--hm-row, 80px), min-content); }
 /* 落点：格子虚线框 */
 #desktop > .hm-ins.box { width: auto; box-sizing: border-box; border: 2px dashed rgba(255, 140, 175, .95); background: rgba(255, 255, 255, .22); border-radius: 20px; box-shadow: none; }
+
+/* ===== 桌面自由摆放（v54）：图标 / 组件不再吸附网格，位置由 home.js 用 left/top 写在行内 ===== */
+#desktop .desktop-grid.free { display: block; position: relative; }
+#desktop .desktop-grid.free > [data-app], #desktop .desktop-grid.free > [data-w], #desktop .desktop-grid.free > [data-fo] { position: absolute; margin: 0; }
+#desktop .desktop-grid .hm-fsp { display: block; width: 1px; pointer-events: none; visibility: hidden; }
+
+/* 桌面上长按不再选中文字 / 弹出系统「拷贝 搜一搜 翻译」菜单 */
+#desktop, #desktop * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#desktop input, #desktop textarea { -webkit-user-select: text; user-select: text; }

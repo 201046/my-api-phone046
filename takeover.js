@@ -231,7 +231,9 @@
         let ts2 = 0; if (reply) { ts2 = Date.now(); pushHistory(t.id, { role: 'assistant', content: reply, ts: ts2, noMem: true, noBanner: C.imp.tell !== 'tell' }); }
         try { if (typeof chatRoomOpen === 'function' && chatRoomOpen() && currentChatCharId === t.id && !currentGroupId) renderChatMessages(); } catch (e) {}
         // 对方（被发消息的那个人）：从 TA 的角度，就是我发来一句话、TA 回了一句
-        remember(t.id, '我给你发来「' + clip(text, 50) + '」，你' + (reply ? '回了「' + clip(reply, 50) + '」' : '还没来得及回'), { fact: false, tag: tag });
+        remember(t.id, '我给你发来「' + clip(text, 36) + '」，你' + (reply ? '回了「' + clip(reply, 36) + '」' : '还没来得及回') + '（我若说没发过，你会很疑惑、想弄清楚）', { fact: false, tag: tag });
+        // 善后①：对方不知道这条是冒充的。我发完就没下文，对方过一阵会纳闷，主动来问（下面 processPend 处理；我中途自己去聊了就不再问）
+        if (Math.random() < .8) dd((o) => { o.pend.push({ at: Date.now() + rnd(25, 100) * MIN, charId: t.id, kind: 'impAsk', actor: actorId, ts1: ts1, text: text, reply: reply, mem: '' }); });
         // 冒充的人：事后的话要在知道对方真的怎么回之后再说，这样不会和实际发生的事对不上
         let after = '';
         if (C.imp.tell === 'tell' || C.imp.tell === 'confess') {
@@ -251,7 +253,7 @@
         // 记忆跟着改：对方的「收到过这条」整段忘掉；冒充的人记下「被我撤回了」
         forgetTag(l.to, 'imp' + l.ts1); forgetTag(l.actor, 'imp' + l.ts1);
         remember(l.actor, '你冒充我给' + nameOf(l.to) + '发「' + clip(l.text, 40) + '」的事，被我发现并撤回了', { fact: true, imp: 2 });
-        dd((o) => { if (o.log[i]) o.log[i].undone = true; }); try { renderChatList(); } catch (e) {} uiAlert('已撤回，聊天记录里不会再有这条了', 2000); render();
+        dd((o) => { if (o.log[i]) o.log[i].undone = true; o.pend = o.pend.filter((p) => !(p.kind === 'impAsk' && p.ts1 === l.ts1)); }); try { renderChatList(); } catch (e) {} uiAlert('已撤回，聊天记录里不会再有这条了', 2000); render();
     }
 
     // ---------- ③ 上锁 ----------
@@ -298,6 +300,7 @@
         const cs = getChars(); cs.push(ch); saveChars(cs);
         dd((o) => { const x = o.ghosts.find((v) => v.id === id); if (x) { x.st = 'accepted'; x.gid = cid; x.at = now; x.revealed = !!g.spoil; } });
         remember(g.charId, '我通过了你小号「' + g.nick + '」的好友申请，现在可以在微信里和你（小号）聊天了' + (g.spoil ? '（我知道这是你）' : '（我不知道是你）'), { fact: true, imp: 2 });
+        dd((o) => { o.pend.push({ at: Date.now() + rnd(1, 6) * MIN, charId: cid, kind: 'ghostHi', since: now }); });
         try { renderChatList(); renderContacts(); renderAllPickers(); } catch (e) {}
         pokeBadge();
         return cid;
@@ -305,7 +308,7 @@
     function ignoreGhost(id) {
         const g = ghostById(id); if (!g) return;
         dd((o) => { const x = o.ghosts.find((v) => v.id === id); if (x) x.st = 'ignored'; });
-        remember(g.charId, '我没理你小号「' + g.nick + '」的好友申请', { fact: false });
+        remember(g.charId, '你小号「' + g.nick + '」发出的好友申请，我没通过（' + (g.spoil ? '我知道是你' : '我不知道是你') + '）', { fact: true, imp: 2 });
         pokeBadge();
     }
     // 揭穿：我认出来了（caught）/ TA 自己忍不住了（self）
@@ -327,7 +330,10 @@
     async function guessGhost(cid, guessId) {
         const ch = getChar(cid); if (!ch || !ch.ghostOf || ch.revealed) return null;
         if (guessId === ch.ghostOf) { await revealGhost(cid, 'caught'); return true; }
-        pushHistory(cid, { role: 'assistant', content: pick(['哈哈，你认错人了吧？', '谁呀？我就是我呀。', '你把我当成谁了？']) });
+        const gn = nameOf(guessId); let deny = '';
+        if (API_KEY) { try { deny = oneLine(await withTimeout(callPersona(cid, timeContext() + '\n我在微信里怀疑你其实是「' + gn + '」。你现在用的是小号，身份还没被揭穿：请按你的人设自然地反应（装傻、反问、觉得好笑、有点心虚都行，但不要承认），口语40字内。只输出这句话。', 1.0), 60000)); } catch (e) {} }
+        pushHistory(cid, { role: 'assistant', content: deny || pick(['哈哈，你认错人了吧？', '谁呀？我就是我呀。', '你把我当成谁了？']) });
+        remember(ch.ghostOf, '我怀疑你的小号「' + ch.name + '」是「' + gn + '」（猜错了，我还没认出是你），你' + (deny ? '回了「' + clip(deny, 30) + '」' : '否认了'), { fact: true, imp: 2 });
         try { if (typeof chatRoomOpen === 'function' && chatRoomOpen() && currentChatCharId === cid) renderChatMessages(); } catch (e) {}
         return false;
     }
@@ -350,6 +356,28 @@
     function pendingGhosts() { return dat().ghosts.filter((g) => g.st === 'pending' && getChar(g.charId)); }
     window.TK = { pending: pendingGhosts, all: () => dat().ghosts.filter((g) => getChar(g.charId)), accept: acceptGhost, ignore: ignoreGhost, reveal: revealGhost, guess: guessGhost, remember: remember, openSettings: () => window.openTk('main') };
 
+    // ---------- 善后 ----------
+    // 被冒充发了消息的那位：过一阵没等到下文，像真人一样主动来问我；问了之后，冒充的人也会知道「对方来问了」
+    async function doImpAsk(p) {
+        const t = getChar(p.charId), a = getChar(p.actor); if (!t) return;
+        if (Date.now() - p.at > 12 * HOUR) return;   // 隔太久才冒出来就不自然了
+        const L = dat().log.find((l) => l.k === 'imp' && l.ts1 === p.ts1); if (L && L.undone) return;
+        if ((t.chatHistory || []).some((m) => m.role === 'user' && !m.ghost && !m.noMem && (m.ts || 0) > p.ts1)) return;   // 我自己后来去聊过了，已经接上了
+        const line = oneLine(await withTimeout(callPersona(t.id, timeContext() + '\n不久前你收到我发来的「' + clip(p.text, 50) + '」' + (p.reply ? '，你回了「' + clip(p.reply, 50) + '」' : '，你还没来得及回') + '。之后我就一直没出声。\n你并不知道那条其实不是我发的。请你像真人一样主动给我发一句：可能是纳闷（刚才怎么突然那么说）、关心（是不是有什么事）或接着追问，按你的人设和我们的关系，别刻意，口语40字内。只输出这句话。', 1.0), 60000));
+        if (!line) return;
+        say2chat(t.id, line);
+        remember(t.id, '之前我发来「' + clip(p.text, 30) + '」后没了下文，你过了一阵主动问我：「' + clip(line, 40) + '」', { fact: false, tag: 'imp' + p.ts1 });
+        dd((o) => { const l = o.log.find((x) => x.k === 'imp' && x.ts1 === p.ts1); if (l) l.follow = line; });
+        if (a) remember(a.id, '你冒充我给' + t.name + '发的那条，' + t.name + ' 后来主动来问我了：「' + clip(line, 40) + '」（我可能已经发现了）', { fact: true, imp: 2, tag: 'imp' + p.ts1 });
+    }
+    // 小号被通过之后：像真人一样先打个招呼，不干等着
+    async function doGhostHi(p) {
+        const g = getChar(p.charId); if (!g) return;
+        if ((g.chatHistory || []).some((m) => m.role === 'user' && (m.ts || 0) > p.since)) return;
+        const r = oneLine(await withTimeout(callPersona(g.id, timeContext() + '\n我刚刚通过了你的好友申请。请你按小号当前的身份，自然地先开口打个招呼，像刚被通过好友的人，口语30字内。只输出这句话。', 1.0), 60000));
+        if (r) say2chat(g.id, r);
+    }
+
     // ---------- 自动触发 ----------
     async function processPend() {
         const o = dat(), now = Date.now(), due = o.pend.filter((p) => p.at <= now); if (!due.length) return;
@@ -357,7 +385,9 @@
         for (const p of due) {
             try {
                 if (!getChar(p.charId)) continue;
-                if (p.kind === 'say' && p.text) { say2chat(p.charId, p.text); if (p.mem) remember(p.charId, p.mem, { fact: false }); }
+                if (p.kind === 'impAsk' && API_KEY) await doImpAsk(p);
+                else if (p.kind === 'ghostHi' && API_KEY) await doGhostHi(p);
+                else if (p.kind === 'say' && p.text) { say2chat(p.charId, p.text); if (p.mem) remember(p.charId, p.mem, { fact: false }); }
                 else if (p.kind === 'sulk' && API_KEY) { const r = oneLine(await callPersona(p.charId, '我刚刚强行把你锁住的「' + (p.app || '软件') + '」解开了。请你按人设有点小别扭地说一句，口语40字内，别真的生气。只输出这句话。', 1.0)); if (r) { say2chat(p.charId, r); remember(p.charId, '我强行解开了你锁的「' + (p.app || '软件') + '」，你别扭地说了「' + clip(r, 40) + '」', { fact: false }); } }
             } catch (e) {}
         }
@@ -434,7 +464,7 @@
         body.innerHTML = '<button class="btn-secondary" data-go="main" style="margin-bottom:10px">‹ 回到面板</button>' + (L.length ? L.map((l, i) => {
             const a = getChar(l.actor), nm = a ? a.name : 'TA'; let t = '';
             if (l.k === 'peek') t = '偷看了你的 ' + (l.saw || []).join('、') + (l.act ? '（' + esc(l.act) + '）' : '') + '<p>' + (l.notify === 'banner' ? '' : 'TA 心里想说：') + esc(l.say || '') + '</p>';
-            else if (l.k === 'imp') { const to = getChar(l.to); t = '冒充你对 ' + esc(to ? to.name : '某人') + ' 说：<p>“' + esc(l.text) + '”' + (l.reply ? '<br>对方回：“' + esc(l.reply) + '”' : '') + '</p>' + (l.undone ? '<small>已撤回</small>' : '<div class="tk-lb"><button class="btn-small" data-undo="' + i + '">撤回</button>' + (to ? '<button class="btn-small" data-chat="' + esc(to.id) + '">去聊天解释</button>' : '') + '</div>'); }
+            else if (l.k === 'imp') { const to = getChar(l.to); t = '冒充你对 ' + esc(to ? to.name : '某人') + ' 说：<p>“' + esc(l.text) + '”' + (l.reply ? '<br>对方回：“' + esc(l.reply) + '”' : '') + (l.follow ? '<br>后来 ' + esc(to ? to.name : '对方') + ' 又主动问你：“' + esc(l.follow) + '”' : '') + '</p>' + (l.undone ? '<small>已撤回</small>' : '<div class="tk-lb"><button class="btn-small" data-undo="' + i + '">撤回</button>' + (to ? '<button class="btn-small" data-chat="' + esc(to.id) + '">去聊天解释</button>' : '') + '</div>'); }
             else if (l.k === 'lock') t = '把你的「' + esc(l.app) + '」锁了 ' + l.min + ' 分钟<p>理由：' + esc(l.why || '') + '</p>';
             else if (l.k === 'ghost') { const gr = dat().ghosts.find((x) => x.id === l.gid), st = !gr ? '已删除' : gr.st === 'pending' ? '待处理' : gr.st === 'ignored' ? '已忽略' : '已通过'; t = '开了小号「' + esc(l.nick) + '」来加你<p>验证消息：' + esc(l.hello) + '（' + st + '）</p>' + (gr && gr.st === 'pending' ? '<div class="tk-lb"><button class="btn-small" data-go="friends">去处理</button></div>' : gr && gr.gid && getChar(gr.gid) ? '<div class="tk-lb"><button class="btn-small" data-chat="' + esc(gr.gid) + '">去聊天</button></div>' : ''); }
             return '<div class="sw-log"><small>' + fmtTs(l.ts) + ' · ' + FEAT_NAME[l.k] + '</small><b>' + esc(nm) + ' ' + t.split('<p>')[0] + '</b>' + (t.indexOf('<p>') >= 0 ? '<p>' + t.split('<p>').slice(1).join('<p>') : '') + '</div>';

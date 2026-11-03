@@ -26,7 +26,41 @@
         return String(last).trim().slice(0, 300);
     }
     function rule() {
-        return '\n\n【心声（必须执行，优先级和上面的线上格式同级）】你每一次回复，无论回了几条、多短，最后都要另起一行，写一句你此刻没说出口的真实想法，格式严格是 [心声:……]（半角方括号，第一人称，一两句话，40字以内，可以和嘴上说的不一样，符合你的性格）。这一行是系统要读取的标签，不算旁白、不算动作描写，不会显示在聊天气泡里，所以一定要写。正文里不要提到「心声」两个字。\n示例：\n（正文第一条）\n（正文第二条）\n[心声:其实有点想你，但不好意思说]';
+        return '\n\n【心声（必须执行，优先级和上面的线上格式同级）】你每一次回复，无论回了几条、多短，最后都要另起一行，写一句你此刻没说出口的真实想法，格式严格是 [心声:……]（半角方括号，第一人称，一两句话，40字以内，可以和嘴上说的不一样，符合你的性格）。这一行是系统要读取的标签，不算旁白、不算动作描写，不会显示在聊天气泡里，所以一定要写。正文里不要提到「心声」两个字。\n【说出口的话 和 心里想的话，必须分开】正文的每一条消息都是直接发给我看的，称呼我只能用「你」（保持你自己的说话习惯）；凡是自言自语、琢磨我、用「她/他」指我、带「难道/不对/该不会」这类自己嘀咕的句子，只能写进 [心声:…]，绝对不能单独做成一条消息发出来。心声要写正文里没说的东西（真实情绪、顾虑、打算），不要把上面已经说过的话换个说法再重复一遍。\n示例：\n（正文第一条）\n（正文第二条）\n[心声:其实有点想你，但不好意思说]';
+    }
+    // 模型有时会把心声写成正文最后一条（没带标签）：认出来，挪进心声，不当消息发出去
+    const SECOND = /[你您妳泥]/, THIRD_ANY = /[她他]/;
+    const RECENT = new Map();
+    function userPron(cid) { try { const p = (typeof myGenderInfo === 'function' ? myGenderInfo(cid && typeof getChar === 'function' ? getChar(cid) : null) : {}).p; return p === '她' || p === '他' ? p : ''; } catch (e) { return ''; } }
+    function looksInner(t, cid) {
+        t = String(t || '').trim(); if (t.length < 6 || t.length > 90 || /^[\[［【]/.test(t)) return false;
+        if (SECOND.test(t)) return false;
+        const p = userPron(cid), hasHer = p ? t.indexOf(p) >= 0 : THIRD_ANY.test(t);
+        if (!hasHer) return false;
+        return /^(不对|奇怪|难道|该不会|完了|糟了|等等|她怎么|他怎么|她是不是|他是不是|她到底|他到底)/.test(t) || /(难道|该不会|是不是发现|是不是看出|怎么这么(?:笃定|确定)|心里|暗想|嘀咕)/.test(t);
+    }
+    function dropLeak(segs, raw, cid) {
+        try {
+            if (!on() || !Array.isArray(segs) || segs.length < 2) return segs;
+            const last = segs[segs.length - 1];
+            if (typeof last !== 'string' || !looksInner(last, cid)) return segs;
+            RECENT.set(String(raw), last.trim()); if (RECENT.size > 6) RECENT.delete(RECENT.keys().next().value);
+            return segs.slice(0, -1);
+        } catch (e) { return segs; }
+    }
+    function leakOf(raw) { return RECENT.get(String(raw)) || ''; }
+    // 最近两条没说出口的话：下一轮悄悄带给 TA（只当心情的延续，不当已经说过的话）
+    function recent(c) {
+        try {
+            if (!on() || !c || !c.chatHistory) return '';
+            const now = Date.now(), out = [];
+            for (let i = c.chatHistory.length - 1; i >= 0 && out.length < 2; i--) {
+                const m = c.chatHistory[i]; if (!m || m.role !== 'assistant' || typeof m.thought !== 'string' || !m.thought) continue;
+                if (now - (m.ts || 0) > 12 * 36e5) break; out.push(m.thought.slice(0, 80));
+            }
+            if (!out.length) return '';
+            return '\n\n【你心里刚才想的（只有你自己知道：我看不到、也没听见。别当成已经对我说过的话，也不要照念，只让它影响你此刻的心情和态度）】\n' + out.reverse().map((x) => '- ' + x).join('\n');
+        } catch (e) { return ''; }
     }
 
     // ---------- 线条图标：心 + 飘起来的两个小圆点（一直是描边，不填色） ----------
@@ -139,7 +173,7 @@
     }
     function attach(charId, raw) {
         if (!on()) return;
-        const th = pick(raw); if (!th) { if (cfg().fill) fill(charId); return; }
+        const th = pick(raw) || leakOf(raw); if (!th) { if (cfg().fill) fill(charId); return; }
         try {
             const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c || !c.chatHistory) return;
             let i = c.chatHistory.length - 1; while (i >= 0 && c.chatHistory[i].role !== 'assistant') i--;
@@ -147,7 +181,7 @@
             if (charId === currentChatCharId && !currentGroupId) { const el = document.querySelector('#chatBox [data-idx="' + i + '"]'); if (el) decorate(el, th, true); }
         } catch (e) { }
     }
-    window.XThought = { on: on, strip: strip, rule: rule, attach: attach, decorate: decorate, cfg: cfg, icon: ICON };
+    window.XThought = { on: on, strip: strip, rule: rule, attach: attach, decorate: decorate, cfg: cfg, icon: ICON, dropLeak: dropLeak, recent: recent };
 
     // ---------- 样式 ----------
     const st = document.createElement('style');

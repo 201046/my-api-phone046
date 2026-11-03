@@ -108,7 +108,7 @@
     function voice(c, off) {
         const H = (c.chatHistory || []).slice(-90), pool = [];
         H.forEach((m) => {
-            if (m.role !== 'assistant' || m.recalled || m.thought || m.recv || m.cmoney || m.gen || m.img || !!m.off !== !!off) return;
+            if (m.role !== 'assistant' || m.recalled || m.thought === true || m.recv || m.cmoney || m.gen || m.img || !!m.off !== !!off) return;
             const t = String(m.content || '').replace(/\s+/g, ' ').trim(), lo = off ? 40 : 5, hi = off ? 130 : 60;
             if (t.length < lo || t.length > hi || /^\[/.test(t) || LEAK.some((r) => r.test(t))) return;
             if (!off && /[（(*]/.test(t.replace(/\([^)]{0,6}\)/g, ''))) return;
