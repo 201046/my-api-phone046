@@ -390,7 +390,7 @@
         const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden')) return;
         g.classList.remove('free'); Array.from(g.querySelectorAll('.hm-fsp')).forEach(n => n.remove());
         const kids = Array.from(g.children).filter(n => n.matches && n.matches(FKIDS)); if (!kids.length) return;
-        kids.forEach(n => { n.style.position = ''; n.style.left = n.style.top = n.style.width = n.style.height = ''; if (!n.dataset.w) n.style.alignSelf = 'start'; });
+        kids.forEach(n => { n.style.position = ''; n.style.left = n.style.top = n.style.width = ''; if (!n.classList.contains('hw-custom')) n.style.height = ''; /* 自定义组件的高度是用户设的，不能清掉，否则量出来只剩一行格子高 */ if (!n.dataset.w) n.style.alignSelf = 'start'; });
         const G = freeGeo(); if (!G) return; const cw = G.cw;
         const pg = window.homePage || 0, h = getHome(), by = {}; h.items.forEach(i => { if ((i.page || 0) === pg) by[i.id] = i; });
         const L = kids.map(n => { const r = n.getBoundingClientRect(), it = by[n.dataset.app || n.dataset.w || n.dataset.fo]; return { n, it, w: Math.round(r.width), h: Math.round(r.height), nx: r.left - G.ox, ny: r.top - G.oy, widget: !!n.dataset.w }; }).filter(o => o.w > 0 && o.it);

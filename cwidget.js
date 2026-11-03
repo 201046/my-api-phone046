@@ -351,8 +351,8 @@
         const body = m.querySelector('#cwBody');
         const q = (s) => m.querySelector(s);
         let tmr = null;
-        const persist = () => { clearTimeout(tmr); tmr = setTimeout(() => { const h = getHome(), x = findItem(h, id); if (!x) return; x.data = Object.assign({}, d); saveHome(h); try { renderHome(); } catch (e) { } }, 200); };
-        const flush = () => { clearTimeout(tmr); const h = getHome(), x = findItem(h, id); if (!x) return; x.data = Object.assign({}, d); saveHome(h); try { renderHome(); } catch (e) { } };
+        const persist = () => { clearTimeout(tmr); tmr = setTimeout(() => { const h = getHome(), x = findItem(h, id); if (!x) return; const old = x.data || {}; x.data = Object.assign({}, d); if (x.data.h !== old.h || x.data.cols !== old.cols) x.chk = 1; saveHome(h); try { renderHome(); } catch (e) { } }, 200); };
+        const flush = () => { clearTimeout(tmr); const h = getHome(), x = findItem(h, id); if (!x) return; const old = x.data || {}; x.data = Object.assign({}, d); if (x.data.h !== old.h || x.data.cols !== old.cols) x.chk = 1; saveHome(h); try { renderHome(); } catch (e) { } };
         const paintPrev = () => {
             d = norm(d);
             q('#cwPrev').innerHTML = html({ id: 'cwprev', kind: 'custom', data: d });
