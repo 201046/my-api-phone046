@@ -106,3 +106,10 @@
 #chatRoomApp.msel .message[data-idx].ms-on::before { background: var(--theme-color); border-color: var(--theme-color); }
 #chatRoomApp.msel .message[data-idx].ms-on::after { content: ''; position: absolute; left: 13px; top: 50%; width: 5px; height: 9px; margin-top: -7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 #chatRoomApp.msel .message[data-idx].ms-on .bubble { outline: 2px solid color-mix(in srgb, var(--theme-color) 55%, transparent); outline-offset: 1px; }
+
+/* ---------- 桌面网格四周留「出血」：发光 / 阴影 / 旋转的自定义组件超出格子的部分不再被网格边缘一刀切掉（设计器预览里是完整的）。
+   用负边距把内容位置抵回去，所以图标和组件的位置一点没变 ---------- */
+#desktop .desktop-grid { margin-left: -40px; margin-right: -40px; padding-left: 40px; padding-right: 40px; }
+#desktop.sweet .desktop-grid { margin-left: -38px; margin-right: -38px; padding-left: 40px; padding-right: 40px; }
+#desktop:not(.editing) .desktop-grid { margin-top: -24px; padding-top: 24px; }
+#desktop.sweet:not(.editing) .desktop-grid { margin-top: -22px; }

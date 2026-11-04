@@ -206,7 +206,7 @@
         }
         const body = d.text ? (d.mode === 'html' ? cleanHtml(fillVars(d.text, true, V)) : esc(fillVars(d.text, false, V)).replace(/\n/g, '<br>')) : '';
         const css = d.css.trim() ? '<style>' + scopeCss(d.css, id) + '</style>' : '';
-        return '<div class="hw hw-custom cw-s-' + d.shape + '" data-w="' + attr(id) + '" style="' + attr(style) + '"><div class="cw-rot">' + (svg && d.sh !== 'none' && d.shA > 0 ? '<div class="cw-sh"><i></i></div>' : '') + '<div class="cw-fill"></div>' + line + '<div class="cw-body"><div class="cw-text">' + body + '</div></div></div>' + css + '</div>';
+        return '<div class="hw hw-custom cw-s-' + d.shape + (d.blur > 0 && d.bgType !== 'none' && d.op < 100 ? ' cw-lay' : '') + '" data-w="' + attr(id) + '" style="' + attr(style) + '"><div class="cw-rot">' + (svg && d.sh !== 'none' && d.shA > 0 ? '<div class="cw-sh"><i></i></div>' : '') + '<div class="cw-fill"></div>' + line + '<div class="cw-body"><div class="cw-text">' + body + '</div></div></div>' + css + '</div>';
     }
 
     function click(it) {

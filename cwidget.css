@@ -91,3 +91,13 @@
 .cw-ch b{font-size:13px;font-weight:500;color:var(--text-main)}
 .cw-ch pre{margin:4px 0 0;font-size:10.5px;line-height:1.4;color:var(--text-sub);white-space:pre-wrap;word-break:break-all;max-height:64px;overflow:hidden;font-family:Consolas,Menlo,monospace}
 .cw-ch button{flex:none;border:none;background:var(--theme-color);color:var(--on-accent);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+
+/* ---------- 让「背后模糊」真的生效 ----------
+   1) 「流畅模式」（旧手机会自动开）会把全站的毛玻璃一刀切关掉，连自己在设计器里明明调了的模糊也被吃掉。
+      这个组件的模糊是用户专门设的，所以不受流畅模式影响（没设模糊的组件本来就没有，不增加负担）。
+   2) 设了「整体透明度」时，整组降透明度会让浏览器把整个组件当成独立图层，模糊就看不到后面的壁纸了。
+      这种情况改成每一层各自降透明度（cw-lay，由 cwidget.js 在「有模糊 + 透明度<100」时加上）。 */
+html.lowfx .hw-custom .cw-fill { backdrop-filter: var(--cw-bf, none) !important; -webkit-backdrop-filter: var(--cw-bf, none) !important; }
+.hw-custom.cw-lay .cw-rot { opacity: 1; }
+.hw-custom.cw-lay .cw-fill { opacity: calc(var(--cw-fillop, 1) * var(--cw-op, 1)); }
+.hw-custom.cw-lay .cw-line, .hw-custom.cw-lay .cw-linesvg, .hw-custom.cw-lay .cw-sh, .hw-custom.cw-lay .cw-body { opacity: var(--cw-op, 1); }
