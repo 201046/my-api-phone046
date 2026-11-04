@@ -18,7 +18,7 @@
         vv.addEventListener('resize', set); vv.addEventListener('scroll', set); set();
         document.addEventListener('focusin', (e) => {
             const t = e.target; if (!t || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.id === 'userInput') return; // 聊天输入框由 v37 负责贴底，这里再滚会把页面顶歪
-            setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} }, 320);
+            setTimeout(() => { try { t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {} }, 320);   // nearest：输入框本来就看得见就不动；只在被键盘挡住时才滚一点点（以前居中会把朋友圈整条顶上去）
         });
     })();
 

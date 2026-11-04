@@ -2141,7 +2141,7 @@ on('momentsFeed', 'click', async (e) => {
         const mid = cmRow.getAttribute('data-mcm'), ci = +cmRow.getAttribute('data-ci');
         const mm = getMoments().find(x => x.id === mid), cc = mm && mm.comments[ci], myN = store.getItem('myName') || '我';
         const wrap = document.querySelector('[data-cinput="' + mid + '"]');
-        if (cc && wrap && cc.authorName !== myN) { wrap.style.display = 'flex'; wrap.dataset.rt = cc.authorName; const inp = wrap.querySelector('input'); if (inp) { inp.placeholder = '回复 ' + cc.authorName + '：'; try { inp.focus(); } catch (er) {} } }
+        if (cc && wrap && cc.authorName !== myN) { wrap.style.display = 'flex'; wrap.dataset.rt = cc.authorName; const inp = wrap.querySelector('input'); if (inp) { inp.placeholder = '回复 ' + cc.authorName + '：'; try { inp.focus({ preventScroll: true }); } catch (er) { try { inp.focus(); } catch (e2) {} } } }
         return;
     }
     const commentBtn = e.target.closest('[data-comment]');

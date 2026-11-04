@@ -108,6 +108,16 @@
         const sync = () => { try { const b = window.batteryNow && window.batteryNow(); if (b) { lvl = b.level / 100; chg = b.charging; draw(); } } catch (e) {} }; sync(); document.addEventListener('batterychange', sync); setTimeout(sync, 1500);
     })();
 
+    // ---------- 长按桌面不选中文字 / 不弹系统「拷贝 查询 翻译」菜单 ----------
+    // 长按进编辑模式时图标会被重新画一遍，手指按着的那个元素没了，iOS 就改成「选中附近的文字」。这里直接不让桌面出现选区。
+    (function () {
+        const shown = () => !desk.classList.contains('hidden');
+        const okTarget = (t) => { const el = t && (t.nodeType === 1 ? t : t.parentElement); return !!(el && el.closest && el.closest('input,textarea,[contenteditable="true"]')); };
+        document.addEventListener('selectstart', (e) => { if (shown() && !okTarget(e.target)) e.preventDefault(); }, true);
+        document.addEventListener('selectionchange', () => { if (!shown()) return; try { const s = window.getSelection(); if (s && !s.isCollapsed && !okTarget(document.activeElement)) s.removeAllRanges(); } catch (e) { } });
+        desk.addEventListener('contextmenu', (e) => { if (!okTarget(e.target)) e.preventDefault(); });
+    })();
+
     // ---------- 编辑模式 ----------
     function bar() {
         let b = $('hmBar');
@@ -118,7 +128,7 @@
         }
         return b;
     }
-    function enter() { if (desk.classList.contains('hidden')) { origOpenEdit(); return; } editing = true; desk.classList.add('editing'); bar().classList.remove('hidden'); window.renderHome(); }
+    function enter() { if (desk.classList.contains('hidden')) { origOpenEdit(); return; } editing = true; desk.classList.add('editing'); bar().classList.remove('hidden'); window.renderHome(); try { const s = window.getSelection(); if (s) s.removeAllRanges(); } catch (e) { } }
     function exit() { editing = false; dr = null; desk.classList.remove('editing'); bar().classList.add('hidden'); window.renderHome(); }
     window.openHomeEdit = enter;
     new MutationObserver(() => { if (editing && desk.classList.contains('hidden')) { editing = false; desk.classList.remove('editing'); bar().classList.add('hidden'); } }).observe(desk, { attributes: true, attributeFilter: ['class'] });
@@ -438,9 +448,12 @@
         const placed = []; let dirty = mig;
         const put = (o, q, save) => { o.x = Math.round(q.x); o.y = Math.round(q.y); placed.push({ x: o.x, y: o.y, w: o.w, h: o.h }); if (save) { o.it.fx = +(o.x / cw).toFixed(4); o.it.fy = o.y; delete o.it.chk; dirty = true; } };
         // 1) 已经记过位置的，原地不动（超出右边的拉回来）
-        L.filter(o => o.it.fx != null && o.it.fy != null && !o.it.chk).forEach(o => put(o, { x: Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), y: Math.max(0, o.it.fy) }, false));
-        // 2) 刚改过大小的：压到别的图标就挪到最近的空位
-        L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk).forEach(o => put(o, nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.max(0, o.it.fy), o.w, o.h, cw), true));
+        // （组件先占位；两个东西记着同一个位置 / 重叠时——比如从 Dock 拿下来、取消隐藏的图标还记着旧位置——先到先得，
+        //   后到的那个挪去最近的空位并记下来，不再叠在别人身上，也不会把别人挤走）
+        const clash = [];
+        L.filter(o => o.it.fx != null && o.it.fy != null && !o.it.chk).sort((a, b) => (b.widget ? 1 : 0) - (a.widget ? 1 : 0)).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), y: Math.max(0, o.it.fy), w: o.w, h: o.h }; if (fFree(placed, q)) put(o, q, false); else clash.push(o); });
+        // 2) 刚改过大小的 / 上面发现重叠的：挪到最近的空位
+        clash.concat(L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk)).forEach(o => put(o, nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.max(0, o.it.fy), o.w, o.h, cw), true));
         // 3) 没记过的：自然位置没被占就用自然位置，否则找最靠前的空位；然后记下来，以后别的图标动了也不会连带乱跑
         L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h }; put(o, fFree(placed, q) ? q : ((!o.widget && gridSpot(placed, o.w, o.h, cw, CG, RG)) || firstSpot(placed, o.w, o.h, cw)), true); });
         if (dirty) saveHome(h);
