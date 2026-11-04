@@ -427,7 +427,7 @@
         const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden')) return;
         g.classList.remove('free'); Array.from(g.querySelectorAll('.hm-fsp')).forEach(n => n.remove());
         const kids = Array.from(g.children).filter(n => n.matches && n.matches(FKIDS)); if (!kids.length) return;
-        kids.forEach(n => { n.style.position = ''; n.style.left = n.style.top = n.style.width = n.style.height = ''; if (!n.dataset.w) n.style.alignSelf = 'start'; });
+        kids.forEach(n => { n.style.position = ''; n.style.left = n.style.top = n.style.width = ''; if (n.dataset.fh) { n.style.height = ''; delete n.dataset.fh; }   /* 只清掉排版自己写上去的高度；组件自己的高度（自定义组件的「高度」）要留着 */ if (!n.dataset.w) n.style.alignSelf = 'start'; });
         const G = freeGeo(); if (!G) return; const cw = G.cw;
         const gcs = getComputedStyle(g), CG = parseFloat(gcs.columnGap) || 8, RG = parseFloat(gcs.rowGap) || 14;
         const pg = window.homePage || 0, h = getHome(), by = {}; h.items.forEach(i => { if ((i.page || 0) === pg) by[i.id] = i; });
@@ -445,7 +445,7 @@
         L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h }; put(o, fFree(placed, q) ? q : ((!o.widget && gridSpot(placed, o.w, o.h, cw, CG, RG)) || firstSpot(placed, o.w, o.h, cw)), true); });
         if (dirty) saveHome(h);
         g.classList.add('free'); let bottom = 0;
-        L.forEach(o => { const s = o.n.style; s.position = 'absolute'; s.left = (G.pl + o.x) + 'px'; s.top = (G.pt + o.y) + 'px'; s.width = o.w + 'px'; s.margin = '0'; if (o.widget) s.height = o.h + 'px'; bottom = Math.max(bottom, o.y + o.h); });
+        L.forEach(o => { const s = o.n.style; s.position = 'absolute'; s.left = (G.pl + o.x) + 'px'; s.top = (G.pt + o.y) + 'px'; s.width = o.w + 'px'; s.margin = '0'; if (o.widget && !s.height) { s.height = o.h + 'px'; o.n.dataset.fh = '1'; } bottom = Math.max(bottom, o.y + o.h); });
         const sp = document.createElement('i'); sp.className = 'hm-fsp'; sp.style.height = Math.ceil(bottom + 8) + 'px'; g.appendChild(sp);
     }
     function freeRects(excl) {   // 本页其他图标现在的矩形（桌面内容坐标）

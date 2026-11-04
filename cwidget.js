@@ -351,8 +351,9 @@
         const body = m.querySelector('#cwBody');
         const q = (s) => m.querySelector(s);
         let tmr = null;
-        const persist = () => { clearTimeout(tmr); tmr = setTimeout(() => { const h = getHome(), x = findItem(h, id); if (!x) return; x.data = Object.assign({}, d); saveHome(h); try { renderHome(); } catch (e) { } }, 200); };
-        const flush = () => { clearTimeout(tmr); const h = getHome(), x = findItem(h, id); if (!x) return; x.data = Object.assign({}, d); saveHome(h); try { renderHome(); } catch (e) { } };
+        const sized = (h, x) => { const o = norm(x.data); if (o.h !== d.h || o.cols !== d.cols) x.chk = 1; };   // 宽 / 高改了：压到别的图标就自动挪开
+        const persist = () => { clearTimeout(tmr); tmr = setTimeout(() => { const h = getHome(), x = findItem(h, id); if (!x) return; sized(h, x); x.data = Object.assign({}, d); saveHome(h); try { renderHome(); } catch (e) { } }, 200); };
+        const flush = () => { clearTimeout(tmr); const h = getHome(), x = findItem(h, id); if (!x) return; sized(h, x); x.data = Object.assign({}, d); saveHome(h); try { renderHome(); } catch (e) { } };
         const paintPrev = () => {
             d = norm(d);
             q('#cwPrev').innerHTML = html({ id: 'cwprev', kind: 'custom', data: d });
