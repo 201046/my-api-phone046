@@ -113,3 +113,4 @@
 #desktop.sweet .desktop-grid { margin-left: -38px; margin-right: -38px; padding-left: 40px; padding-right: 40px; }
 #desktop:not(.editing) .desktop-grid { margin-top: -24px; padding-top: 24px; }
 #desktop.sweet:not(.editing) .desktop-grid { margin-top: -22px; }
+.ct-row, .ct-person { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

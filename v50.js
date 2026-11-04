@@ -97,7 +97,7 @@
             return Promise.resolve(p).then((out) => {
                 try {
                     const c = getChar(charId), t = textOf(out), k = charId + app[0];
-                    if (c && !c.ghostOf && t.length >= 4 && Date.now() - (lastApp[k] || 0) > 5 * 60000) { lastApp[k] = Date.now(); mem(charId, '我们在「' + app[1] + '」里互动，你说 / 做了：「' + clip(t, 60) + '」', { type: 'app', fact: false }); }
+                    if (c && !c.ghostOf && t.length >= 4 && Date.now() - (lastApp[k] || 0) > 45000) { lastApp[k] = Date.now(); mem(charId, '我们在「' + app[1] + '」里互动，你说 / 做了：「' + clip(t, 90) + '」', { type: 'app', fact: t.length >= 8, imp: 2, k: '经历' }); }   // 间隔缩短到 45 秒；同时记进长期账本（相近的会自动合并，不会刷屏）
                 } catch (e) {}
                 return out;
             });
@@ -171,10 +171,26 @@
         });
         list.addEventListener('input', (e) => { if (e.target.id === 'ctSearch') { ctQuery = e.target.value; renderContacts(); } });
         // 长按联系人：发消息 / 编辑 / 删除（原来每行右边的「编辑 / 删除」按钮收进这里）
-        let timer = null, fired = false;
-        const cancel = () => { clearTimeout(timer); };
-        list.addEventListener('pointerdown', (e) => { const r = e.target.closest('[data-lp]'); if (!r) return; fired = false; timer = setTimeout(async () => { fired = true; const id = r.dataset.lp, c = getChar(id); if (!c) return; const v = await uiChoose(chatDispName(c), [{ label: '发消息', v: 'chat', primary: true }, { label: '编辑角色', v: 'edit' }, { label: '删除', v: 'del' }, { label: '取消', v: null }]); if (v === 'chat') openChatWith(id); else if (v === 'edit') editCharacter(id); else if (v === 'del') deleteCharacter(id); }, 520); });
-        ['pointerup', 'pointermove', 'pointercancel', 'pointerleave'].forEach((ev) => list.addEventListener(ev, cancel));
+        // 兼容安卓（荣耀 / 华为 / 小米等）：这些系统长按时会发 pointercancel / 触发系统长按菜单，之前用 pointer 事件计时就被打断了。
+        // 现在 touch 事件计时（手指移动超过 10px 才算滑动）+ 系统的 contextmenu 事件兜底，鼠标仍用 pointer 事件。
+        let timer = null, fired = false, sx = 0, sy = 0, resetT = null;
+        const cancel = () => { clearTimeout(timer); timer = null; };
+        const release = () => { cancel(); clearTimeout(resetT); resetT = setTimeout(() => { fired = false; }, 450); };
+        const fire = async (r) => {
+            if (fired || !r) return; fired = true; cancel();
+            try { if (navigator.vibrate) navigator.vibrate(12); } catch (x) {}
+            const id = r.dataset.lp, c = getChar(id); if (!c) return;
+            const v = await uiChoose(chatDispName(c), [{ label: '发消息', v: 'chat', primary: true }, { label: '编辑角色', v: 'edit' }, { label: '删除', v: 'del' }, { label: '取消', v: null }]);
+            if (v === 'chat') openChatWith(id); else if (v === 'edit') editCharacter(id); else if (v === 'del') deleteCharacter(id);
+        };
+        const begin = (e, x, y) => { const r = e.target.closest && e.target.closest('[data-lp]'); if (!r) return; fired = false; clearTimeout(resetT); sx = x; sy = y; cancel(); timer = setTimeout(() => fire(r), 480); };
+        list.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t) begin(e, t.clientX, t.clientY); }, { passive: true });
+        list.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (t && Math.hypot(t.clientX - sx, t.clientY - sy) > 10) cancel(); }, { passive: true });
+        list.addEventListener('touchend', release); list.addEventListener('touchcancel', () => { if (!fired) cancel(); });
+        list.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; begin(e, e.clientX, e.clientY); });
+        list.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); });
+        ['pointerup', 'pointerleave'].forEach((ev) => list.addEventListener(ev, (e) => { if (e.pointerType !== 'touch') release(); }));
+        list.addEventListener('contextmenu', (e) => { const r = e.target.closest('[data-lp]'); if (!r) return; e.preventDefault(); fire(r); });
         list.addEventListener('click', (e) => { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     }
     function badge() {

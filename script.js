@@ -204,6 +204,21 @@ function previewText(content) {
     if (!t) return '暂无消息';
     return t.length > 20 ? t.slice(0, 20) + '...' : t;
 }
+// 大图（壁纸 / 聊天背景）原来是把一长串 base64 直接塞进 CSS 变量 / 内联样式，每次重算样式（尤其是从后台切回来）都要重新解析这一大串，
+// 手机上会卡顿、甚至整块花掉变黑。这里改成转成 blob 地址（很短），同一张图只转一次。
+const _blobCache = {};
+function blobUrlOf(u) {
+    try {
+        if (!u || typeof u !== 'string' || u.indexOf('data:image') !== 0 || u.length < 20000) return u;
+        const key = u.length + '|' + u.slice(30, 90) + '|' + u.slice(-60);
+        if (_blobCache[key]) return _blobCache[key];
+        const i = u.indexOf(','), head = u.slice(5, i), mime = head.split(';')[0] || 'image/jpeg';
+        let blob;
+        if (/;base64/i.test(head)) { const bin = atob(u.slice(i + 1)), n = bin.length, arr = new Uint8Array(n); for (let k = 0; k < n; k++) arr[k] = bin.charCodeAt(k); blob = new Blob([arr], { type: mime }); }
+        else blob = new Blob([decodeURIComponent(u.slice(i + 1))], { type: mime });
+        return (_blobCache[key] = URL.createObjectURL(blob));
+    } catch (e) { return u; }
+}
 function readImageCompressed(file, cb, maxSize) {
     maxSize = maxSize || 512; // 默认 512：头像在高分屏上也清晰（以前 240 会糊）
     const reader = new FileReader();
@@ -533,7 +548,7 @@ function applyUI() {
     r.setProperty('--avatar-radius', radius);
     r.setProperty('--icon-radius', ui.iconRadius + 'px');
     if (ui.wallpaper === 'custom' && ui.wallpaperData) {
-        r.setProperty('--wallpaper', 'url("' + ui.wallpaperData + '")');
+        r.setProperty('--wallpaper', 'url("' + blobUrlOf(ui.wallpaperData) + '")');
     } else {
         const tm = store.getItem('themeMode'), wp = WALLPAPERS.find(w => w.id === ui.wallpaper) || WALLPAPERS[0];
         r.setProperty('--wallpaper', ui.wallpaper === 'wp0' && tm === 'cream' ? CREAM_WP : ui.wallpaper === 'wp0' && tm === 'mono' ? MONO_WP : ui.wallpaper === 'wp0' && tm === 'monodark' ? RAIN_WP : wp.css);
@@ -545,7 +560,7 @@ function applyUI() {
         if (ui.lockColor) { r.setProperty('--lock-color', ui.lockColor); lk.classList.add('lk-custom'); } else { r.removeProperty('--lock-color'); lk.classList.remove('lk-custom'); }
         ['apple', 'thin', 'round', 'serif', 'mono', 'app'].forEach(f => lk.classList.toggle('lk-f-' + f, (ui.lockFont || 'apple') === f));
         r.setProperty('--lock-time-size', (ui.lockTimeSize || 78) + 'px');
-        if (ui.lockWallpaperData) { r.setProperty('--lock-wallpaper', 'url("' + ui.lockWallpaperData + '")'); } else { r.removeProperty('--lock-wallpaper'); }
+        if (ui.lockWallpaperData) { r.setProperty('--lock-wallpaper', 'url("' + blobUrlOf(ui.lockWallpaperData) + '")'); } else { r.removeProperty('--lock-wallpaper'); }
         lk.classList.toggle('lk-nowx', ui.lockWeather === false);
         lk.classList.toggle('lk-nochar', ui.lockChar === false);
         lk.classList.toggle('lk-nohint', ui.lockHint === false);
@@ -1225,6 +1240,7 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     const worldbook = worldPromptFor(worldIdsOfChar(char), wctx, scene);
     if (worldbook) systemContent += '\n\n【世界书设定】：\n' + worldbook;
     if (char) systemContent += contextTail(char, scene) + (off ? '' : stickerHint() + (window.chatxHint ? window.chatxHint() : ''));
+    if (char && !useHistory) systemContent += recentChatDigest(char, 8);   // 没带聊天记录的调用（朋友圈评论等）：也带上刚刚聊的最后几句
     if (off) systemContent += OFFLINE_RULES;
     else if (opts.chat && getBool('chatSplit', true)) systemContent += SPLIT_HINT;
     if (!off) systemContent += ONLINE_RULES + personaTail(char);
@@ -1957,6 +1973,23 @@ function getMoments() {
 function saveMoments(arr) {
     try { store.setItem('allMoments', JSON.stringify(arr.slice(0, 100))); } catch (e) {}
 }
+// ---- 朋友圈评论：清洗 / 显示 / 写进记忆 ----
+// AI 有时会把「[心声:…]」「(思考)」「回复xx：」一起带进评论里：这些不是评论，统一去掉
+function cmtClean(t) {
+    t = String(t == null ? '' : t);
+    try { if (window.stripThink) t = window.stripThink(t); } catch (e) {}
+    try { if (window.XThought) t = XThought.strip(t); } catch (e) {}
+    t = t.replace(/[\[［【(（]\s*心[声聲][^\]］】)）]*[\]］】)）]?/g, '');
+    return oneLine(t).replace(/^回复[^：:]{0,20}[：:]\s*/, '').trim().slice(0, 140);
+}
+// 已经存进去的旧评论里带着心声的，显示时也去掉
+function cmtShow(t) { t = String(t == null ? '' : t); return /心[声聲]/.test(t) ? (cmtClean(t) || t.replace(/[\[［【(（]\s*心[声聲][\s\S]*$/, '').trim()) : t; }
+function momentsRemember(charId, text, imp) { try { if (window.TK && TK.remember) TK.remember(charId, text, { type: 'moments', fact: true, imp: imp || 2, k: '经历' }); else logActivity(charId, 'moments', text); } catch (e) {} }
+const clipS = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+// 评论区最近几条，给 AI 看（「我」= 用户本人）
+function momentThreadText(m, myName, n) {
+    return (m.comments || []).slice(-(n || 8)).map(c => (c.authorName === myName ? '我' : c.authorName) + (c.replyTo ? ' 回复 ' + (c.replyTo === myName ? '我' : c.replyTo) : '') + '：' + clipS(cmtShow(c.text), 50)).join('\n');
+}
 
 on('uploadPostImgBtn', 'click', () => document.getElementById('postImageInput').click());
 on('postImageInput', 'change', (e) => {
@@ -1988,9 +2021,9 @@ on('postBtn', 'click', async () => {
     for (const cid of order) {
         const c = getChar(cid); if (!c || c.blocked) continue;
         try {
-            const reply = await askAI('用户刚刚发了一条朋友圈："' + content + '"。请你以角色身份，给一句点赞或评论（自然、简短）。直接输出评论内容即可。', false, cid);
+            const reply = cmtClean(await askAI('我（就是和你聊天、你很熟悉的那个人，朋友圈昵称「' + myName + '」）刚刚发了一条朋友圈："' + content + '"。请你以角色身份，照你们平时相处的关系和语气，给这条朋友圈写一句评论（自然、简短，直接对我说）。只输出评论正文：不要写[心声]、括号旁白，也不要加「回复」之类的前缀。', false, cid));
             const ms = getMoments(), post = ms.find(x => x.id === mid);
-            if (post) { post.comments.push({ authorName: c.name, text: reply, ts: Date.now() }); if (post.likes.indexOf(c.name) < 0) post.likes.push(c.name); saveMoments(ms); renderMomentsFeed(); }
+            if (post) { if (reply) post.comments.push({ authorName: c.name, by: c.id, text: reply, ts: Date.now() }); if (post.likes.indexOf(c.name) < 0) post.likes.push(c.name); saveMoments(ms); renderMomentsFeed(); if (reply) momentsRemember(cid, '我发了一条朋友圈「' + clipS(content, 40) + '」，你评论了「' + clipS(reply, 40) + '」'); }
         } catch (e) {}
     }
 });
@@ -2059,7 +2092,7 @@ function renderMomentsFeed() {
         const avatar = m.authorAvatar ? '<img src="' + m.authorAvatar + '" style="width:100%;height:100%;object-fit:cover;">' : DEFAV();
         const timeAgo = agoText(m.ts);
         const likeHTML = m.likes.length ? '<div class="moment-likes">♡ ' + m.likes.map(n => escapeHtml(n)).join('、') + '</div>' : '';
-        const commentsHTML = m.comments.map(c => '<div class="moment-comment"><b>' + escapeHtml(c.authorName) + '</b>：' + escapeHtml(c.text) + '</div>').join('');
+        const commentsHTML = m.comments.map((c, ci) => '<div class="moment-comment" data-mcm="' + m.id + '" data-ci="' + ci + '"><b>' + escapeHtml(c.authorName) + '</b>' + (c.replyTo ? ' <span class="mc-rep">回复</span> <b>' + escapeHtml(c.replyTo) + '</b>' : '') + '：' + escapeHtml(cmtShow(c.text)) + '</div>').join('');
         const isLiked = m.likes.includes(store.getItem('myName') || '我');
         return '<div class="moment-item" data-mid="' + m.id + '">' +
             '<div class="moment-header"><span class="avatar-small" style="margin-right:8px;">' + avatar + '</span><span class="moment-author">' + escapeHtml(m.authorName) + '</span><span class="moment-time">' + timeAgo + '</span></div>' + (visLabel(m) ? '<div class="moment-vis">' + escapeHtml(visLabel(m)) + '</div>' : '') +
@@ -2067,7 +2100,7 @@ function renderMomentsFeed() {
             '<div class="moment-actions"><button class="moment-act-btn' + (isLiked ? ' liked' : '') + '" data-like="' + m.id + '">♡ ' + (m.likes.length || '') + '</button><button class="moment-act-btn" data-comment="' + m.id + '">评论</button><button class="moment-act-btn" data-mdel="' + m.id + '">删除</button></div>' +
             likeHTML +
             '<div class="moment-comments">' + commentsHTML + '</div>' +
-            '<div class="moment-comment-input" style="display:none;" data-cinput="' + m.id + '"><input type="text" placeholder="写评论..."><button>发送</button></div>' +
+            '<div class="moment-comment-input" style="display:none;" data-cinput="' + m.id + '"><input type="text" placeholder="写评论...（点一条评论可以回复 TA）"><button>发送</button></div>' +
             '</div>';
     }).join('');
 }
@@ -2103,11 +2136,19 @@ on('momentsFeed', 'click', async (e) => {
         renderMomentsFeed();
         return;
     }
+    const cmRow = e.target.closest('.moment-comment[data-mcm]');
+    if (cmRow) {   // 点一条评论 = 回复这个人（显示成「我 回复 xx：…」）
+        const mid = cmRow.getAttribute('data-mcm'), ci = +cmRow.getAttribute('data-ci');
+        const mm = getMoments().find(x => x.id === mid), cc = mm && mm.comments[ci], myN = store.getItem('myName') || '我';
+        const wrap = document.querySelector('[data-cinput="' + mid + '"]');
+        if (cc && wrap && cc.authorName !== myN) { wrap.style.display = 'flex'; wrap.dataset.rt = cc.authorName; const inp = wrap.querySelector('input'); if (inp) { inp.placeholder = '回复 ' + cc.authorName + '：'; try { inp.focus(); } catch (er) {} } }
+        return;
+    }
     const commentBtn = e.target.closest('[data-comment]');
     if (commentBtn) {
         const mid = commentBtn.getAttribute('data-comment');
         const inputArea = document.querySelector('[data-cinput="' + mid + '"]');
-        if (inputArea) inputArea.style.display = inputArea.style.display === 'none' ? 'flex' : 'none';
+        if (inputArea) { inputArea.style.display = inputArea.style.display === 'none' ? 'flex' : 'none'; delete inputArea.dataset.rt; const ii = inputArea.querySelector('input'); if (ii) ii.placeholder = '写评论...（点一条评论可以回复 TA）'; }
         return;
     }
     const sendBtn = e.target.closest('.moment-comment-input button');
@@ -2117,24 +2158,28 @@ on('momentsFeed', 'click', async (e) => {
         const input = wrap.querySelector('input');
         const text = input.value.trim();
         if (!text) return;
+        const rt = wrap.dataset.rt || ''; delete wrap.dataset.rt;
         const ms = getMoments();
         const m = ms.find(x => x.id === mid);
         if (!m) return;
         const myName = store.getItem('myName') || '我';
-        m.comments.push({ authorName: myName, text: text, ts: Date.now() });
+        const cmt = { authorName: myName, text: text, ts: Date.now() }; if (rt) cmt.replyTo = rt;
+        m.comments.push(cmt);
         saveMoments(ms);
-        input.value = '';
+        input.value = ''; input.placeholder = '写评论...（点一条评论可以回复 TA）';
         renderMomentsFeed();
-        const charId = getActiveCharId();
-        if (charId && API_KEY && m.author !== 'user') {
-            try {
-                const reply = await askAI('有人在你的朋友圈动态下评论了："' + text + '"，你的动态内容是："' + m.text + '"。请简短回复这条评论。直接输出回复即可。', false, charId);
-                const c = getChar(charId);
-                const ms2 = getMoments();
-                const m2 = ms2.find(x => x.id === mid);
-                if (m2) { m2.comments.push({ authorName: c ? c.name : 'TA', text: reply, ts: Date.now() }); saveMoments(ms2); renderMomentsFeed(); }
-            } catch (e) {}
-        }
+        if (!API_KEY) return;
+        // 谁来回：被我回复的那位角色 → 否则发这条朋友圈的角色；我自己的朋友圈里没点谁就不回
+        const byName = (n) => getChars().find(x => x.name === n);
+        const replier = (rt && byName(rt)) || (m.author !== 'user' ? getChar(m.author) : null);
+        if (!replier || replier.blocked) return;
+        try {
+            const thread = momentThreadText(m, myName, 8), mine = m.author === 'user';
+            const reply = cmtClean(await askAI('【朋友圈评论区】' + (mine ? '这是我（用户，朋友圈昵称「' + myName + '」）发的朋友圈' : '这是你发的朋友圈') + '：「' + clipS(m.text || '[图片]', 120) + '」\n评论区（最新在最后，「我」就是和你聊天的那个人）：\n' + (thread || '（还没有别的评论）') + '\n\n现在我' + (rt ? '回复了「' + (rt === replier.name ? '你' : rt) + '」' : '评论') + '：「' + text + '」。请你以角色身份，照你们平时的关系和语气，直接回我一句（简短自然）。只输出回复正文：不要写[心声]、括号旁白，也不要加「回复」之类的前缀；评论的是我，不是陌生人。', false, replier.id));
+            if (!reply) return;
+            const ms2 = getMoments(), m2 = ms2.find(x => x.id === mid);
+            if (m2) { m2.comments.push({ authorName: replier.name, by: replier.id, text: reply, replyTo: myName, ts: Date.now() }); saveMoments(ms2); renderMomentsFeed(); momentsRemember(replier.id, '在朋友圈「' + clipS(m.text || '[图片]', 30) + '」下，我' + (rt ? '回复了' + (rt === replier.name ? '你' : rt) : '评论') + '「' + clipS(text, 40) + '」，你回我「' + clipS(reply, 40) + '」'); }
+        } catch (e) {}
     }
 });
 
@@ -3170,7 +3215,16 @@ async function askGroup(gid, nudge) {
 function parseGroupReply(text, members) {
     const out = [];
     const find = (name) => { name = name.trim(); return members.find(m => m.name === name) || members.find(m => name.indexOf(m.name) >= 0); };
-    String(text).split(/\n+/).forEach(line => {
+    // 模型有时把两位成员的话写在同一行（「…(・ω・)祁淮川：…」），先在行内的「成员名：」前面断开，免得后一个人的话被算进前一个人的气泡里
+    let src = String(text);
+    try {
+        const nm = members.map(m => String(m.name || '').trim()).filter(Boolean).sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        if (nm.length) {
+            const re = new RegExp('[【\\[（(*]*(?:' + nm.join('|') + ')[】\\]）)*]*\\s*[:：]', 'g');
+            src = src.replace(re, (mt, off, str) => { if (off === 0) return mt; const prev = str.charAt(off - 1); return (prev === '\n' || /[A-Za-z0-9\u4e00-\u9fa5]/.test(prev)) ? mt : '\n' + mt; });
+        }
+    } catch (e) {}
+    src.split(/\n+/).forEach(line => {
         line = line.trim(); if (!line) return;
         const m = /^[【\[\(（*]*([^：:】\]\)）*\n]{1,16})[】\]\)）*]*\s*[:：]\s*(.+)$/.exec(line);
         const mem = m ? find(m[1]) : null;
@@ -3329,8 +3383,8 @@ function updateMoodUI() {
 }
 function lastUserTs(c) { const h = c.chatHistory || []; for (let i = h.length - 1; i >= 0; i--) if (h[i].role === 'user' && h[i].ts) return h[i].ts; return c.lastChatTs || 0; }
 function agoText(ts) { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); if (m < 1) return '刚刚'; if (m < 60) return m + '分钟前'; if (m < 1440) return Math.round(m / 60) + '小时前'; return Math.round(m / 1440) + '天前'; }
-function logActivity(charId, type, text) { const chars = getChars(); const c = chars.find(x => x.id === charId); if (!c) return; c.activity = c.activity || []; c.activity.unshift({ type, text, ts: Date.now() }); c.activity = c.activity.slice(0, 30); saveChars(chars); }
-function recentActivityText(c) { return (c.activity || []).filter(a => Date.now() - a.ts < (a.type === 'tk' ? 168 : 72) * 36e5).slice(0, 12).map(a => '- ' + agoText(a.ts) + '：' + a.text).join('\n'); }   // 各个软件里发生的互动都写在这里，条数放宽，不然一忙就被挤掉
+function logActivity(charId, type, text) { const chars = getChars(); const c = chars.find(x => x.id === charId); if (!c) return; c.activity = c.activity || []; c.activity.unshift({ type, text, ts: Date.now() }); c.activity = c.activity.slice(0, 80); saveChars(chars); }
+function recentActivityText(c) { return (c.activity || []).filter(a => Date.now() - a.ts < 168 * 36e5).slice(0, 18).map(a => '- ' + agoText(a.ts) + '：' + a.text).join('\n'); }   // 各个软件里发生的互动都写在这里，条数放宽，不然一忙就被挤掉
 const TIME_RULE = '【时间规则】上面是设备的真实系统时间，一切以它为准。你没有钟表，只能依据它来感知时间；谈到早晚、饭点、睡觉、星期几、「今天/明天/昨天」时必须符合此刻真实时间。' +
     '时间会流逝：几分钟内的事才说「刚刚」；隔了几小时要说「下午/刚才」；隔夜要说「昨晚/今早」；隔了几天要说「好几天没找我了」；已经过去的时间不要说成还没到（例如已经是晚上，就不要说「等会儿吃午饭」）；做某件事需要的时间也要合理（刚说出门就不可能马上到）。' +
     '历史对话里用户消息开头括号里的时间是系统标注的真实发送时间，用来判断先后和间隔，你自己的回复里不要出现这种括号时间标注。' +
@@ -3429,6 +3483,26 @@ function visibleMomentsText(c) {
     const arr = getMoments().filter(m => m.author === 'user' && now - m.ts < 7 * 864e5 && (m.visibleTo ? m.visibleTo.indexOf(c.id) >= 0 : true)).slice(0, 3);
     return arr.map(m => '- ' + agoText(m.ts) + '：' + String(m.text || '[图片]').slice(0, 60)).join('\n');
 }
+// 在别的软件里（朋友圈 / 广场 / 日记 …）TA 看不到聊天窗口，聊天摘要又有延迟：这里把「刚刚聊的最后几句」也带上，不然 TA 在别处就像没聊过一样
+function recentChatDigest(c, n) {
+    try {
+        const H = (c.chatHistory || []).filter(m => (m.role === 'user' || m.role === 'assistant') && !m.recalled && !m.noMem && m.content);
+        const arr = H.slice(-(n || 8)); if (!arr.length) return '';
+        const fix = (t) => { t = String(t); try { if (window.XThought) t = XThought.strip(t); } catch (e) { } try { if (window.stripThink) t = window.stripThink(t); } catch (e) { } return t.replace(/^\([^)]{1,12}\)\s*/, '').replace(/\s+/g, ' ').trim(); };
+        const lines = arr.map(m => '- ' + (m.ts ? agoText(m.ts) + ' ' : '') + (m.role === 'user' ? '我' : '你') + '：' + fix(m.content).slice(0, 70)).filter(x => x.length > 6);
+        return lines.length ? '\n\n【我们刚刚在聊天里说的最后几句（你记得，别装不认识我）】\n' + lines.join('\n') : '';
+    } catch (e) { return ''; }
+}
+// 你自己发的朋友圈 + 评论区（谁评论了、谁回复了谁）：下次聊天 / 在别处也记得
+function ownMomentsText(c) {
+    try {
+        const my = store.getItem('myName') || '我', now = Date.now();
+        return getMoments().filter(m => m.author === c.id && now - m.ts < 7 * 864e5).slice(0, 3).map(m => {
+            const cm = (m.comments || []).slice(-6).map(x => (x.authorName === my ? '我' : x.authorName) + (x.replyTo ? ' 回复 ' + (x.replyTo === my ? '我' : x.replyTo) : '') + '：' + clipS(cmtShow(x.text), 36)).join('；');
+            return '- ' + agoText(m.ts) + '，你发了「' + clipS(m.text || '[图片]', 50) + '」' + (cm ? '，评论区：' + cm : '');
+        }).join('\n');
+    } catch (e) { return ''; }
+}
 function contextTail(c, scene) {
     let t = '\n\n【当前情境】' + timeContext() + gapText(c.chatHistory) + timeSenseText(c) + '\n' + TIME_RULE;
     const m = getMood(c); t += '\n【心情】' + Math.round(m) + '/100 ' + moodLabel(m) + '。' + moodTone(m);
@@ -3446,6 +3520,7 @@ function contextTail(c, scene) {
     try { t += peekContext(c); } catch (e) {}
     try { if (window.albumContext) t += window.albumContext(c); } catch (e) {}
     try { const vm = visibleMomentsText(c); if (vm) t += '\n【我最近发的朋友圈（你能看到）】\n' + vm + '\n（如果自然，可以聊到；你看不到的内容不要说出来）'; } catch (e) {}
+    try { const om = ownMomentsText(c); if (om) t += '\n【你最近发的朋友圈和评论区（「我」=用户）】\n' + om; } catch (e) {}
     try { t += genderTail(c); } catch (e) {}
     try { if (!/^(0|false)$/.test(String(store.getItem('liveOn') || '1'))) t += varietySeed(); } catch (e) {}
     try { if (window.linkContextFor) t += window.linkContextFor(c); } catch (e) { }
@@ -3465,7 +3540,7 @@ function personaSystem(c) {
     let s = buildCharacterCard(c);
     const wb = worldPromptFor(worldIdsOfChar(c), recentCtx(c, ''));
     if (wb) s += '\n\n【世界书设定】：\n' + wb;
-    s += contextTail(c);
+    s += contextTail(c) + recentChatDigest(c, 8);
     return s;
 }
 async function chatCompletion(messages, temperature) {
@@ -5365,7 +5440,7 @@ const CHAT_BG_PRESETS = [
     ['g4', 'linear-gradient(160deg,#ffd3a5,#fd6585)'], ['g5', 'linear-gradient(160deg,#d4fc79,#96e6a1)'], ['g6', 'linear-gradient(160deg,#e0c3fc,#8ec5fc)']
 ];
 function effBg(o) { if (o && o.bg) return o.bg === 'none' ? '' : o.bg; return store.getItem('chatBgAll') || ''; } // 'none' = 这个聊天明确不要背景（不跟随全局）
-function bgLayer(v) { if (!v) return ''; const p = CHAT_BG_PRESETS.find(x => x[0] === v); return p ? p[1] : 'url("' + v + '") center/cover no-repeat'; }
+function bgLayer(v) { if (!v) return ''; const p = CHAT_BG_PRESETS.find(x => x[0] === v); return p ? p[1] : 'url("' + blobUrlOf(v) + '") center/cover no-repeat'; }
 function chatOwner() { return currentGroupId ? getGroup(currentGroupId) : (currentChatCharId ? getChar(currentChatCharId) : null); }
 function chatStyleMode() { const v = store.getItem('chatStyle'); return v === 'ios' || v === 'classic' ? v : 'imsg'; }
 // 头像显示：all=每句都显示  first=每组第一句  last=每组最后一句  none=不显示

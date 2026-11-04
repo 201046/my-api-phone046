@@ -1771,3 +1771,6 @@ html,body{overscroll-behavior-x:none}
 /* 飞行棋桌面图标 */
 .flight-icon { background: linear-gradient(145deg, #dce5ed, #9fb2c5); color: #526a80; }
 #desktop.ic-sweet .flight-icon { --c1:#d8e9f5; --c2:#a7c7df; }
+/* 朋友圈评论：「A 回复 B：…」，点一条评论就是回复 TA */
+.moment-comment[data-mcm] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.moment-comment .mc-rep { color: var(--text-sub); font-weight: 400; }
