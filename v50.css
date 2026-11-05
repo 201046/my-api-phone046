@@ -125,3 +125,7 @@ html[data-ui-my][data-theme] #chatRoomApp .input-area #sendBtn { background: var
 /* 没设聊天壁纸时，聊天区底色就是选的「聊天背景色」 */
 html[data-ui-bg] #chatRoomApp:not(.has-bg) .chat-box { background: var(--chat-bg); }
 html[data-ui-bg] .preview-chat:not(.has-bg) { background: var(--chat-bg); }
+
+/* v77：编辑主屏的工具栏固定贴在手机顶部（挂在 .phone 里，位置不依赖桌面的排版，也不依赖 --top-h 变量），不会再掉到屏幕底部被挤出去 */
+#hmBar.hm-bar { position: absolute !important; top: calc(env(safe-area-inset-top, 0px) + 30px) !important; bottom: auto !important; left: 14px !important; right: 14px !important; margin: 0 !important; transform: none !important; z-index: 60; }
+#hmBar.hm-bar.hidden { display: none !important; }

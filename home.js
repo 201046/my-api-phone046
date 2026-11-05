@@ -124,7 +124,7 @@
         if (!b) {
             b = document.createElement('div'); b.id = 'hmBar'; b.className = 'hm-bar hidden';
             b.innerHTML = '<span>长按图标后可以拖到任意位置 · 叠到图标上合并成文件夹 · 拖到边缘换页</span><button id="hmAdd">＋组件</button><button id="hmDelPg">删本页</button><button id="hmTidy">整理</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
-            desk.appendChild(b); $('hmDone').onclick = exit; $('hmDelPg').onclick = delPage; $('hmTidy').onclick = tidy; $('hmMore').onclick = () => { exit(); origOpenEdit(); }; $('hmAdd').onclick = () => { if (window.CW) window.CW.openAdd(); };
+            (desk.parentElement || desk).appendChild(b); $('hmDone').onclick = exit; $('hmDelPg').onclick = delPage; $('hmTidy').onclick = tidy; $('hmMore').onclick = () => { exit(); origOpenEdit(); }; $('hmAdd').onclick = () => { if (window.CW) window.CW.openAdd(); };
         }
         return b;
     }
@@ -290,7 +290,7 @@
             if (dr.pan || Math.hypot(dx, dy) > 12) { clearTimeout(dr.t); dr.pan = true; const g = $('desktopGrid'); if (!dr.dock && g && g.scrollHeight > g.clientHeight + 2 && Math.abs(dy) >= Math.abs(dx) * .6) g.scrollTop = (dr.st0 || 0) - dy; }
             return;
         }
-        if (!dr.on) { if (Math.hypot(dx, dy) < 8) return; dr.on = true; if (!dr.dock) dr.origin = originOf(dr.el); dr.el.classList.remove('hm-hold'); dr.el.classList.add('hm-drag'); }
+        if (!dr.on) { if (Math.hypot(dx, dy) < 8) return; dr.on = true; { const gg = $('desktopGrid'); dr.maxSc = dr.dock || !gg ? 0 : Math.max(0, gg.scrollHeight - gg.clientHeight); } if (!dr.dock) dr.origin = originOf(dr.el); dr.el.classList.remove('hm-hold'); dr.el.classList.add('hm-drag'); }
         place(e); edge(e); autoscroll(e);
     });
     // 图标跟手（网格被滚动过的话，要把滚动量补回去，不然图标会漂离手指）
@@ -302,14 +302,16 @@
     let asT = 0, asV = 0, asE = null;
     function autoscroll(e) {
         asE = e; const g = $('desktopGrid');
-        if (!dr || dr.dock || g.scrollHeight <= g.clientHeight + 2) { asV = 0; return; }
+        if (!dr || dr.dock || !(dr.maxSc > 2)) { asV = 0; return; }
         const r = g.getBoundingClientRect(), tz = r.top + 84, bz = r.bottom - 56;
-        asV = e.clientY < tz ? -Math.min(14, (tz - e.clientY) / 5 + 2) : e.clientY > bz ? Math.min(14, (e.clientY - bz) / 4 + 2) : 0;
+        asV = e.clientY < tz ? -Math.min(14, (tz - e.clientY) / 5 + 2) : (e.clientY > bz && e.clientY <= r.bottom + 4) ? Math.min(14, (e.clientY - bz) / 4 + 2) : 0;
+        if ((asV > 0 && g.scrollTop >= dr.maxSc - 1) || (asV < 0 && g.scrollTop <= 0)) asV = 0;
         if (asV && !asT) asT = requestAnimationFrame(tick);
     }
     function tick() {
-        asT = 0; if (!dr || !dr.on || !asV) return; const g = $('desktopGrid'), b = g.scrollTop; g.scrollTop = b + asV;
-        if (g.scrollTop !== b && asE) place(asE); asT = requestAnimationFrame(tick);
+        asT = 0; if (!dr || !dr.on || !asV) return; const g = $('desktopGrid'), b = g.scrollTop; g.scrollTop = Math.max(0, Math.min(b + asV, dr.maxSc || 0));
+        if (g.scrollTop === b) { asV = 0; return; }
+        if (asE) place(asE); asT = requestAnimationFrame(tick);
     }
     function stopScroll() { asV = 0; if (asT) { cancelAnimationFrame(asT); asT = 0; } }
     // 拖到屏幕左右边缘停一下，就翻到上一页 / 下一页，手里的图标跟着过去
@@ -324,7 +326,7 @@
         const it = h.items.find(x => x.id === dr.id); if (!it) return; it.page = np; delete it.gr; delete it.gc; delete it.fx; delete it.fy; if (dr.dock) h.dock = h.dock.filter(x => x !== dr.id); saveHome(h); window.homePage = np;
         const keep = dr; dr = null; window.renderHome();
         const el = desk.querySelector('[data-app="' + keep.id + '"],[data-w="' + keep.id + '"],[data-fo="' + keep.id + '"]'); if (!el) return;
-        const rc = el.getBoundingClientRect(); dr = { el, id: keep.id, app: keep.app, fo: keep.fo, dock: false, sx: rc.left + rc.width / 2, sy: rc.top + rc.height / 2, on: true, held: true, pid: keep.pid, st0: $('desktopGrid').scrollTop };
+        const rc = el.getBoundingClientRect(); dr = { el, id: keep.id, app: keep.app, fo: keep.fo, dock: false, sx: rc.left + rc.width / 2, sy: rc.top + rc.height / 2, on: true, held: true, pid: keep.pid, st0: $('desktopGrid').scrollTop, maxSc: Math.max(0, $('desktopGrid').scrollHeight - $('desktopGrid').clientHeight) };
         el.classList.add('hm-drag'); el.style.transform = 'translate(' + (e.clientX - dr.sx) + 'px,' + (e.clientY - dr.sy) + 'px) scale(1.07)'; try { el.setPointerCapture(keep.pid); } catch (_) {}
         edgeDir = 0; uiAlert('第 ' + (np + 1) + ' 页', 700);
     }
@@ -445,15 +447,15 @@
         let mig = false; if (!h.mcpFix) { h.mcpFix = 1; mig = true; const m = h.items.find(x => x.t === 'a' && x.id === 'mcphub'); if (m) { delete m.fx; delete m.fy; delete m.chk; } }
         const L = kids.map(n => { const r = n.getBoundingClientRect(), it = by[n.dataset.app || n.dataset.w || n.dataset.fo]; return { n, it, w: Math.round(r.width), h: Math.round(r.height), nx: r.left - G.ox, ny: r.top - G.oy, widget: !!n.dataset.w }; }).filter(o => o.w > 0 && o.it);
         if (!L.length) return;
-        const placed = []; let dirty = mig;
+        const placed = [], fMaxY = Math.max(900, g.clientHeight * 2.5); let dirty = mig;
         const put = (o, q, save) => { o.x = Math.round(q.x); o.y = Math.round(q.y); placed.push({ x: o.x, y: o.y, w: o.w, h: o.h }); if (save) { o.it.fx = +(o.x / cw).toFixed(4); o.it.fy = o.y; delete o.it.chk; dirty = true; } };
         // 1) 已经记过位置的，原地不动（超出右边的拉回来）
         // （组件先占位；两个东西记着同一个位置 / 重叠时——比如从 Dock 拿下来、取消隐藏的图标还记着旧位置——先到先得，
         //   后到的那个挪去最近的空位并记下来，不再叠在别人身上，也不会把别人挤走）
         const clash = [];
-        L.filter(o => o.it.fx != null && o.it.fy != null && !o.it.chk).sort((a, b) => (b.widget ? 1 : 0) - (a.widget ? 1 : 0)).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), y: Math.max(0, o.it.fy), w: o.w, h: o.h }; if (fFree(placed, q)) put(o, q, false); else clash.push(o); });
+        L.filter(o => o.it.fx != null && o.it.fy != null && !o.it.chk).sort((a, b) => (b.widget ? 1 : 0) - (a.widget ? 1 : 0)).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), y: Math.min(fMaxY, Math.max(0, o.it.fy)), w: o.w, h: o.h }; if (fFree(placed, q)) put(o, q, false); else clash.push(o); });
         // 2) 刚改过大小的 / 上面发现重叠的：挪到最近的空位
-        clash.concat(L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk)).forEach(o => put(o, nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.max(0, o.it.fy), o.w, o.h, cw), true));
+        clash.concat(L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk)).forEach(o => put(o, nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.min(fMaxY, Math.max(0, o.it.fy)), o.w, o.h, cw), true));
         // 3) 没记过的：自然位置没被占就用自然位置，否则找最靠前的空位；然后记下来，以后别的图标动了也不会连带乱跑
         L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h }; put(o, fFree(placed, q) ? q : ((!o.widget && gridSpot(placed, o.w, o.h, cw, CG, RG)) || firstSpot(placed, o.w, o.h, cw)), true); });
         if (dirty) saveHome(h);
@@ -471,7 +473,9 @@
         let w = Math.round(d.el.offsetWidth || R.width), h = Math.round(d.el.offsetHeight || R.height);
         if (d.dock) { const a = G.g.querySelector('.app-icon'); w = a ? Math.round(a.offsetWidth) : Math.round((cw - 36) / 4); h = a ? Math.round(a.offsetHeight) : 84; }
         const cx = R.left + R.width / 2, cy = R.top + Math.min(R.height, h * 1.07) / 2;
-        const q = nearSpot(freeRects(d.dock ? null : d.el), cx - G.ox - w / 2, cy - G.oy - h / 2, w, h, cw);
+        const others = freeRects(d.dock ? null : d.el), pb = parseFloat(getComputedStyle(G.g).paddingBottom) || 0;
+        const lim = Math.max(0, G.g.clientHeight - G.pt - pb - h - 6, others.reduce((m, o) => Math.max(m, o.y + o.h), 0) + 8);   // 最低能放到哪
+        const q = nearSpot(others, cx - G.ox - w / 2, Math.min(cy - G.oy - h / 2, lim), w, h, cw);
         return { fx: +(q.x / cw).toFixed(4), fy: Math.round(q.y) };
     }
     // 从别的应用回到桌面 / 旋转屏幕：桌面刚显示出来时才能量得到尺寸，所以这时候再排一次
