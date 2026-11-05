@@ -83,9 +83,9 @@
                 if (!API_KEY) { unlock(L.app); remember(L.by, '你把我的「' + app.name + '」锁住了，我哄了你一句「' + clip(t, 50) + '」，你解开了', { fact: false }); uiAlert('已解锁', 1400); go(); return; }
                 $('tkCoax').disabled = true; $('tkCoax').textContent = nm + ' 在想……';
                 let r = null; try { r = parseJSONLoose(await callPersona(L.by, timeContext() + '\n你刚刚把我的「' + app.name + '」锁住了（理由：' + (L.why || '吃醋') + '）。我来哄你，说：「' + String(t).slice(0, 80) + '」。请按你的人设决定要不要消气解锁：诚意够就解，不够可以再傲娇一下，但别太难哄。只输出JSON：{"accept":true或false,"say":"你回我的话，口语，40字内"}', 1.0)); } catch (e) {}
-                const ok = !r || r.accept !== false, say = (r && r.say) ? oneLine(r.say) : (ok ? '好啦，这次放过你。' : '再哄哄我。');
+                const ok = !r || r.accept !== false, say = (r && r.say) ? oneLine(r.say) : '';
                 remember(L.by, '你把我的「' + app.name + '」锁住了，我来哄你：「' + clip(t, 50) + '」，你' + (ok ? '消了气，解开了锁，说「' + clip(say, 40) + '」' : '还没消气，说「' + clip(say, 40) + '」'), { fact: ok, imp: 2 });
-                if (ok) { unlock(L.app); try { bumpMood(L.by, 1); addIntimacy(L.by, 1); } catch (e) {} uiAlert(nm + '：' + say, 2800); go(); } else { $('tkCoax').disabled = false; $('tkCoax').textContent = '再哄一次'; uiAlert(nm + '：' + say, 3200); }
+                if (ok) { unlock(L.app); try { bumpMood(L.by, 1); addIntimacy(L.by, 1); } catch (e) {} uiAlert(say ? nm + '：' + say : '已解锁', 2800); go(); } else { $('tkCoax').disabled = false; $('tkCoax').textContent = '再哄一次'; uiAlert(say ? nm + '：' + say : nm + ' 还没消气', 3200); }
             };
             $('tkForce').onclick = async () => {
                 if (!(await uiConfirm('强制解锁的话，' + nm + ' 会有点不高兴哦。确定吗？', { ok: '强制解锁' }))) return;
@@ -203,7 +203,7 @@
         const C = cfg(), a = getChar(actorId); if (!C.peek.on || !a) return false;
         const m = mine(actorId, C.peek.apps); if (!m.saw.length) return false;
         const follow = depth < 1 ? ['imp', 'lock', 'ghost'].filter((k) => feats(actorId).indexOf(k) >= 0) : [];
-        const r = parseJSONLoose(await withTimeout(callPersona(actorId, timeContext() + '\n你刚刚偷偷翻了我的手机（真实内容）：\n' + m.text.slice(0, 900) + '\n触发原因：' + reason + '\n吃醋强度：' + JEAL[C.jeal] + '\n请以角色口吻反应，只依据上面真的看到的内容，别编没看到的。只输出JSON：{"say":"你立刻想对我说的话，口语50字内","after":"如果过一会儿才坦白你偷看了，你会怎么说，口语50字内，要提到你翻了我手机","act":"翻手机时的小动作或内心OS，12字内"' + (follow.length ? ',"do":[可选的后续动作，格式同前：' + follow.map((k) => '{"t":"' + k + '",…}').join('、') + '，不想做就填[]]' : '') + '}', 1.0), 70000));
+        const r = parseJSONLoose(await withTimeout(callPersona(actorId, timeContext() + '\n你刚刚偷偷翻了我的手机（真实内容）：\n' + m.text.slice(0, 900) + '\n触发原因：' + reason + '\n吃醋强度：' + JEAL[C.jeal] + '\n请以角色口吻反应，只依据上面真的看到的内容，别编没看到的。只输出JSON：{"say":"你立刻想对我说的话，口语50字内","after":"如果过一会儿才坦白你偷看了，你会怎么说，口语50字内，要提到你翻了我手机","act":"翻手机时的小动作或内心OS，12字内"' + (follow.length ? ',"do":[可选的后续动作，格式同前：' + follow.map((k) => '{"t":"' + k + '",…，why 和 after 必填}').join('、') + '，不想做就填[]]' : '') + '}', 1.0), 70000));
         if (!r || !String(r.say || '').trim()) return false;
         const say = oneLine(r.say), after = oneLine(r.after || r.say);
         addLog({ k: 'peek', actor: actorId, saw: m.saw, say: say, act: String(r.act || ''), notify: C.peek.notify });
@@ -265,9 +265,11 @@
         const why = String(d.why || '吃醋了').slice(0, 30);
         dd((o) => { o.locks[app.id] = { by: actorId, until: Date.now() + min * MIN, why: why }; });
         addLog({ k: 'lock', actor: actorId, app: app.name, min: min, why: why }); paintLocks();
-        const after = oneLine(d.after || ('哼，「' + app.name + '」先别用了。'));
-        remember(actorId, '你因为「' + why + '」把我的「' + app.name + '」锁了 ' + min + ' 分钟，对我说了「' + clip(after, 50) + '」', { fact: true, imp: 2 });
-        say2chat(actorId, after);
+        // 事后的话：计划里带了就用；没带（后续动作 / 强制触发时模型常漏填）就让角色按人设、结合真实理由现想一句，绝不套固定句子
+        let after = oneLine(d.after || '');
+        if (!after && API_KEY) { try { after = oneLine(await withTimeout(callPersona(actorId, timeContext() + '\n你刚刚因为「' + why + '」把我的「' + app.name + '」锁住了 ' + min + ' 分钟。请你按你的人设、用你平时跟我说话的口吻，对我说一句话（宣布、嘴硬、撒娇、警告、傲娇都行，看你的性格）。要结合你锁它的真实原因，别用「先别用了」这类套话。口语40字内。只输出这句话。', 1.0), 60000)); } catch (e) {} }
+        remember(actorId, '你因为「' + why + '」把我的「' + app.name + '」锁了 ' + min + ' 分钟' + (after ? '，对我说了「' + clip(after, 50) + '」' : '，什么也没说'), { fact: true, imp: 2 });
+        if (after) say2chat(actorId, after);
         return true;
     }
 
@@ -276,7 +278,9 @@
     // 小号和 TA 本人共用同一份记忆（v50.js 里把两边的记忆合在一起看），聊天时伪装成陌生人（见 v50.js 的 disguise）。
     async function doGhost(actorId, d) {
         const C = cfg(), a = getChar(actorId); if (!C.ghost.on || !a) return false;
-        const nick = String(d.nick || '').trim().slice(0, 10) || pick(['晚风', '路过的人', '阿远', '小满', '云朵']), hello = oneLine(d.text || '你好，可以认识一下吗？').slice(0, 40);
+        let nick = String(d.nick || '').trim().slice(0, 10), hello = oneLine(d.text || '').slice(0, 40);
+        if ((!nick || !hello) && API_KEY) { try { const g = parseJSONLoose(await withTimeout(callPersona(actorId, timeContext() + '\n你要偷偷开一个微信小号，伪装成陌生人来加我好友。请按你的人设想一个小号昵称（别带你的名字，10字内）和一句好友验证消息（20字内，不能出现你的真名，像陌生人搭讪）。只输出JSON：{"nick":"...","text":"..."}', 1.0), 60000)); if (g) { nick = nick || String(g.nick || '').trim().slice(0, 10); hello = hello || oneLine(g.text || '').slice(0, 40); } } catch (e) {} }
+        if (!nick || !hello) return false;
         const gid = 'gh_' + Date.now();
         dd((o) => { o.ghosts.unshift({ id: gid, charId: actorId, nick: nick, hello: hello, st: 'pending', ts: Date.now(), spoil: !!C.ghost.spoil, revealed: false }); });
         addLog({ k: 'ghost', actor: actorId, nick: nick, hello: hello, gid: gid });
@@ -316,12 +320,11 @@
         const ch = getChar(cid), a = ch && getChar(ch.ghostOf); if (!ch || !a || ch.revealed) return false;
         const cs = getChars(), c2 = cs.find((x) => x.id === cid); c2.revealed = true; c2.remark = ch.name + '（' + a.name + ' 的小号）'; saveChars(cs);   // 先标记，之后 TA 的提示词就不再叫它继续伪装
         let line = '';
-        if (API_KEY) { try { const r = parseJSONLoose(await withTimeout(callPersona(cid, timeContext() + '\n你用小号「' + ch.name + '」伪装成陌生人和我聊天，现在身份被揭开了（' + (how === 'caught' ? '我认出了你' : '你自己忍不住坦白了') + '）。请按你的人设说一句话，可以害羞、嘴硬、得意或撒娇，口语50字内。只输出JSON：{"say":"..."}', 1.0), 60000)); line = r && r.say ? oneLine(r.say) : ''; } catch (e) {} }
-        if (!line) line = '……被你发现了。';
+        for (let i = 0; i < 2 && !line && API_KEY; i++) { try { const r = parseJSONLoose(await withTimeout(callPersona(cid, timeContext() + '\n你用小号「' + ch.name + '」伪装成陌生人和我聊天，现在身份被揭开了（' + (how === 'caught' ? '我认出了你' : '你自己忍不住坦白了') + '）。请按你的人设说一句话，可以害羞、嘴硬、得意或撒娇，口语50字内。只输出JSON：{"say":"..."}', 1.0), 60000)); line = r && r.say ? oneLine(r.say) : ''; } catch (e) {} }
         pushHistory(cid, { role: 'system', content: '「' + ch.name + '」其实是 ' + a.name + ' 的小号' });
-        pushHistory(cid, { role: 'assistant', content: line });
+        if (line) pushHistory(cid, { role: 'assistant', content: line });
         const gr = dat().ghosts.find((x) => x.gid === cid); if (gr) dd((o) => { const x = o.ghosts.find((v) => v.id === gr.id); if (x) x.revealed = true; });
-        remember(a.id, '你用小号「' + ch.name + '」的身份被揭开了（' + (how === 'caught' ? '我认出了你' : '你自己忍不住坦白了') + '），你说「' + clip(line, 50) + '」', { fact: true, imp: 3, k: '关系' });
+        remember(a.id, '你用小号「' + ch.name + '」的身份被揭开了（' + (how === 'caught' ? '我认出了你' : '你自己忍不住坦白了') + '）' + (line ? '，你说「' + clip(line, 50) + '」' : ''), { fact: true, imp: 3, k: '关系' });
         try { bumpMood(a.id, 1); addIntimacy(a.id, 1); renderChatList(); renderContacts(); } catch (e) {}
         try { if (typeof chatRoomOpen === 'function' && chatRoomOpen() && currentChatCharId === cid) renderChatMessages(); } catch (e) {}
         return true;
@@ -331,8 +334,8 @@
         const ch = getChar(cid); if (!ch || !ch.ghostOf || ch.revealed) return null;
         if (guessId === ch.ghostOf) { await revealGhost(cid, 'caught'); return true; }
         const gn = nameOf(guessId); let deny = '';
-        if (API_KEY) { try { deny = oneLine(await withTimeout(callPersona(cid, timeContext() + '\n我在微信里怀疑你其实是「' + gn + '」。你现在用的是小号，身份还没被揭穿：请按你的人设自然地反应（装傻、反问、觉得好笑、有点心虚都行，但不要承认），口语40字内。只输出这句话。', 1.0), 60000)); } catch (e) {} }
-        pushHistory(cid, { role: 'assistant', content: deny || pick(['哈哈，你认错人了吧？', '谁呀？我就是我呀。', '你把我当成谁了？']) });
+        for (let i = 0; i < 2 && !deny && API_KEY; i++) { try { deny = oneLine(await withTimeout(callPersona(cid, timeContext() + '\n我在微信里怀疑你其实是「' + gn + '」。你现在用的是小号，身份还没被揭穿：请按你的人设自然地反应（装傻、反问、觉得好笑、有点心虚都行，但不要承认），口语40字内。只输出这句话。', 1.0), 60000)); } catch (e) {} }
+        if (deny) pushHistory(cid, { role: 'assistant', content: deny });
         remember(ch.ghostOf, '我怀疑你的小号「' + ch.name + '」是「' + gn + '」（猜错了，我还没认出是你），你' + (deny ? '回了「' + clip(deny, 30) + '」' : '否认了'), { fact: true, imp: 2 });
         try { if (typeof chatRoomOpen === 'function' && chatRoomOpen() && currentChatCharId === cid) renderChatMessages(); } catch (e) {}
         return false;

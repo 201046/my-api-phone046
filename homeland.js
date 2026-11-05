@@ -164,15 +164,15 @@
         if (t.spot && Date.now() < t.stay && r < .8) return;
         if (r < .5) {
             const cand = []; Rm.items.forEach(it => { const d = dOf(it); (d.spots || []).forEach((sp, i) => { if (!occupied(it, i, 'ta') && !(E.me.spot && E.me.spot.id === it.id && E.me.spot.idx === i)) cand.push({ it: it, i: i, w: spotWeight(it, sp, dp) }); }); });
-            if (cand.length) { let tot = cand.reduce((a, c) => a + c.w, 0), x = Math.random() * tot, ch = cand[0]; for (const c of cand) { x -= c.w; if (x <= 0) { ch = c; break; } } setSpot(t, ch.it, ch.i); t.stay = Date.now() + rnd(20000, 45000); const u = dOf(ch.it).use; if (Math.random() < .5 && IDLE[u]) setTimeout(() => speak('ta', pick(IDLE[u])), 2500); return; }
+            if (cand.length) { let tot = cand.reduce((a, c) => a + c.w, 0), x = Math.random() * tot, ch = cand[0]; for (const c of cand) { x -= c.w; if (x <= 0) { ch = c; break; } } setSpot(t, ch.it, ch.i); t.stay = Date.now() + rnd(20000, 45000); const u = dOf(ch.it).use; if (Math.random() < .5 && IDLE[u]) setTimeout(() => ownLine('你正在小家园里做自己的事，随口自言自语，或对我说一句。', IDLE[u], 45000), 2500); return; }
         }
         if (r < .72) { goTo(t, rnd(20, SW - 20), rnd((roomKey === 'in' ? FT : GT) + 14, SH - 6)); return; }
         if (r < .94) { // 来找我
             const side = E.me.x > SW / 2 ? -14 : 14; goTo(t, E.me.x + side, E.me.y);
             if (Math.random() < .35) { const k = pick(TOGS.filter(g => g.free || findUse(g.use))); setTimeout(() => { if (tog) return; tog = { g: k, invite: true, t0: Date.now(), done: false, wait: true }; speak('ta', k.inv || ('一起' + k.n + '吧？'), 9000); }, 1800); }
-            else setTimeout(() => speak('ta', pick(VISIT)), 1800); return;
+            else setTimeout(() => ownLine('你走到我身边来了，想跟我搭句话。', VISIT, 45000), 1800); return;
         }
-        const b = Math.random(); speak('ta', pick(['今天过得好快', '你猜我在想什么', '嗯…再待一会儿', '这里好安静']));
+        ownLine('你一个人待着，随口说点什么。', ['今天过得好快', '你猜我在想什么', '嗯…再待一会儿', '这里好安静'], 45000);
     }
 
     // ---------- 一起做 ----------
@@ -228,6 +228,12 @@
     }
     function ctxText() { const a = act(E.ta); return '【小家园·像素小屋】我(用户)和你(角色)住在一起。现在是' + DPN[curDp()] + '，我们在' + (roomKey === 'in' ? '室内' : '庭院') + (a ? '，你' + a : '') + '。' + petText(); }
     function petText() { try { const L = []; ['in', 'out'].forEach(rk => ((S[rk] || {}).items || []).forEach(it => { const d = IT[it.k]; if (d && d.pats) { const pl = d.pats.find(q => q[0] === (it.pat || 'plain')); L.push((pl && it.pat ? pl[1] : '') + d.n.replace('小', '')); } })); return L.length ? '小屋里养着：' + L.join('、') + '。' : ''; } catch (e) { return ''; } }
+    // 有 API 时，TA 小家园里的气泡一律由角色按人设现想；接口没配或这次失败，才退回预设短句（pool）。被限流时宁可不说话，也不抽预设句
+    async function ownLine(task, pool, gap, ms) {
+        if (!API_KEY) { if (pool && pool.length) speak('ta', pick(pool), ms); return; }
+        const l = await aiLine(ctxText() + task + '请你以角色本人的口吻说一句话，口语、有感情、符合你的人设，不超过25字，只输出这句话。', null, gap || 45000);
+        if (l && isOpen) speak('ta', l, ms);
+    }
     async function aiLine(task, fallback, gap) {
         if (!API_KEY || Date.now() - aiAt < (gap || 20000)) return fallback; aiAt = Date.now();
         try { const r = oneLine(await callPersona(cid(), task, 1.0)); return r || fallback; } catch (e) { return fallback; }
@@ -262,8 +268,8 @@
         goTo(E.me, p.x, p.y);
     }
     async function pokeTA() {
-        const e = E.ta; e.busy = true; e.next = Date.now() + 12000; burst(e.x, e.y - 24, 'heart', 3); const fb = pick(['诶？干嘛戳我', '嗯？在呢', '再戳就要还手了哦', '想我啦']); speak('ta', fb, 4000);
-        const line = await aiLine(ctxText() + '我戳了你一下。请你以角色本人的口吻说一句话，口语、有感情，不超过25字，只输出这句话。', null, 12000); if (line) speak('ta', line, 5500); e.busy = false;
+        const e = E.ta; e.busy = true; e.next = Date.now() + 12000; burst(e.x, e.y - 24, 'heart', 3); const fb = pick(['诶？干嘛戳我', '嗯？在呢', '再戳就要还手了哦', '想我啦']); if (!API_KEY) speak('ta', fb, 4000);
+        const line = await aiLine(ctxText() + '我戳了你一下。请你以角色本人的口吻说一句话，口语、有感情，不超过25字，只输出这句话。', null, 12000); if (line) speak('ta', line, 5500); else if (API_KEY) speak('ta', fb, 4000); e.busy = false;
     }
 
     // ---------- 界面 ----------
@@ -305,7 +311,7 @@
     }
     function onClose() { isOpen = false; clearInterval(timer); closePanel(); }
     async function welcome() {
-        if (!S.auto) return; const fb = pick(['你来啦～', '回来啦，我等你好一会儿了', '欢迎回家']); speak('ta', fb, 4200);
+        if (!S.auto) return; ownLine('我刚回到小家园，你看到我来了，想对我说句话。', ['你来啦～', '回来啦，我等你好一会儿了', '欢迎回家'], 1, 4200);
         const t0 = S.day.d !== todayStr(); if (t0) { S.day = { d: todayStr(), dec: 0 }; saveS(); }
         if ((S.day.dec || 0) < 2 && Date.now() - (S.lastDecor || 0) > 6 * 3600 * 1000) setTimeout(() => { if (isOpen) taDecorate(false); }, 5200);
     }
@@ -425,7 +431,7 @@
         render(true); const c = document.createElement('canvas'); c.width = SW * 4; c.height = SH * 4; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, 0, SW * 4, SH * 4);
         x.fillStyle = 'rgba(255,255,255,.88)'; x.fillRect(0, SH * 4 - 30, SW * 4, 30); x.fillStyle = '#6b4a3a'; x.font = 'bold 15px sans-serif'; x.fillText(who() + ' 和我 · ' + new Date().toLocaleDateString('zh-CN'), 12, SH * 4 - 10);
         const url = c.toDataURL('image/png'), L = $('hlLayer'); L.innerHTML = '<div class="hl-photo"><img src="' + url + '"><div class="hl-row"><a class="hl-btn" download="小家园合影.png" href="' + url + '">保存图片</a><button class="hl-btn alt" id="hlPhX">关闭</button></div><p class="hl-hint">手机上也可以长按图片保存</p></div>'; L.classList.remove('hidden'); $('hlPhX').onclick = () => L.classList.add('hidden');
-        burst(E.me.x, E.me.y - 20, 'spark', 3); speak('ta', pick(['咔嚓～', '这张我要留着', '笑一个']), 3000);
+        burst(E.me.x, E.me.y - 20, 'spark', 3); ownLine('我刚用手机给我们俩拍了一张合影，你看到了。', ['咔嚓～', '这张我要留着', '笑一个'], 1, 3000);
     }
 
     // ---------- 导出给小人编辑器 / 外部 ----------
