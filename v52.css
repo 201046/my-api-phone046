@@ -20,3 +20,10 @@ body.xh-alt #wechatTabs .tab[data-tab="moments"]{display:none}
 .xh-btns{display:flex;gap:10px;margin-top:16px}
 .xh-btns button{flex:1;padding:10px 0;border:none;border-radius:10px;font-size:15px;background:rgba(120,120,128,.16);color:inherit;cursor:pointer}
 .xh-btns button.ok{background:var(--theme-dark,#07c160);color:var(--card-bg,#fff)}
+/* 小号模式：「我」页面只显示小号，不和主号混着；通讯录里没有「添加角色 / 新建角色卡」 */
+body.xh-alt #wechatTabMe .scroll-area > :not(#xhMe){display:none !important}
+body.xh-alt #addContactBtn,body.xh-alt #newCharacterBtn{display:none !important}
+.xh-card{display:flex;align-items:center;gap:14px;padding:6px 2px 14px}
+.xh-card img{width:64px;height:64px;border-radius:12px;flex:none}
+.xh-card b{font-size:18px}
+.xh-card p{margin:3px 0 0;font-size:12px;color:var(--text-sub,#999);word-break:break-all}

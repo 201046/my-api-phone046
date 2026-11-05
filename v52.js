@@ -160,12 +160,13 @@
     let inFilter = 0;
 
     /* ================= 3. 切换账号 + 小号资料 ================= */
-    function refreshAll() { try { renderChatList(); } catch (e) { } try { renderContacts(); } catch (e) { } try { renderAllPickers(); } catch (e) { } paintMe(); pills(); }
+    function refreshAll() { try { renderChatList(); } catch (e) { } try { renderContacts(); } catch (e) { } try { renderAllPickers(); } catch (e) { } paintMe(); pills(); titleSync(); }
     function setMode(m) {
         upd((o) => { o.mode = m; if (m === 'alt') o.unseen = 0; });
         document.body.classList.toggle('xh-alt', m === 'alt');
         xhPage = null; refreshAll();
         try { const cur = document.querySelector('#wechatTabs .tab.active'); if (m === 'alt' && cur && cur.dataset.tab === 'moments') switchWechatTab('chat'); } catch (e) { }
+        titleSync();
     }
     function pills() {
         ['wechatTabChat', 'wechatTabContacts'].forEach((id) => {
@@ -177,19 +178,44 @@
     function paintMe() {
         const sa = document.querySelector('#wechatTabMe .scroll-area'); if (!sa) return;
         let box = $('xhMe'); if (!box) { box = document.createElement('div'); box.id = 'xhMe'; box.className = 'me-section'; const card = sa.querySelector('.me-card'); sa.insertBefore(box, card ? card.nextSibling : sa.firstChild); box.addEventListener('click', onMe); }
-        const o = D(), h = '<p class="section-title">微信小号</p><div class="cell-group">'
-            + '<div class="cell-item" data-xh="prof" style="cursor:pointer"><span>小号资料</span><span class="cell-arrow">' + esc(o.acc.name || '还没设置') + ' ›</span></div>'
-            + '<div class="cell-item" data-xh="switch" style="cursor:pointer"><span>' + (o.mode === 'alt' ? '回到主号' : '切换到小号') + (o.unseen ? '<i class="xh-dot"></i>' : '') + '</span><span class="cell-arrow">›</span></div></div>'
-            + '<p class="hint-line" style="margin:6px 2px 0">用小号去加 TA 的微信号，TA 会把你当成陌生人。TA 的微信号在聊天详情里。</p>';
+        const o = D(), alt = o.mode === 'alt', nm = o.acc.name || '';
+        let h;
+        if (alt) {
+            h = '<div class="xh-card"><img src="' + avatarSvg(nm || '小') + '" alt=""><div><b>' + esc(nm || '小号') + '</b><p>微信号：' + esc(myWxid()) + '</p>' + (o.acc.sig ? '<p>' + esc(o.acc.sig) + '</p>' : '') + '</div></div>'
+                + '<div class="cell-group">'
+                + '<div class="cell-item" data-xh="goadd" style="cursor:pointer"><span>添加朋友（搜微信号）</span><span class="cell-arrow">›</span></div>'
+                + '<div class="cell-item" data-xh="prof" style="cursor:pointer"><span>小号资料</span><span class="cell-arrow">›</span></div>'
+                + '<div class="cell-item" data-xh="acct" style="cursor:pointer"><span>切换账号</span><span class="cell-arrow">当前：小号 ›</span></div></div>'
+                + '<p class="hint-line" style="margin:6px 2px 0">现在是小号：这里的聊天、通讯录和主号完全分开，TA 会把你当陌生人。</p>';
+        } else {
+            h = '<p class="section-title">账号</p><div class="cell-group">'
+                + '<div class="cell-item" data-xh="acct" style="cursor:pointer"><span>切换账号' + (o.unseen ? '<i class="xh-dot"></i>' : '') + '</span><span class="cell-arrow">当前：主号 ›</span></div>'
+                + '<div class="cell-item" data-xh="prof" style="cursor:pointer"><span>小号资料</span><span class="cell-arrow">' + esc(nm || '还没设置') + ' ›</span></div></div>';
+        }
         if (box._h !== h) { box.innerHTML = h; box._h = h; }
     }
+    function goAdd() {
+        xhPage = 'add'; xhHit = null; xhQ = '';
+        try { switchWechatTab('contacts'); } catch (e) { }
+        try { renderContacts(); } catch (e) { }
+    }
+    async function switchAccount() {
+        const o = D(), main = (store.getItem('myName') || '我');
+        const v = await uiChoose('切换账号', [{ label: '主号 · ' + main, v: 'main', primary: o.mode === 'main' }, { label: '小号 · ' + (o.acc.name || '还没设置'), v: 'alt', primary: o.mode === 'alt' }, { label: '取消', v: null }]); if (!v || v === o.mode) return;
+        if (v === 'alt' && !D().acc.name) { uiAlert('先设置一下小号资料吧'); await profileSheet(); if (!D().acc.name) return; }
+        setMode(v); uiAlert(v === 'alt' ? '已切换到小号' : '已切换到主号', 1400);
+    }
     async function onMe(e) {
-        const d = e.target.closest('[data-xh]'); if (!d) return;
-        if (d.dataset.xh === 'prof') { await profileSheet(); paintMe(); }
-        else if (d.dataset.xh === 'switch') {
-            if (mode() === 'alt') { setMode('main'); return; }
-            if (!D().acc.name) { uiAlert('先设置一下小号资料吧'); await profileSheet(); paintMe(); if (!D().acc.name) return; }
-            setMode('alt'); try { openApp('chat'); switchWechatTab('chat'); } catch (x) { }
+        const d = e.target.closest('[data-xh]'); if (!d) return; const k = d.dataset.xh;
+        if (k === 'prof') { await profileSheet(); paintMe(); pills(); }
+        else if (k === 'acct') await switchAccount();
+        else if (k === 'goadd') goAdd();
+    }
+    function titleSync() {   // 顶部标题 / 右上角「＋」：小号模式下标题带「小号」，「＋」直接变成添加朋友
+        const t = $('chatAppTitle'); if (t) t.textContent = mode() === 'alt' ? '微信 · 小号' : '微信';
+        const app = $('chatApp'), hd = app && app.querySelector('.app-header'); if (hd && !hd._xh) {
+            hd._xh = 1;
+            hd.addEventListener('click', (e) => { if (mode() !== 'alt') return; const b = e.target.closest('.hdr-btn'); if (!b) return; e.stopPropagation(); e.preventDefault(); goAdd(); }, true);
         }
     }
     function profileSheet() {
@@ -438,6 +464,7 @@
     /* ================= 启动 ================= */
     function init() {
         try { installAlt(); } catch (e) { }
+        try { hook('openApp', (old) => function (n) { const r = old.apply(this, arguments); if (n === 'chat') { try { titleSync(); } catch (e) { } } return r; }, 'openApp#xh'); } catch (e) { }
         try { installFilters(); } catch (e) { }
         try { installContacts(); } catch (e) { }
         try { installDetail(); } catch (e) { }
