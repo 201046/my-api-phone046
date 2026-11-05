@@ -3,7 +3,7 @@
 (function () {
     'use strict';
     if (typeof products === 'undefined' || typeof merchants === 'undefined') return;
-    const $ = (id) => document.getElementById(id), esc = (s) => escapeHtml(String(s == null ? '' : s));
+    const $ = (id) => document.getElementById(id), esc = (s) => escapeHtml(String(s == null ? '' : s)), icon = (s) => { s = String(s == null ? '' : s); return /^\s*<svg[\s>]/i.test(s) ? s : esc(s); };
     const KP = 'customProducts', KM = 'customMerchants';
     const ld = (k) => { try { return JSON.parse(store.getItem(k) || '[]') || []; } catch (e) { return []; } };
     const sv = (k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch (e) { uiAlert('保存失败：存储空间不足'); } };
@@ -26,7 +26,7 @@
         + '.sx-row input,.sx-row textarea,.sx-row select{border:1px solid var(--border-color);background:var(--bg-color);color:var(--theme-dark);border-radius:12px;padding:10px 12px;font-size:14px;font-family:inherit;width:100%}.sx-row textarea{min-height:92px;resize:vertical}'
         + '.sx-chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:12px 0}.sx-chk input{width:18px;height:18px}'
         + '.sx-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:.5px solid var(--border-color);font-size:14px}.sx-item .t{flex:1;min-width:0}.sx-item .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sx-item .t small{color:var(--text-sub);font-size:12px}'
-        + '.sx-item .ic{width:38px;height:38px;border-radius:12px;background:var(--bg-color);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}'
+        + '.sx-item .ic svg{width:22px;height:22px}.sx-item .ic{width:38px;height:38px;border-radius:12px;background:var(--bg-color);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}'
         + '.sx-empty{text-align:center;color:var(--text-sub);font-size:13px;padding:22px 0}.sx-tip{font-size:12px;color:var(--text-sub);line-height:1.6;margin:6px 0}'
         + '.mine-card{background:var(--card-bg);border-radius:18px;padding:14px;margin:0 10px 10px;display:flex;gap:12px}.mine-card .mi{width:46px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--theme-color) 12%,var(--card-bg));color:var(--theme-color);display:flex;align-items:center;justify-content:center;flex-shrink:0}.mine-card .mi svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}'
         + '.mine-card{position:relative}.mine-del{position:absolute;right:10px;top:10px;border:0;background:transparent;color:#e5484d;font-size:12px;padding:4px 8px;border-radius:10px;opacity:.85}.mine-card b{font-size:14px}.mine-card p{font-size:13px;margin-top:4px;line-height:1.5}.mine-card small{color:var(--text-sub);font-size:11px}';
@@ -95,7 +95,7 @@
         const draw = (body, foot, close) => {
             const arr = ld(KP);
             body.innerHTML = '<p class="sx-tip">在这里添加你自己的商品，它们会出现在「推荐」或「给TA挑礼物」里，TA 主动给你买东西时也可能会选到。</p>'
-                + (arr.length ? arr.map((p) => '<div class="sx-item"><div class="ic">' + esc(p.img) + '</div><div class="t"><b>' + esc(p.title) + '</b><small>¥' + esc(p.price) + ' · ' + (p.cat === 'gift' ? '礼物' : '推荐') + '</small></div><button class="sx-btn sm ghost" data-e="' + p.id + '">编辑</button><button class="sx-btn sm ghost" data-d="' + p.id + '">删除</button></div>').join('') : '<div class="sx-empty">还没有自己的商品</div>')
+                + (arr.length ? arr.map((p) => '<div class="sx-item"><div class="ic">' + icon(p.img) + '</div><div class="t"><b>' + esc(p.title) + '</b><small>¥' + esc(p.price) + ' · ' + (p.cat === 'gift' ? '礼物' : '推荐') + '</small></div><button class="sx-btn sm ghost" data-e="' + p.id + '">编辑</button><button class="sx-btn sm ghost" data-d="' + p.id + '">删除</button></div>').join('') : '<div class="sx-empty">还没有自己的商品</div>')
                 + '<div class="sx-chk" style="margin-top:14px"><input type="checkbox" id="sxTaBuy"' + (taBuyOn() ? ' checked' : '') + '><label for="sxTaBuy">允许 TA 主动给我买东西（外卖 / 网购）</label></div>'
                 + '<button class="sx-btn ghost" id="sxTaNow" style="width:100%;margin-top:6px">让 TA 现在就给我买点什么</button>';
             foot.innerHTML = '<button class="sx-btn" id="sxAdd">＋ 新增商品</button>';
@@ -131,7 +131,7 @@
         const draw = (body, foot, close) => {
             const arr = ld(KM);
             body.innerHTML = '<p class="sx-tip">在这里开你自己的小店、加你们爱吃的菜，TA 主动给你点外卖时也可能会选到。</p>'
-                + (arr.length ? arr.map((m) => '<div class="sx-item"><div class="ic">' + esc(m.img) + '</div><div class="t"><b>' + esc(m.name) + '</b><small>' + esc(m.cat) + ' · ' + m.dishes.length + ' 个菜品</small></div><button class="sx-btn sm ghost" data-e="' + m.id + '">编辑</button><button class="sx-btn sm ghost" data-d="' + m.id + '">删除</button></div>').join('') : '<div class="sx-empty">还没有自己的商家</div>')
+                + (arr.length ? arr.map((m) => '<div class="sx-item"><div class="ic">' + icon(m.img) + '</div><div class="t"><b>' + esc(m.name) + '</b><small>' + esc(m.cat) + ' · ' + m.dishes.length + ' 个菜品</small></div><button class="sx-btn sm ghost" data-e="' + m.id + '">编辑</button><button class="sx-btn sm ghost" data-d="' + m.id + '">删除</button></div>').join('') : '<div class="sx-empty">还没有自己的商家</div>')
                 + '<div class="sx-chk" style="margin-top:14px"><input type="checkbox" id="sxTaBuy"' + (taBuyOn() ? ' checked' : '') + '><label for="sxTaBuy">允许 TA 主动给我买东西（外卖 / 网购）</label></div>'
                 + '<button class="sx-btn ghost" id="sxTaNow" style="width:100%;margin-top:6px">让 TA 现在就给我点点什么</button>';
             foot.innerHTML = '<button class="sx-btn" id="sxAdd">＋ 新增商家</button>';
