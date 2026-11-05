@@ -1507,6 +1507,7 @@ function histCardHtml(m) {
     const c = String(m.content == null ? '' : m.content);
     let r;
     if (m.gen && window.ChatX) return ChatX.genHtml(m);
+    if (m.photoDesc && window.PhotoSend) return PhotoSend.cardHtml(m.photoDesc);
     if (/^\[表情包:/.test(c) && (m.face || m.img)) return stickerBubbleHtml(m.face ? { face: m.face } : { data: m.img });
     if (m.img && /^\[(图片|表情包)\]/.test(c)) return '<div class="bubble"><img src="' + m.img + '" style="max-width:' + (c.indexOf('表情') > 0 ? 120 : 150) + 'px;border-radius:8px;display:block;"></div>';
     if ((r = /^\[转账\]¥([\d.]+)(?: 说明：([\s\S]*))?$/.exec(c))) return '<div class="msg-card card-transfer"><span class="mc-ic">' + LI('transfer') + '</span><div class="mc-body"><div class="mc-t1">¥' + escapeHtml(r[1]) + '</div><div class="mc-t2">' + (r[2] ? escapeHtml(r[2]) : '转账') + '</div></div></div>';
@@ -1652,7 +1653,7 @@ function openMsgSheet(idx) {
     msgSel = { idx: idx, armed: false };
     const g = (id) => document.getElementById(id);
     g('msgSheetPreview').textContent = String(m.content).slice(0, 80);
-    const tagLike = /^\[/.test(String(m.content)) || !!m.img;
+    const tagLike = /^\[/.test(String(m.content)) || !!m.img || !!m.photoDesc;
     g('msgEditBtn').classList.toggle('hidden', tagLike);
     g('msgCopyBtn').classList.toggle('hidden', !!m.img);
     const canRegen = !currentGroupId && m.role === 'assistant' && hist.slice(idx).every(x => x.role === 'assistant') && idx >= tailBurstStart(hist);
@@ -2004,7 +2005,7 @@ function cmtClean(t) {
     return oneLine(t).replace(/^回复[^：:]{0,20}[：:]\s*/, '').trim().slice(0, 140);
 }
 // 已经存进去的旧评论里带着心声的，显示时也去掉
-function cmtShow(t) { t = String(t == null ? '' : t); return /心[声聲]/.test(t) ? (cmtClean(t) || t.replace(/[\[［【(（]\s*心[声聲][\s\S]*$/, '').trim()) : t; }
+function cmtShow(t) { t = String(t == null ? '' : t); if (window.looksThoughtLeak && looksThoughtLeak(t)) return '（这条评论混进了模型的思考内容，长按可以「重新生成」或「删除」）'; return /心[声聲]/.test(t) ? (cmtClean(t) || t.replace(/[\[［【(（]\s*心[声聲][\s\S]*$/, '').trim()) : t; }
 function momentsRemember(charId, text, imp) { try { if (window.TK && TK.remember) TK.remember(charId, text, { type: 'moments', fact: true, imp: imp || 2, k: '经历' }); else logActivity(charId, 'moments', text); } catch (e) {} }
 const clipS = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 // 评论区最近几条，给 AI 看（「我」= 用户本人）

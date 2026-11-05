@@ -14,7 +14,39 @@
 
     /* ================= ① 剥掉推理文字 ================= */
     const TAGS = '(think|thinking|thought|reasoning)';
-    function stripThink(t) {
+    /*LEAK-BEGIN*/
+    // 有些模型（Gemini 系等）会把「思考摘要」直接写进回复正文，没有 <think> 标签：
+    //   **Analyzing the Request**\nOkay, so the scenario is this: ……（一大段英文推理）\n真正的回复
+    // 这里认出这种「英文粗体小标题 + 英文推理」的开头，把它连同后面英文为主的段落一起丢掉，只留真正的回复。
+    const LAT = /[A-Za-z]/g, CJK = /[\u3400-\u9fff\uf900-\ufaff]/g;
+    const cnt = (s, re) => (s.match(re) || []).length;
+    const CUE = /^(?:okay|ok|alright|all right|so|let me|let['’]s|i['’]?m|i['’]?ve|i['’]?ll|i need|i should|i will|i have|i want|i can|the user|the scenario|the character|my response|my goal|first|now|hmm|this is|they|considering|analyzing|looking|thinking|crafting|drafting)\b/i;
+    const CUE2 = /^(?:okay|alright|all right|let me think|the user (?:wants|is|asked|has|said)|i need to (?:respond|write|craft|reply)|my response|the scenario)\b/i;
+    const HEAD = /^\*\*([^*\n]{4,120})\*\*[ \t]*/;
+    const engLine = (l) => { const a = cnt(l, LAT), c = cnt(l, CJK); return a >= 3 && a >= c * 3; };
+    const headOnly = (l) => /^\s*\*\*[^*\n]{2,120}\*\*\s*$/.test(l);
+    function isLeakHead(s) {
+        const h = HEAD.exec(s); if (!h) return null;
+        const a = cnt(h[1], LAT), c = cnt(h[1], CJK);
+        if (!/[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(h[1]) || a < c * 3) return null;
+        const rest = s.slice(h[0].length).replace(/^\s+/, '');
+        return (CUE.test(rest) || cnt(rest.split('\n')[0], LAT) >= 20 && engLine(rest.split('\n')[0])) ? h : null;
+    }
+    function looksThoughtLeak(t) { const s = String(t == null ? '' : t).replace(/^\s+/, ''); return !!isLeakHead(s); }
+    function dropThought(t) {
+        const s = String(t == null ? '' : t).replace(/^\s+/, '');
+        if (!s) return t;
+        let lines;
+        if (s.charAt(0) === '*' && isLeakHead(s)) lines = s.split('\n');
+        else if (CUE2.test(s) && cnt(s.split('\n')[0], LAT) >= 20 && engLine(s.split('\n')[0])) lines = s.split('\n');
+        else return t;
+        while (lines.length && (!lines[0].trim() || headOnly(lines[0]) || engLine(lines[0].replace(HEAD, '')))) lines.shift();
+        return lines.join('\n').replace(/^\s+/, '');
+    }
+    window.looksThoughtLeak = looksThoughtLeak;
+    /*LEAK-END*/
+    function stripThink(t) { return dropThought(stripTags(t)); }
+    function stripTags(t) {
         t = String(t == null ? '' : t);
         if (!/think|thought|reasoning/i.test(t)) return t.replace(PART, '');
         t = t.replace(new RegExp('<' + TAGS + '\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>', 'gi'), '');
