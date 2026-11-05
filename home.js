@@ -19,7 +19,21 @@
         if (desk.classList.contains('cream')) cream();
         dots();
         if (editing) decorate();
+        try { selfCheck(); } catch (e) { }
     };
+    // 自检：桌面可见、本页有图标，却一个都看不见（量错位置被存了下来 / 图层没画出来）→ 清掉本页记的位置重排一次，并强制重绘
+    let scTry = 0;
+    function selfCheck() {
+        const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden') || (dr && dr.on) || editing) return;
+        const icons = Array.from(g.querySelectorAll('[data-app],[data-fo]')); if (!icons.length) { scTry = 0; return; }
+        const gr = g.getBoundingClientRect(); if (!gr.width) return;
+        const seen = icons.some(n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > gr.top + 4 && r.top < gr.bottom - 4 && r.right > gr.left && r.left < gr.right; });
+        if (seen) { scTry = 0; return; }
+        if (scTry >= 1) return; scTry++;
+        const h = getHome(), pg = window.homePage || 0; h.items.forEach(i => { if ((i.page || 0) === pg && i.t !== 'w') { delete i.fx; delete i.fy; delete i.chk; delete i.gr; delete i.gc; } }); saveHome(h);
+        setTimeout(() => { if (!(dr && dr.on)) window.renderHome(); }, 30);
+    }
+    function repaint() { const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden')) return; g.style.transform = 'translateZ(0)'; void g.offsetHeight; g.style.transform = ''; }
     function hello() {
         const h = new Date().getHours();
         return h < 5 ? '夜深啦，早点睡觉' : h < 11 ? '早安，今天也要元气满满' : h < 14 ? '午安～记得好好吃饭' : h < 18 ? '下午好，来杯热茶吧' : h < 23 ? '晚上好，今天辛苦啦' : '该睡觉啦，晚安';
@@ -481,6 +495,11 @@
     // 从别的应用回到桌面 / 旋转屏幕：桌面刚显示出来时才能量得到尺寸，所以这时候再排一次
     let wasHid = desk.classList.contains('hidden');
     new MutationObserver(() => { const hid = desk.classList.contains('hidden'); if (wasHid && !hid && !isFree() && !(dr && dr.on)) window.renderHome(); wasHid = hid; }).observe(desk, { attributes: true, attributeFilter: ['class'] });
+    // 手指按着时定时重建会把正在点的图标换掉（点了没反应）；从后台切回来 iOS 可能丢图层，回来时重排 + 重绘
+    desk.addEventListener('touchstart', () => { window.__homeTouching = true; }, { passive: true });
+    ['touchend', 'touchcancel'].forEach(ev => desk.addEventListener(ev, () => { setTimeout(() => { window.__homeTouching = false; }, 300); }, { passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { if (!(dr && dr.on) && !desk.classList.contains('hidden')) { window.renderHome(); repaint(); } }, 150); });
+    window.addEventListener('pageshow', () => { setTimeout(() => { if (!(dr && dr.on) && !desk.classList.contains('hidden')) { window.renderHome(); repaint(); } }, 150); });
     let rzT = 0; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!(dr && dr.on)) window.renderHome(); }, 200); });
     window.renderHome();
 })();

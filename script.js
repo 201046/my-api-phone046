@@ -5293,7 +5293,7 @@ function appBy(id) { return HOME_APPS.find(a => a.id === id); }
 function iconHtml(a, h, dock) {
     const c = h.icons[a.id] || {}, nm = c.name || a.name;
     let inner, style = '', cls = 'icon-bg ' + (c.img ? 'custom-img' : a.cls);
-    if (c.img) style = ' style="background-image:url(\'' + c.img + '\')"'; else if (!c.text && homeStyleOf('icon') !== 'color') inner = glyphSvg(a.id); else inner = c.text ? escapeHtml(c.text) : glyphSvg(a.id);
+    if (c.img) style = ' style="background-image:url(\'' + avSrc(c.img) + '\')"'; else if (!c.text && homeStyleOf('icon') !== 'color') inner = glyphSvg(a.id); else inner = c.text ? escapeHtml(c.text) : glyphSvg(a.id);
     return '<div class="' + (dock ? 'dock-icon' : 'app-icon') + '" data-app="' + a.id + '"><div class="' + cls + '"' + style + '>' + (inner || '') + '</div><span>' + escapeHtml(nm) + '</span></div>';
 }
 function widgetHtml(w) {
@@ -5352,11 +5352,19 @@ function renderHome() {
     }).join('');
     dock.innerHTML = h.dock.map(id => { const a = appBy(id); return a ? iconHtml(a, h, true) : ''; }).join('');
     dock.style.display = h.dock.length ? '' : 'none';
+    window.__homeSig = homeSig();
+}
+// 桌面「画什么」的指纹：没变就不用每 20 秒把整块桌面拆了重建（iOS 上反复重建带毛玻璃和大图的图标，容易画丢图层）
+function homeSig() {
+    try {
+        const h = getHome(), pg = Math.min(window.homePage || 0, h.pages - 1), dk = $('desktop');
+        return pg + '|' + (dk ? dk.className : '') + '|' + JSON.stringify(h) + '|' + [homeStyleOf('icon'), homeStyleOf('widget')].join() + '|' + (new Date().getMinutes()) + '|' + (store.getItem('activeCharId') || '');
+    } catch (e) { return String(Math.random()); }
 }
 function folderHtml(f, h) {
-    const minis = (f.apps || []).map(appBy).filter(Boolean).slice(0, 9).map(a => { const c = h.icons[a.id] || {}; if (c.img) return '<i class="fo-mini custom-img" style="background-image:url(\'' + c.img + '\')"></i>'; const col = homeStyleOf('icon') === 'color'; return '<i class="fo-mini ' + (col ? a.cls : 'fo-plain') + '">' + (col ? '' : glyphSvg(a.id)) + '</i>'; }).join('');
+    const minis = (f.apps || []).map(appBy).filter(Boolean).slice(0, 9).map(a => { const c = h.icons[a.id] || {}; if (c.img) return '<i class="fo-mini custom-img" style="background-image:url(\'' + avSrc(c.img) + '\')"></i>'; const col = homeStyleOf('icon') === 'color'; return '<i class="fo-mini ' + (col ? a.cls : 'fo-plain') + '">' + (col ? '' : glyphSvg(a.id)) + '</i>'; }).join('');
     const fc = h.icons[f.id] || {};
-    if (fc.img) return '<div class="app-icon" data-fo="' + f.id + '"><div class="icon-bg custom-img" style="background-image:url(\'' + fc.img + '\')"></div><span>' + escapeHtml(f.name || '文件夹') + '</span></div>';
+    if (fc.img) return '<div class="app-icon" data-fo="' + f.id + '"><div class="icon-bg custom-img" style="background-image:url(\'' + avSrc(fc.img) + '\')"></div><span>' + escapeHtml(f.name || '文件夹') + '</span></div>';
     return '<div class="app-icon" data-fo="' + f.id + '"><div class="icon-bg fo-bg"><div class="fo-g">' + minis + '</div></div><span>' + escapeHtml(f.name || '文件夹') + '</span></div>';
 }
 function homeClick(e) {
@@ -5383,7 +5391,7 @@ $('desktopGrid').addEventListener('click', homeClick); $('desktopDock').addEvent
     d.addEventListener('mousedown', start); d.addEventListener('mouseup', stop); d.addEventListener('mousemove', move); d.addEventListener('mouseleave', stop);
     d.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-app],[data-fo],[data-w]')) e.preventDefault(); });
 })();
-setInterval(() => { const d = $('desktop'); if (d && !d.classList.contains('hidden') && !document.hidden) renderHome(); }, 20000);
+setInterval(() => { const d = $('desktop'); if (!d || d.classList.contains('hidden') || document.hidden || window.__homeTouching) return; if (window.__homeSig && window.__homeSig === homeSig()) return; renderHome(); }, 20000);
 
 // ---- 编辑主屏 ----
 function openHomeEdit() { openApp('homeEdit'); renderHomeEdit(); }
@@ -5394,13 +5402,13 @@ function renderHomeEdit() {
     box.innerHTML = h.items.map((it, i) => {
         let name, prev;
         if (it.t === 'f') { // 文件夹：以前整行被跳过，导致文件夹和里面的应用都改不了图标
-            const fc = h.icons[it.id] || {}, fprev = '<span class="he-prev he-w' + (fc.img ? ' custom-img' : '') + '"' + (fc.img ? ' style="background-image:url(\'' + fc.img + '\')"' : '') + '>' + (fc.img ? '' : '📁') + '</span>';
+            const fc = h.icons[it.id] || {}, fprev = '<span class="he-prev he-w' + (fc.img ? ' custom-img' : '') + '"' + (fc.img ? ' style="background-image:url(\'' + avSrc(fc.img) + '\')"' : '') + '>' + (fc.img ? '' : '📁') + '</span>';
             const frow = '<div class="he-row">' + fprev + '<div class="he-name">📁 ' + escapeHtml(it.name || '文件夹') + '</div><div class="he-ctl"><button data-ico="' + it.id + '">改图标</button><button data-he="up" data-i="' + i + '">↑</button><button data-he="down" data-i="' + i + '">↓</button></div></div>';
-            const inner = (it.apps || []).map(appBy).filter(Boolean).map(a => { const c = h.icons[a.id] || {}; return '<div class="he-row" style="margin-left:22px"><span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + c.img + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span><div class="he-name">' + escapeHtml(c.name || a.name) + '<small style="opacity:.5"> · 在文件夹里</small></div><div class="he-ctl"><button data-ico="' + a.id + '">改图标</button></div></div>'; }).join('');
+            const inner = (it.apps || []).map(appBy).filter(Boolean).map(a => { const c = h.icons[a.id] || {}; return '<div class="he-row" style="margin-left:22px"><span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + avSrc(c.img) + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span><div class="he-name">' + escapeHtml(c.name || a.name) + '<small style="opacity:.5"> · 在文件夹里</small></div><div class="he-ctl"><button data-ico="' + a.id + '">改图标</button></div></div>'; }).join('');
             return frow + inner;
         }
         if (it.t === 'w') { name = '▦ ' + (it.kind === 'custom' ? ((it.data && it.data.name) || '自定义组件') : HOME_WIDGETS[it.kind]); prev = '<span class="he-prev he-w">▦</span>'; }
-        else { const a = appBy(it.id); if (!a) return ''; const c = h.icons[a.id] || {}; name = c.name || a.name; prev = '<span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + c.img + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span>'; }
+        else { const a = appBy(it.id); if (!a) return ''; const c = h.icons[a.id] || {}; name = c.name || a.name; prev = '<span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + avSrc(c.img) + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span>'; }
         const ctl = it.t === 'w'
             ? (it.kind === 'custom' ? '<button data-he="custom" data-i="' + i + '">设计</button>' : '<button data-he="size" data-i="' + i + '">' + ({ s: '小', half: '中', wide: '大' }[it.size] || '中') + '</button>') + (it.kind === 'photo' ? '<button data-he="photo" data-i="' + i + '">选图</button>' : '') + (it.kind === 'stack' ? '<button data-he="stack" data-i="' + i + '">设计</button>' : '') + (it.kind === 'note' ? '<button data-he="note" data-i="' + i + '">编辑</button>' : '') + '<button data-he="del" data-i="' + i + '">删除</button>'
             : '<button data-he="icon" data-i="' + i + '">改图标</button><button data-he="dock" data-i="' + i + '" class="' + (h.dock.indexOf(it.id) >= 0 ? 'on' : '') + '">Dock</button><button data-he="vis" data-i="' + i + '" class="' + (h.hidden.indexOf(it.id) >= 0 ? '' : 'on') + '">' + (h.hidden.indexOf(it.id) >= 0 ? '已隐藏' : '显示') + '</button>';

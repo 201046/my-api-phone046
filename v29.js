@@ -123,3 +123,24 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+// ---- 键盘弹出时收起微信底栏（v83）：不依赖 visualViewport 的高度差（resizes-content 下它恒为 0），
+//      直接看「触屏设备上有没有输入框在聚焦」 ----
+(function () {
+    'use strict';
+    var root = document.documentElement, t = 0;
+    var touch = false;
+    try { touch = window.matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window); } catch (e) { }
+    if (!touch) return;
+    function isText(el) {
+        if (!el || !el.tagName) return false;
+        if (el.isContentEditable) return true;
+        if (el.tagName === 'TEXTAREA') return true;
+        if (el.tagName !== 'INPUT') return false;
+        return !/^(checkbox|radio|range|color|button|submit|file|image|reset)$/i.test(el.type || 'text');
+    }
+    function sync() { root.classList.toggle('tkb', isText(document.activeElement)); }
+    document.addEventListener('focusin', function () { clearTimeout(t); sync(); }, true);
+    document.addEventListener('focusout', function () { clearTimeout(t); t = setTimeout(sync, 200); }, true);
+    window.addEventListener('pagehide', function () { root.classList.remove('tkb'); });
+})();

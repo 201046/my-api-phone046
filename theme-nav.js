@@ -100,7 +100,7 @@
   N.studioBtn = $('bubbleStudioBtn');
   var pvTitle = titleByText(/气泡预览/), pvBox = sa.querySelector('.preview-chat');
   var tStyle = titleByText(/整体风格/), tColor = titleByText(/单色主题色/), tWall = titleByText(/桌面壁纸/), tLock = titleByText(/锁屏/),
-      tCss = titleByText(/自定义 CSS/), tBub = titleByText(/聊天气泡/), tAv = titleByText(/头像与图标/);
+      tGwp = titleByText(/全局壁纸/), tCss = titleByText(/自定义 CSS/), tBub = titleByText(/聊天气泡/), tAv = titleByText(/头像与图标/);
 
   /* ---------------- 预览（镜像真实聊天） ---------------- */
   var pv = document.createElement('div'); pv.id = 'tnPv'; pv.className = 'tn-pv';
@@ -214,8 +214,9 @@
 
   /* ---------------- ② 壁纸与锁屏 ---------------- */
   (function () {
-    hideTitle(tWall); hideTitle(tLock);
+    hideTitle(tWall); hideTitle(tLock); hideTitle(tGwp);
     sub('paper', '桌面壁纸', [$('wallpaperOptions'), $('uiWallpaperInput'), $('uiWallpaperUploadBtn')]);
+    sub('paper', '全局壁纸（所有 App 页面）', [$('gwpBox')]);
     var lockGroup = $('uiLockColor') && $('uiLockColor').closest('.cell-group');
     var rows = {};
     ['uiLockColor', 'lockColorSwatches', 'uiLockFont', 'uiLockTimeSize', 'uiLockWeather', 'uiLockChar', 'uiLockHint', 'uiSbPct'].forEach(function (id) { var e = $(id); rows[id] = e && e.closest('.ui-row'); });

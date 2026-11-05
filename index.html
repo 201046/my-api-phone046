@@ -70,11 +70,12 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     <link rel="stylesheet" href="v50.css?v=20261106v81">
     <link rel="stylesheet" href="v51.css?v=20261106v81">
     <link rel="stylesheet" href="v52.css?v=20261106v81">
+    <link rel="stylesheet" href="v53.css?v=20261106v81">
     <script>
     /* 启动加载器（第 1 步）：页面一打开就并行下载全部脚本。每个文件单独设超时、失败自动重试 3 次（间隔 0.4/0.8/1.6 秒），
        手机网络刚唤醒、偶尔抖一下时，不会再因为某一个文件失败就让整个页面半途而废。执行顺序由页面底部的加载器保证。 */
     (function(){
-      var B='20261106v81',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js','v48.js','v50.js','v51.js','v52.js','svg-guard.js','photo-send.js','moment-cmt.js'],jobs={};
+      var B='20261106v81',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','svg-guard.js','photo-send.js','moment-cmt.js'],jobs={};
       function get(f,n){n=n||0;
         return new Promise(function(res,rej){
           var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('timeout'))},30000);   // 只管「迟迟没有响应」；响应一到就撤掉计时，慢网络下载大文件不会被误杀
@@ -976,6 +977,17 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
                 <div id="wallpaperOptions" class="wallpaper-options"></div>
                 <input type="file" id="uiWallpaperInput" accept="image/*" style="display:none;">
                 <button id="uiWallpaperUploadBtn" class="btn-secondary">上传自己的壁纸</button>
+
+                <p class="section-title">③-3 全局壁纸（App 页面背景）</p>
+                <div id="gwpBox">
+                    <div id="gwpMode" class="seg tn-seg"><button type="button" data-v="off">关闭</button><button type="button" data-v="desktop">同桌面壁纸</button><button type="button" data-v="custom">自己的图</button></div>
+                    <div id="gwpPreview" class="gwp-prev"></div>
+                    <input type="file" id="gwpFile" accept="image/*" style="display:none;">
+                    <div class="cell-group"><div class="ui-row"><span>遮罩浓度</span><input type="range" id="gwpVeil" min="0" max="85" value="45"><span class="ui-val" id="gwpVeilVal">45</span></div></div>
+                    <button type="button" id="gwpUpload" class="btn-secondary">上传全局壁纸</button>
+                    <button type="button" id="gwpClear" class="btn-secondary" style="display:none">清除全局壁纸</button>
+                    <p class="hint-line">铺在微信、通讯录、设置等页面的空白处；聊天室用它自己的聊天背景，不受影响。</p>
+                </div>
 
                 <p class="section-title">③-2 锁屏（颜色、组件、壁纸）</p>
                 <div class="cell-group">
