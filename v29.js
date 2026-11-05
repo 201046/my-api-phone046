@@ -67,12 +67,22 @@
         var app = document.getElementById('chatRoomApp'), box = document.getElementById('chatBox');
         if (app && box && !app.classList.contains('hidden')) box.scrollTop = box.scrollHeight;
     }
+    // iOS 26 起，键盘上方那条「∧ ∨ ✓」是浮在页面上的玻璃条，不算进 visualViewport 的高度，
+    // 结果输入栏正好被它盖住（看得到聊天、看不到输入框）。检测到 iOS 26+ 就把手机再往上抬一条的高度。
+    // 想手动调：在浏览器控制台执行 localStorage.setItem('xsj_kblift','0') 关闭 / '60' 改成 60px（改完重新打开页面）。
+    var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    function kbLift() {
+        try { var o = localStorage.getItem('xsj_kblift'); if (o !== null && o !== '' && !isNaN(+o)) return Math.max(0, Math.min(120, +o)); } catch (e) { }
+        if (!isIOS) return 0;
+        try { return window.CSS && CSS.supports && CSS.supports('anchor-name', '--a') ? 56 : 0; } catch (e) { return 0; }   // 支持 CSS 锚点定位 = Safari 26+
+    }
     function fit() {
         raf = 0;
         var kb = root.classList.contains('xfull') && (window.innerHeight - vv.height) > 120;
         if (kb) {
             root.style.setProperty('--vvh', Math.round(vv.height) + 'px');
             root.style.setProperty('--vvt', Math.round(vv.offsetTop) + 'px');
+            root.style.setProperty('--kb-acc', kbLift() + 'px');
         }
         if (kb !== wasKb) { wasKb = kb; root.classList.toggle('kb', kb); if (kb) { toBottom(); setTimeout(toBottom, 120); } }
     }

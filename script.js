@@ -1260,7 +1260,8 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     const wctx = recentCtx(char, userMessage);
     const worldbook = worldPromptFor(worldIdsOfChar(char), wctx, scene);
     if (worldbook) systemContent += '\n\n【世界书设定】：\n' + worldbook;
-    if (char) systemContent += contextTail(char, scene) + (off ? '' : stickerHint() + (window.chatxHint ? window.chatxHint() : ''));
+    if (char && !off && window.DistRule) systemContent += DistRule.text(systemContent); // 异地 / 没见过面：线上不说得像人在身边（v51）
+    if (char) systemContent += contextTail(char, scene) + (off ? '' : stickerHint() + (window.chatxHint ? window.chatxHint(char) : ''));
     if (char && !useHistory) systemContent += recentChatDigest(char, 8);   // 没带聊天记录的调用（朋友圈评论等）：也带上刚刚聊的最后几句
     if (off) systemContent += OFFLINE_RULES;
     else if (opts.chat && getBool('chatSplit', true)) systemContent += SPLIT_HINT;
@@ -1367,6 +1368,7 @@ async function chatReply(charId, prompt, opts) {
     // 线上聊天：去掉括号/星号动作描写；[语音:...] 单独成行
     const segsOf = (t0) => { const r = segsOf0(t0); return (window.XThought && XThought.dropLeak) ? XThought.dropLeak(r, t0, charId) : r; };
     const segsOf0 = (t) => {
+        if (window.AvSwap) t = AvSwap.strip(t); // [换头像:N] 标记不当正文显示（v51）
         if (window.stripThink) t = stripThink(t);
         if (window.XThought) t = XThought.strip(t); // 心声标签不当正文显示
         if (window.XV37 && XV37.stripCnLeak) t = XV37.stripCnLeak(t); // 模型把中文思考过程写进正文时丢掉
@@ -1472,7 +1474,7 @@ async function chatReply(charId, prompt, opts) {
             const segs = segsOf(full);
             if (!segs.length) throw new Error('没有收到回复');
             if (paced) await finishPaced(segs); else finish(segs);
-            ok = true; if (window.XThought) XThought.attach(charId, full);
+            ok = true; if (window.XThought) XThought.attach(charId, full); try { window.AvSwap && AvSwap.apply(charId, full); } catch (e) { }
         } else {
             const reply = await askAI(prompt, true, charId, aiOpts);
             const segs = segsOf(reply);
@@ -1485,7 +1487,7 @@ async function chatReply(charId, prompt, opts) {
                 if (here()) showSeg(i, segs[i], idx);
             }
             if (needRender && here()) renderChatMessages();
-            ok = true; if (window.XThought) XThought.attach(charId, reply);
+            ok = true; if (window.XThought) XThought.attach(charId, reply); try { window.AvSwap && AvSwap.apply(charId, reply); } catch (e) { }
         }
     } catch (error) {
         const partial = segsOf(full);

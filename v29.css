@@ -68,7 +68,7 @@ html.sb-off .status-bar { visibility: hidden; }
 html.xfull, html.xfull body { height: 100%; min-height: 0; overflow: hidden; }
 
 /* ---------- 键盘弹出：整个手机跟着"可视区域"走，输入框始终在键盘上方 ---------- */
-html.xfull.kb .phone { top: var(--vvt, 0px); bottom: auto; height: var(--vvh, 100%); }
+html.xfull.kb .phone { top: var(--vvt, 0px); bottom: auto; height: calc(var(--vvh, 100%) - var(--kb-acc, 0px)); }
 
 /* ===== v2.9.2：查手机翻译（页面标题右侧的小「译」，译文以淡色小字跟在原文下面） ===== */
 .sw-trb{margin-left:auto;border:1px solid var(--border-color,rgba(128,128,128,.3));background:transparent;color:var(--text-sub,#999);font-size:11px;line-height:1;padding:4px 8px;border-radius:999px;cursor:pointer;opacity:.8}

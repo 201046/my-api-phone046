@@ -96,7 +96,7 @@
         if (!acct || k !== 'chat' || !data) return data; const c = getChar(cid()); if (!c) return data;
         const h = (c.chatHistory || []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim()).slice(-14);
         if (!h.length) return data;
-        const t = { name: '我', time: clock(), msgs: h.map((m) => ({ from: m.role === 'assistant' ? 'self' : 'them', text: String(m.content).slice(0, 160), preview: plainOf(m.content), card: cardOf(m) })) };
+        const t = { name: '我', real: true, time: clock(), msgs: h.map((m) => ({ from: m.role === 'assistant' ? 'self' : 'them', text: String(m.content).slice(0, 160), preview: plainOf(m.content), card: cardOf(m) })) };
         return Object.assign({}, data, { threads: [t].concat(data.threads || []) });
     }
     const clock = () => { const d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
@@ -204,8 +204,64 @@
         if (tok !== trTok || !pg.isConnected) return; btn.classList.remove('busy');
         els.forEach(o => { const t = cache[tgt + '\n' + o.t]; if (!t || t === o.t || !o.el.isConnected) return; const d = document.createElement('span'); d.className = 'sw-tr'; d.textContent = t; o.el.appendChild(d); });
     }
+    // ---------- 代 TA 回复（来自「功能许愿」）：在 TA 微信里的聊天里，以 TA 的身份给对方发消息 ----------
+    // 只对 TA 和别人的聊天开放（登录账号后多出来的「我」那条是真实聊天，不能在这里代回）。
+    function replyBar(t) {
+        return '<div class="sw-reply"><div class="sw-rtip">你正在以「' + esc(who()) + '」的身份回复「' + esc(t.name) + '」</div>'
+            + '<div class="sw-rrow"><textarea id="swRyIn" rows="1" enterkeyhint="send" autocomplete="off" placeholder="替 ' + esc(who()) + ' 回一句…"></textarea><button class="btn-primary" id="swRySend">发送</button></div>'
+            + '<div class="sw-rsub"><button class="ghost" id="swRyDraft">让 ' + esc(who()) + ' 代写一句</button><button class="ghost" id="swRyThem">让「' + esc(t.name) + '」回一条</button></div></div>';
+    }
+    // 当前打开的聊天在「已保存的数据」里是第几个（登录账号时，第 0 个是真实聊天，不在存档里）
+    function savedIdx() {
+        if (thread == null) return -1; if (!acct) return thread;
+        const L = Lget(), d = (((L || {}).swapPhone || {}).chat || {}).data; if (!d || !d.threads) return -1;
+        return thread - (withReal('chat', d).threads.length > d.threads.length ? 1 : 0);
+    }
+    function pushMsg(from, text) {
+        const i = savedIdx(); if (i < 0) return false; let ok = false;
+        lifeUpdate(cid(), (L) => { const t = (((L.swapPhone || {}).chat || {}).data || {}).threads; if (!t || !t[i]) return; (t[i].msgs = t[i].msgs || []).push({ from: from, text: text, by: from === 'self' ? 'me' : undefined }); t[i].time = clock(); ok = true; });
+        return ok;
+    }
+    function threadNow() { const L = Lget(), t = (((L || {}).swapPhone || {}).chat || {}).data; const i = savedIdx(); return t && t.threads && t.threads[i] || null; }
+    function redrawThread(keepFocus) {
+        renderPage().then(() => { const b = $('swBody'); if (b) b.scrollTop = b.scrollHeight; const x = $('swRyIn'); if (x && keepFocus) { try { x.focus({ preventScroll: true }); } catch (e) { } } });
+    }
+    function bindReply() {
+        const inp = $('swRyIn'), send = $('swRySend'); if (!inp || !send) return;
+        const grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(110, inp.scrollHeight) + 'px'; };
+        inp.addEventListener('input', grow);
+        const lock = (on) => { ['swRySend', 'swRyDraft', 'swRyThem'].forEach(id => { const b = $(id); if (b) b.disabled = on; }); };
+        const doSend = () => {
+            const text = inp.value.trim(); if (!text || busy) return; const t0 = threadNow(); if (!t0) return;
+            if (!pushMsg('self', text.slice(0, 500))) return;
+            try { logActivity(cid(), 'peek', (secret ? '有人用我的手机，以我的名义给「' + t0.name + '」发了一条微信：「' : '我让你替我给「' + t0.name + '」回了一条微信：「') + text.slice(0, 60) + '」'); } catch (e) { }
+            inp.value = ''; redrawThread(true);
+        };
+        send.onclick = doSend;
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); } });
+        const ctx = (t) => (t.msgs || []).slice(-8).map(m => (m.from === 'self' ? who() : t.name) + '：' + String(m.text || '').slice(0, 80)).join('\n');
+        $('swRyDraft').onclick = async () => {
+            if (needKey() || busy) return; const t = threadNow(); if (!t) return; busy = true; lock(true); const old = $('swRyDraft').textContent; $('swRyDraft').textContent = '写着…';
+            try {
+                const r = oneLine(await callPersona(cid(), '这是你微信里和「' + t.name + '」的聊天：\n' + ctx(t) + '\n请你以自己的口吻，写出你接下来会发给「' + t.name + '」的一句话（对方不是我）。口语，40字内，只输出这句话。', 1.0));
+                if (r) { inp.value = r; grow(); }
+            } catch (e) { uiAlert('没写出来：' + (e && e.message || e), 2200); }
+            busy = false; lock(false); const b = $('swRyDraft'); if (b) b.textContent = old;
+        };
+        $('swRyThem').onclick = async () => {
+            if (needKey() || busy) return; const t = threadNow(); if (!t) return;
+            if (inp.value.trim()) doSend();   // 输入框里还有没发的话，先发出去再让对方回
+            const t1 = threadNow() || t; busy = true; lock(true); const bt = $('swRyThem'); if (bt) bt.textContent = '对方正在输入…';
+            try {
+                const r = oneLine(await callPersona(cid(), '这是' + who() + '微信里和「' + t1.name + '」的聊天：\n' + ctx(t1) + '\n现在请你扮演「' + t1.name + '」（' + who() + '的熟人，不是我），写出对方接下来会回的一句话，符合这个人的身份和之前的语气。口语，40字内，只输出这句话，不要加名字前缀。', 1.0));
+                if (r) pushMsg('them', r.slice(0, 200));
+            } catch (e) { uiAlert('对方没回：' + (e && e.message || e), 2200); }
+            busy = false; redrawThread(false);
+        };
+    }
     function bindPage(k) {
         const pg = $('swPg'); if (!pg) return;
+        if (k === 'chat' && mode === 'ta' && thread != null) bindReply();
         pg.querySelectorAll('[data-th]').forEach(e => e.onclick = () => { thread = +e.dataset.th; renderPage(); });
         pg.querySelectorAll('[data-ph]').forEach(e => e.onclick = () => photoView(+e.dataset.ph));
         pg.querySelectorAll('[data-dl]').forEach(e => e.onclick = () => e.classList.toggle('open'));
@@ -216,7 +272,7 @@
         if (k === 'memo') return pageHead('备忘录 · ' + o.items.length + ' 条') + o.items.map(m => '<div class="sw-note" data-nt="1"><b>' + esc(m.title) + '</b><small>' + esc(m.time) + '</small><p>' + esc(m.text) + '</p></div>').join('');
         if (k === 'album') return pageHead('相册 · 最近') + '<div class="sw-photos">' + o.items.map((p, i) => '<button class="sw-ph-t" data-ph="' + i + '" style="--h:' + hueOf(p.scene) + '"><span>' + esc(String(p.scene).slice(0, 14)) + '</span><i>' + esc(p.time) + '</i></button>').join('') + '</div>';
         if (k === 'chat') {
-            if (thread != null && o.threads[thread]) { const t = o.threads[thread]; return pageHead(esc(t.name)) + '<div class="sw-chat">' + (t.msgs || []).map(m => bub(m.from === 'self', m.text, m.card)).join('') + '</div>'; }
+            if (thread != null && o.threads[thread]) { const t = o.threads[thread]; return pageHead(esc(t.name)) + '<div class="sw-chat">' + (t.msgs || []).map(m => bub(m.from === 'self', m.text, m.card)).join('') + '</div>' + (t.real ? '' : replyBar(t)); }
             return pageHead('微信') + o.threads.map((t, i) => '<div class="sw-row" data-th="' + i + '"><i style="--h:' + hueOf(t.name) + '">' + esc(String(t.name).slice(0, 1)) + '</i><div><b>' + esc(t.name) + '</b><p>' + esc(((t.msgs || []).slice(-1)[0] || {}).preview || ((t.msgs || []).slice(-1)[0] || {}).text || '') + '</p></div><small>' + esc(t.time || '') + '</small></div>').join('');
         }
         if (k === 'browser') {
