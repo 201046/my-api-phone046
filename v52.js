@@ -353,6 +353,7 @@
         const list = $('contactsList'); if (!list) return false;
         if (xhPage === 'add') {
             const o = D(); let h = sub('添加朋友') + '<div class="xh-add"><p class="xh-my">我的微信号：<b>' + esc(myWxid()) + '</b>　小号：' + esc(o.acc.name || '未设置') + '</p>'
+                + '<p class="xh-tip2">TA 的微信号在「聊天详情」里能看到，也可以自己改。</p>'
                 + '<div class="xh-srow"><input id="xhSearch" type="search" placeholder="搜索微信号" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(xhQ) + '"><button class="ct-btn" data-xh="search">搜索</button></div>';
             if (xhHit === 0) h += '<p class="ct-empty">该用户不存在</p>';
             else if (xhHit) {
@@ -360,7 +361,7 @@
                 h += '<div class="ct-row ct-req xh-hit"><span class="ct-av">' + (typeof charChatAvatarInner === 'function' ? charChatAvatarInner(c) : '') + '</span><div class="ct-mid"><b>' + esc(c.name) + '</b><p>微信号：' + esc(wxidOf(c)) + '</p></div>'
                     + (req ? '<span class="ct-st">' + statusOf(req) + '</span>' : '<button class="ct-btn" data-xh="apply" data-id="' + esc(c.id) + '">添加到通讯录</button>') + '</div>';
             }
-            h += '<p class="ct-foot">TA 的微信号在「聊天详情」里能看到，也可以自己改。</p></div>';
+            h += '</div>';
             list.innerHTML = h; return true;
         }
         if (xhPage === 'new') {
