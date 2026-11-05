@@ -71,8 +71,67 @@
     def('wreath', { n: '花环', cat: 'wall', layer: 'wall', w: 18, h: 18, price: 6, c: '#8fc096', draw(P, c) { P.e(9, 9, 8.5, 8.5, c); P.e(9, 9, 5, 5, 'rgba(0,0,0,0)'); P.clr(5, 5, 8, 8); [[3, 5], [14, 4], [15, 11], [9, 15], [3, 12], [8, 2]].forEach((p, i) => P.r(p[0], p[1], 2, 2, ['#f0a9b8', '#ffe08a', '#fff'][i % 3])); P.r(7, 15, 4, 2, '#e87f8f'); } });
 
     // ===== 小物 / 宠物 =====
-    def('cat', { n: '小猫咪', cat: 'toy', where: 'both', w: 18, h: 14, price: 18, c: '#f1c58f', anim: true, draw(P, c, o) { const f = (o && o.frame) || 0; P.e(8, 9, 7, 4.6, c); P.e(4, 5, 4, 3.6, c); P.r(1, 1, 2, 2, c); P.r(6, 1, 2, 2, c); P.p(2, 2, '#f6a9bd'); P.p(3, 5, '#2a2230'); P.p(6, 5, '#2a2230'); P.p(4, 7, '#f08a9a'); P.l(14, 11 - f, 17, 8 - f * 2, c); P.l(15, 11 - f, 17, 9 - f * 2, S(c, -.15)); P.r(3, 11, 3, 2, S(c, .35)); P.r(8, 12, 3, 2, S(c, .35)); P.r(3, 8, 2, 2, S(c, .45)); } });
-    def('dog', { n: '小狗狗', cat: 'toy', where: 'both', w: 20, h: 16, price: 20, c: '#f3e6d6', anim: true, draw(P, c, o) { const f = (o && o.frame) || 0; P.e(10, 10, 7.5, 4.8, c); P.e(5, 6, 4.2, 4, c); P.b(0, 4, 3, 6, S(c, -.28)); P.b(8, 3, 3, 5, S(c, -.28)); P.p(4, 6, '#2a2230'); P.p(7, 6, '#2a2230'); P.r(4, 8, 3, 2, '#3a2f3a'); P.l(17, 9 - f, 19, 6 - f, c); P.r(4, 13, 3, 3, S(c, -.1)); P.r(12, 13, 3, 3, S(c, -.1)); } });
+    // （小猫咪 / 小狗狗 / 小兔子的定义在下面「宠物与花色」一节里）
+    // ===== 宠物与花色（可在「布置」里选中宠物后换宠物、换花色；老存档没有 pat 字段 = 纯色，和以前一模一样）=====
+    const PET_KINDS = [['cat', '小猫咪'], ['dog', '小狗狗'], ['rabbit', '小兔子']];
+    const CAT_PATS = [['plain', '纯色'], ['tabby', '虎斑'], ['calico', '三花'], ['tortie', '玳瑁'], ['cow', '奶牛'], ['point', '重点色'], ['socks', '踏雪'], ['black', '黑猫']];
+    const DOG_PATS = [['plain', '纯色'], ['spot', '斑点'], ['patch', '黑白花'], ['saddle', '黑背'], ['husky', '哈士奇']];
+    const RABBIT_PATS = [['plain', '纯色'], ['cow', '奶牛']];
+    const INK = '#3a343d';
+    function catLook(t, c) {
+        const L = { body: c, a: null, b: null, earL: c, earR: c, feet: S(c, .35), chest: S(c, .45), eye: '#2a2230', tail: c, tail2: S(c, -.15), tip: null };
+        switch (t) {
+            case 'calico': L.body = '#fff7ec'; L.a = '#e9a35f'; L.b = INK; L.earL = L.a; L.earR = L.b; L.feet = L.chest = '#ffffff'; L.tail = L.a; L.tail2 = S(L.a, -.15); break;
+            case 'tortie': L.body = '#4c4045'; L.a = '#d98b4e'; L.earL = L.a; L.earR = L.body; L.feet = L.chest = S(L.body, .18); L.eye = '#ffd25a'; L.tail = L.body; L.tail2 = S(L.body, -.2); break;
+            case 'cow': L.body = '#fffaf4'; L.a = INK; L.earL = L.a; L.earR = L.body; L.feet = L.chest = '#ffffff'; L.tail = L.a; L.tail2 = S(L.a, -.2); break;
+            case 'point': L.body = S(c, .5); L.a = '#6b4f45'; L.earL = L.earR = L.a; L.feet = L.a; L.chest = S(c, .6); L.eye = '#6aa8e8'; L.tail = L.a; L.tail2 = S(L.a, -.2); break;
+            case 'socks': L.feet = L.chest = '#ffffff'; L.tip = '#ffffff'; break;
+            case 'black': L.body = '#3b3640'; L.earL = L.earR = L.body; L.feet = L.chest = S(L.body, .12); L.eye = '#ffd25a'; L.tail = L.body; L.tail2 = S(L.body, -.2); break;
+            case 'tabby': L.a = S(c, -.3); L.tail2 = L.a; break;
+        }
+        return L;
+    }
+    def('cat', { n: '小猫咪', cat: 'toy', where: 'both', w: 18, h: 14, price: 18, c: '#f1c58f', anim: true, pats: CAT_PATS, fixed: ['calico', 'tortie', 'cow', 'black'], draw(P, c, o) {
+        const f = (o && o.frame) || 0, t = (o && o.pat) || 'plain', L = catLook(t, c);
+        P.e(8, 9, 7, 4.6, L.body); P.e(4, 5, 4, 3.6, L.body); P.r(1, 1, 2, 2, L.earL); P.r(6, 1, 2, 2, L.earR);
+        if (t === 'calico') { P.e(2.5, 3, 1.8, 1.2, L.a); P.e(6.8, 3.2, 1.2, 1.2, L.b); P.e(6, 8, 3, 2, L.a); P.e(11, 9.5, 2.6, 2.2, L.b); }
+        else if (t === 'tortie') { P.e(2.8, 3.4, 1.6, 1.3, L.a); P.e(9, 7.5, 3, 1.8, L.a); P.e(12.2, 10.4, 2, 1.5, L.a); }
+        else if (t === 'cow') { P.e(2.2, 3.2, 1.8, 1.5, L.a); P.e(7, 8, 2.6, 2, L.a); P.e(12, 10, 2.4, 2, L.a); }
+        else if (t === 'point') { P.e(4, 6.3, 2, 1.8, L.a); }
+        else if (t === 'tabby') { [[7, 5, 2], [9, 5, 2], [11, 6, 2], [13, 7, 2]].forEach(q => P.r(q[0], q[1], 1, q[2], L.a)); P.r(3, 2, 1, 1, L.a); P.r(5, 2, 1, 1, L.a); P.r(4, 3, 1, 1, L.a); }
+        else if (t === 'socks') { P.e(4, 7, 1.5, 1, '#ffffff'); }
+        P.p(2, 2, '#f6a9bd'); P.p(3, 5, L.eye); P.p(6, 5, L.eye); P.p(4, 7, '#f08a9a');
+        P.l(14, 11 - f, 17, 8 - f * 2, L.tail); P.l(15, 11 - f, 17, 9 - f * 2, L.tail2); if (L.tip) P.p(17, 8 - f * 2, L.tip);
+        P.r(3, 11, 3, 2, L.feet); P.r(8, 12, 3, 2, L.feet); P.r(3, 8, 2, 2, L.chest);
+    } });
+    function dogLook(t, c) {
+        const L = { body: c, ear: S(c, -.28), leg: S(c, -.1), a: null, tail: c };
+        switch (t) {
+            case 'spot': L.body = '#fff8ee'; L.a = INK; L.ear = INK; L.leg = '#fff1dc'; L.tail = L.body; break;
+            case 'patch': L.body = '#fffaf2'; L.a = INK; L.ear = INK; L.leg = '#fff1dc'; L.tail = INK; break;
+            case 'saddle': L.a = S(c, -.32); L.ear = L.a; break;
+            case 'husky': L.body = '#9aa3b0'; L.a = '#ffffff'; L.ear = '#6f7886'; L.leg = '#ffffff'; L.tail = L.body; break;
+        }
+        return L;
+    }
+    def('dog', { n: '小狗狗', cat: 'toy', where: 'both', w: 20, h: 16, price: 20, c: '#f3e6d6', anim: true, pats: DOG_PATS, fixed: ['spot', 'patch', 'husky'], draw(P, c, o) {
+        const f = (o && o.frame) || 0, t = (o && o.pat) || 'plain', L = dogLook(t, c);
+        P.e(10, 10, 7.5, 4.8, L.body); P.e(5, 6, 4.2, 4, L.body); P.b(0, 4, 3, 6, L.ear); P.b(8, 3, 3, 5, t === 'patch' ? S(L.body, -.1) : L.ear);
+        if (t === 'spot') { P.e(9, 8, 1.4, 1.2, L.a); P.e(14, 10.5, 1.6, 1.3, L.a); P.e(12, 12.5, 1.2, 1, L.a); P.e(6.5, 3.5, 1.2, 1.1, L.a); }
+        else if (t === 'patch') { P.e(11, 9, 4.5, 2.6, L.a); P.e(2, 4, 1.8, 1.6, L.a); }
+        else if (t === 'saddle') { P.e(11, 8, 5, 2.4, L.a); }
+        else if (t === 'husky') { P.e(5, 8, 2.6, 1.8, L.a); P.r(5, 3, 1, 3, L.a); P.e(9, 12, 3, 2, L.a); }
+        P.p(4, 6, '#2a2230'); P.p(7, 6, '#2a2230'); P.r(4, 8, 3, 2, '#3a2f3a');
+        P.l(17, 9 - f, 19, 6 - f, L.tail); P.r(4, 13, 3, 3, L.leg); P.r(12, 13, 3, 3, L.leg);
+    } });
+    def('rabbit', { n: '小兔子', cat: 'toy', where: 'both', w: 16, h: 16, price: 16, c: '#f3ece4', anim: true, pats: RABBIT_PATS, fixed: ['cow'], draw(P, c, o) {
+        const f = (o && o.frame) || 0, t = (o && o.pat) || 'plain', cow = t === 'cow', body = cow ? '#fffaf4' : c;
+        P.e(8, 11, 5.5, 4, body); P.e(8, 6, 3.8, 3.2, body); P.e(6, 2.6, 1.1, 2.6, cow ? INK : body); P.e(10, 2.6, 1.1, 2.6, body);
+        P.r(6, 1, 1, 3, '#f6a9bd'); P.r(10, 1, 1, 3, '#f6a9bd');
+        if (cow) { P.e(11, 10, 2, 1.8, INK); P.e(5.5, 4.6, 1.3, 1.1, INK); }
+        P.p(6, 6, '#2a2230'); P.p(10, 6, '#2a2230'); P.p(8, 7, '#f08a9a');
+        P.e(14, 12 - f, 1.7, 1.7, '#ffffff'); P.r(4, 14, 3, 2, S(body, -.08)); P.r(9, 14, 3, 2, S(body, -.08));
+    } });
     def('teddy', { n: '泰迪熊', cat: 'toy', where: 'both', w: 14, h: 16, price: 8, c: '#d9a77a', draw(P, c) { P.e(7, 11, 4.6, 4.8, c); P.e(7, 5, 4.4, 4, c); P.e(3, 2, 2, 2, c); P.e(11, 2, 2, 2, c); P.e(7, 6, 2.2, 1.6, S(c, .4)); P.p(5, 4, '#2a2230'); P.p(9, 4, '#2a2230'); P.p(7, 6, '#2a2230'); P.r(0, 9, 2, 4, c); P.r(12, 9, 2, 4, c); P.r(5, 9, 4, 1, '#e87f8f'); } });
     def('books', { n: '书堆', cat: 'toy', where: 'both', w: 14, h: 10, price: 3, c: '#9bbbd9', draw(P, c) { P.b(0, 6, 14, 4, c); P.b(1, 3, 12, 3, '#f0a9b8'); P.b(2, 0, 10, 3, '#ffe08a'); P.r(1, 8, 12, 1, '#fff'); } });
     def('cushion', { n: '大抱枕', cat: 'toy', w: 16, h: 12, price: 4, c: '#f6c9d4', draw(P, c) { P.rr(0, 0, 16, 12, c); P.l(5, 6, 10, 6, S(c, -.2)); P.p(4, 3, S(c, .4)); } });
@@ -91,15 +150,15 @@
     def('swing', { n: '秋千', cat: 'out', where: 'out', w: 42, h: 46, price: 30, c: '#f0a9b8', use: 'swing', spots: [sit(0, 11, 2, '在荡秋千')], draw(P, c) { P.l(3, 45, 10, 1, '#a8714d'); P.l(4, 45, 11, 1, '#a8714d'); P.l(38, 45, 31, 1, '#a8714d'); P.l(37, 45, 30, 1, '#a8714d'); P.b(8, 0, 26, 3, '#a8714d'); P.r(16, 3, 1, 26, '#c9b79b'); P.r(25, 3, 1, 26, '#c9b79b'); P.b(14, 29, 14, 3, c); } });
     def('hammock', { n: '吊床', cat: 'out', where: 'out', w: 46, h: 32, price: 28, c: '#9bbbd9', use: 'hammock', spots: [lie(0, 12, 1, '在吊床上晃悠', false)], draw(P, c) { P.b(0, 0, 3, 32, '#a8714d'); P.b(43, 0, 3, 32, '#a8714d'); for (let i = 3; i < 43; i++) { const y = Math.round(8 + Math.sin((i - 3) / 40 * Math.PI) * 10); P.r(i, y, 1, 4, c); P.p(i, y + 4, S(c, -.2)); } } });
 
-    window.HLI = { ITEMS, CATS };
+    window.HLI = { ITEMS, CATS, PET_KINDS };
     window.HLA.itemSprite = (function () {
         const cache = {};
         return function (k, color, st) {
             const d = ITEMS[k]; if (!d) return null; st = st || {};
-            const fr = d.anim ? (st.frame || 0) : 0, key = k + '|' + color + '|' + (st.on ? 1 : 0) + '|' + fr + '|' + (k === 'window' ? st.dp : '') + '|' + (k === 'clock' ? Math.floor((st.now || new Date()).getTime() / 60000) : '');
+            const fr = d.anim ? (st.frame || 0) : 0, key = k + '|' + color + '|' + (d.pats ? (st.pat || '') : '') + '|' + (st.on ? 1 : 0) + '|' + fr + '|' + (k === 'window' ? st.dp : '') + '|' + (k === 'clock' ? Math.floor((st.now || new Date()).getTime() / 60000) : '');
             if (cache[key]) return cache[key];
             if (Object.keys(cache).length > 400) Object.keys(cache).slice(0, 200).forEach(x => delete cache[x]);
-            return (cache[key] = A.mk(d.w, d.h, (P) => d.draw(P, color || d.c, { on: st.on, dp: st.dp, now: st.now || new Date(), frame: fr })));
+            return (cache[key] = A.mk(d.w, d.h, (P) => d.draw(P, color || d.c, { on: st.on, dp: st.dp, now: st.now || new Date(), frame: fr, pat: st.pat })));
         };
     })();
 })();

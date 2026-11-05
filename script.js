@@ -261,12 +261,15 @@ function _uiDialog(msg, opt) {
         ok.className = opt.danger ? 'ok danger' : 'ok';
         inp.style.display = opt.input ? 'block' : 'none'; inp.value = opt.def || '';
         inp.placeholder = opt.placeholder || '';
+        // 默认内容较长（或明确要求 multi）时变成多行输入框：高度跟着内容走、可以拖大，回车换行；短的还是回车直接确定
+        const multi = !!opt.input && (opt.multi || String(opt.def || '').length > 22 || /\n/.test(String(opt.def || '')));
+        inp.rows = multi ? 6 : 1; inp.style.resize = multi ? 'vertical' : 'none'; inp.style.minHeight = multi ? '120px' : ''; inp.style.maxHeight = '45vh'; inp.style.overflowY = multi ? 'auto' : 'hidden';
         mask.classList.remove('hidden');
-        if (opt.input) setTimeout(() => inp.focus(), 50);
+        if (opt.input) setTimeout(() => { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { } }, 50);
         const done = v => { mask.classList.add('hidden'); ok.onclick = cancel.onclick = inp.onkeydown = null; resolve(v); };
         ok.onclick = () => done(opt.input ? inp.value : true);
         cancel.onclick = () => done(opt.input ? null : false);
-        inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value); };
+        inp.onkeydown = e => { if (e.key === 'Enter' && !multi) { e.preventDefault(); done(inp.value); } };
     });
 }
 function uiConfirm(msg, opt) { return _uiDialog(msg, Object.assign({ danger: /删除|清空|解散|移出|拉黑|黑名单/.test(msg) }, opt || {})); }
@@ -541,6 +544,8 @@ function applyUI() {
     if (ui.aiBubble) { r.setProperty('--ai-bubble', ui.aiBubble); r.setProperty('--ai-bubble-text', textOn(ui.aiBubble)); }
     else { r.removeProperty('--ai-bubble'); r.removeProperty('--ai-bubble-text'); }
     if (ui.chatBg) r.setProperty('--chat-bg', ui.chatBg); else r.removeProperty('--chat-bg');
+    // 标记「用户亲手选过颜色」：有些主题（奶油等）把气泡颜色写死了，靠这几个标记让用户选的颜色盖过去
+    { const h = document.documentElement; h.toggleAttribute('data-ui-my', !!ui.myBubble); h.toggleAttribute('data-ui-ai', !!ui.aiBubble); h.toggleAttribute('data-ui-bg', !!ui.chatBg); }
     r.setProperty('--bubble-radius', ui.bubbleRadius + 'px');
     r.setProperty('--chat-font', ui.fontSize + 'px');
     r.setProperty('--avatar-size', ui.avatarSize + 'px');
@@ -964,6 +969,7 @@ function currentAiAvatarHTML() { return charChatAvatarInner(getChar(currentChatC
 
 // ---- 发送方式：live=发一条回一条；idle=停顿几秒后一起回；manual=我点「让TA回复」才回 ----
 const PEND = {};
+const GRP_BUSY = {};   // 群聊正在生成回复的群 id
 function sendMode() { const v = String(store.getItem('sendMode') || 'live'); return v === 'idle' || v === 'manual' ? v : 'live'; }
 function idleSecs() { const n = parseFloat(store.getItem('sendIdle')); return n >= 2 && n <= 60 ? n : 6; }
 async function userTriggerReply(charId, prompt, opts) {
@@ -973,21 +979,36 @@ async function userTriggerReply(charId, prompt, opts) {
     if (m === 'idle') p.t = setTimeout(() => replyPending(charId), idleSecs() * 1000);
     refreshPend();
 }
+// 最后一条有效消息如果是我发的（TA 还没回 / 回复被我删掉了），就可以直接让 TA 接着回，不用重新手打
+function lastUserMsgNoReply(charId) {
+    try {
+        const h = getHistory(charId) || [];
+        for (let i = h.length - 1; i >= 0; i--) { const m = h[i]; if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue; return m.role === 'user' ? m : null; }
+    } catch (e) { }
+    return null;
+}
 async function replyPending(charId) {
-    const p = PEND[charId]; if (!p || currentAbort) return;
+    if (currentAbort) return;
+    let p = PEND[charId];
+    if (!p) {   // 没有「待回复」记录（比如删掉了 TA 的回复）：拿最后一条我发的消息来生成回复
+        const um = lastUserMsgNoReply(charId); if (!um) return;
+        p = { prompt: String(um.content || ''), opts: um.quote ? { quote: um.quote } : undefined };
+    }
     clearTimeout(p.t); delete PEND[charId]; refreshPend();
     if (!API_KEY) { uiAlert('请先在设置里填 API Key'); return; }
     return chatReply(charId, p.prompt, Object.assign({}, p.opts || {}));
 }
 function refreshPend() {
     let b = document.getElementById('replyNowBtn');
-    if (!b) { const sb = document.getElementById('sendBtn'); if (!sb) return; b = document.createElement('button'); b.id = 'replyNowBtn'; b.className = 'hidden'; b.onclick = () => { if (currentChatCharId) replyPending(currentChatCharId); }; sb.parentNode.insertBefore(b, sb); }
+    if (!b) { const sb = document.getElementById('sendBtn'); if (!sb) return; b = document.createElement('button'); b.id = 'replyNowBtn'; b.className = 'hidden'; b.onclick = () => { if (currentGroupId) { if (!GRP_BUSY[currentGroupId]) groupReply(currentGroupId, null); } else if (currentChatCharId) replyPending(currentChatCharId); }; sb.parentNode.insertBefore(b, sb); }
     const p = currentChatCharId && !currentGroupId ? PEND[currentChatCharId] : null;
+    const grpOrphan = !!currentGroupId && !GRP_BUSY[currentGroupId] && (() => { try { const h = ((getGroup(currentGroupId) || {}).chatHistory || []).filter(m => m && (m.role === 'user' || m.role === 'assistant')); return h.length > 0 && h[h.length - 1].role === 'user'; } catch (e) { return false; } })();
+    const orphan = grpOrphan || (!p && !currentAbort && currentChatCharId && !currentGroupId && !!lastUserMsgNoReply(currentChatCharId));   // 我最后发了消息、TA 没回（例如把 TA 的回复删了）
     // 状态没变就不碰 DOM：以前每 600ms 无条件重写 class / 文字，会唤醒悬浮窗的观察器并强制重排（v4.2.9）
-    if (p && !currentAbort) {
+    if ((p || orphan) && (!currentAbort || grpOrphan)) {
         if (b.classList.contains('hidden')) b.classList.remove('hidden');
-        const tx = sendMode() === 'idle' ? '马上回复' : '让TA回复'; if (b.textContent !== tx) b.textContent = tx;
-        const tt = '已发 ' + p.n + ' 条，TA 还没回'; if (b.title !== tt) b.title = tt;
+        const tx = p && sendMode() === 'idle' ? '马上回复' : '让TA回复'; if (b.textContent !== tx) b.textContent = tx;
+        const tt = p ? '已发 ' + p.n + ' 条，TA 还没回' : 'TA 还没回你最后这条，点一下让 TA 接着回'; if (b.title !== tt) b.title = tt;
     } else if (!b.classList.contains('hidden')) b.classList.add('hidden');
 }
 setInterval(refreshPend, 600);
@@ -3235,6 +3256,10 @@ function parseGroupReply(text, members) {
     return out.slice(0, 4);
 }
 async function groupReply(gid, nudge) {
+    if (GRP_BUSY[gid]) return; GRP_BUSY[gid] = true;
+    try { return await groupReply0(gid, nudge); } finally { GRP_BUSY[gid] = false; }
+}
+async function groupReply0(gid, nudge) {
     setTimeout(() => markUserRead(gid, true), 700);
     const typing = appendSystemMessage('群成员正在输入...');
     try {
@@ -3383,8 +3408,16 @@ function updateMoodUI() {
 }
 function lastUserTs(c) { const h = c.chatHistory || []; for (let i = h.length - 1; i >= 0; i--) if (h[i].role === 'user' && h[i].ts) return h[i].ts; return c.lastChatTs || 0; }
 function agoText(ts) { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); if (m < 1) return '刚刚'; if (m < 60) return m + '分钟前'; if (m < 1440) return Math.round(m / 60) + '小时前'; return Math.round(m / 1440) + '天前'; }
-function logActivity(charId, type, text) { const chars = getChars(); const c = chars.find(x => x.id === charId); if (!c) return; c.activity = c.activity || []; c.activity.unshift({ type, text, ts: Date.now() }); c.activity = c.activity.slice(0, 80); saveChars(chars); }
-function recentActivityText(c) { return (c.activity || []).filter(a => Date.now() - a.ts < 168 * 36e5).slice(0, 18).map(a => '- ' + agoText(a.ts) + '：' + a.text).join('\n'); }   // 各个软件里发生的互动都写在这里，条数放宽，不然一忙就被挤掉
+function logActivity(charId, type, text) { const chars = getChars(); const c = chars.find(x => x.id === charId); if (!c) return; c.activity = c.activity || []; c.activity.unshift({ type, text, ts: Date.now() }); c.activity = c.activity.slice(0, 240); saveChars(chars); }
+function recentActivityText(c) {
+    // 各个软件里发生的互动都写在这里。以前只看最近 7 天、最新 18 条，一忙就被挤掉，TA 就「忘了」；
+    // 现在看 21 天、最多 30 条，并且每个软件先保底留最近 3 条，再按时间补满。
+    const now = Date.now(), all = (c.activity || []).filter(a => a && a.text && now - a.ts < 21 * 24 * 36e5);
+    const per = {}, keep = new Set();
+    all.forEach((a, i) => { const k = a.type || 'x'; per[k] = (per[k] || 0) + 1; if (per[k] <= 3) keep.add(i); });
+    all.forEach((a, i) => { if (keep.size < 30 && !keep.has(i)) keep.add(i); });
+    return all.filter((a, i) => keep.has(i)).slice(0, 30).map(a => '- ' + agoText(a.ts) + '：' + String(a.text).slice(0, 150)).join('\n');
+}
 const TIME_RULE = '【时间规则】上面是设备的真实系统时间，一切以它为准。你没有钟表，只能依据它来感知时间；谈到早晚、饭点、睡觉、星期几、「今天/明天/昨天」时必须符合此刻真实时间。' +
     '时间会流逝：几分钟内的事才说「刚刚」；隔了几小时要说「下午/刚才」；隔夜要说「昨晚/今早」；隔了几天要说「好几天没找我了」；已经过去的时间不要说成还没到（例如已经是晚上，就不要说「等会儿吃午饭」）；做某件事需要的时间也要合理（刚说出门就不可能马上到）。' +
     '历史对话里用户消息开头括号里的时间是系统标注的真实发送时间，用来判断先后和间隔，你自己的回复里不要出现这种括号时间标注。' +
@@ -3532,9 +3565,21 @@ function identityGuard(c) {
     return '\n【设定优先·身份不变】你的身份、职业 / 学业、年龄、所在城市、作息，一律以上面的角色设定为准。记忆、聊天记录、日期（工作日 / 周末）只是补充信息，不能用来改变你的身份；如果它们和设定冲突（比如设定是大学生，却出现你在上班、加班、同事之类的内容），当作没看到，按设定来；设定里没写的日常细节，要符合设定身份地编，不要自己换一种人生。';
 }
 // 总结记忆时用：给总结助手看的人设摘要 + 防串戏规则（只用来核对，不写进记忆）
+// 整理记忆时用：写明「我」和角色各自的名字 / 性别，要求代词一律写对（以前整理时不知道性别，常把男生写成「她」）
+function memIdentityText(c) {
+    let un = '', me = { g: '', p: 'TA' }, ch = { g: '', p: 'TA' };
+    try { un = ((window.userFor && userFor(c)) || {}).name || ''; if (un === '我') un = ''; me = myGenderInfo(c); ch = charGenderInfo(c); } catch (e) { }
+    const mp = me.p, cp = ch.p;
+    let t = '\n\n【人物与性别（必须写对，优先级最高）】「我」是用户' + (un ? '，名字叫「' + un + '」' : '') + '，性别：' + (me.g || '未说明') + '；「' + (c.name || '角色') + '」是角色' + (ch.g ? '，性别：' + ch.g : '') + '。';
+    t += '整理时提到用户，优先直接写' + (un ? '名字「' + un + '」' : '「我」/「用户」') + '，尽量少用「他/她」；必须用代词时，用户只能写「' + mp + '」' + (mp === '她' ? '，绝不能写「他」' : mp === '他' ? '，绝不能写「她」' : '（性别不明，不要猜）') + '。';
+    if (cp !== 'TA') t += '提到「' + (c.name || '角色') + '」时代词只能写「' + cp + '」。';
+    t += '聊天记录或已有记忆里如果把性别 / 代词写错了，按这里改正。';
+    return t;
+}
 function memGuardText(c) {
     let card = ''; try { card = buildCharacterCard(c).replace(/\s+/g, ' ').slice(0, 420); } catch (e) { }
-    return '\n\n【防串戏规则】只记录聊天里「明确发生过」的事，不要推断、不要脑补、不要补全细节；不要新增或改动角色的身份、职业、学业、年龄、住处等设定。若聊天里角色的某句话和下面的角色设定冲突（例如设定是大学生却说自己在上班），那是误说，不要记进记忆。角色设定摘要（仅供核对，不要抄进记忆）：' + card;
+    let idt = ''; try { idt = memIdentityText(c); } catch (e) { }
+    return idt + '\n\n【防串戏规则】只记录聊天里「明确发生过」的事，不要推断、不要脑补、不要补全细节；不要新增或改动角色的身份、职业、学业、年龄、住处等设定。若聊天里角色的某句话和下面的角色设定冲突（例如设定是大学生却说自己在上班），那是误说，不要记进记忆。角色设定摘要（仅供核对，不要抄进记忆）：' + card;
 }
 function personaSystem(c) {
     let s = buildCharacterCard(c);

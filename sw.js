@@ -1,6 +1,6 @@
 /* 小手机 Service Worker：网络优先（始终先拿最新文件，不会出现"改了代码却还是旧版"），断网时才用缓存兜底。
    只处理同源的 GET 请求；API 请求（跨域 / POST）完全不经过这里。 */
-const CACHE = 'xsj-v69';
+const CACHE = 'xsj-v74';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
@@ -38,12 +38,14 @@ self.addEventListener('fetch', e => {
     try {
       // 网络优先；但有缓存时最多等 4 秒（网络不通时不会一直转圈），超时就先用缓存
       const net = fetch(req);
-      const cached = await offlineHit(req);
+      // 页面（navigate）超时可以退回旧页面（它引用的是配套的旧文件，自洽）；
+      // 但 css / js 这类带 ?v= 的子资源，超时只能用「同一个版本」的缓存——否则新页面配上旧样式 / 旧脚本，就会出现没排版的裸页面
+      const cached = req.mode === 'navigate' ? await offlineHit(req) : await caches.match(req, { ignoreSearch: false });
       let res;
       if (cached) {
         res = await Promise.race([net, new Promise(r => setTimeout(() => r(null), 4000))]);
         if (!res) { net.catch(() => { }); return cached; }
-      } else res = await net;
+      } else res = await net;   // 没有同版本缓存：老老实实等网络
       if (res && res.type === 'opaqueredirect') {
         // 首页被服务器跳转了：顺手把跳转后的页面存起来，下次没网也能打开
         e.waitUntil(fetch(new URL('./', self.registration.scope).href).then(r => (r && r.status === 200) ? caches.open(CACHE).then(c => c.put(new Request(new URL('./', self.registration.scope).href), r)) : null).catch(() => { }));

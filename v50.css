@@ -114,3 +114,14 @@
 #desktop:not(.editing) .desktop-grid { margin-top: -24px; padding-top: 24px; }
 #desktop.sweet:not(.editing) .desktop-grid { margin-top: -22px; }
 .ct-row, .ct-person { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+
+/* ---------- 用户亲手选的气泡颜色 / 聊天背景色，要盖过主题（奶油等）里写死的颜色 ----------
+   applyUI() 在选过颜色时给 <html> 打 data-ui-my / data-ui-ai / data-ui-bg 标记 */
+html[data-ui-my][data-theme] #chatRoomApp.chat-ios .user-message .bubble,
+html[data-ui-my][data-theme] #chatRoomApp .user-message .bubble:not(.sticker-img):not(.sticker-face):not(.gen-card) { background: var(--my-bubble); color: var(--my-bubble-text); }
+html[data-ui-ai][data-theme] #chatRoomApp.chat-ios .ai-message .bubble,
+html[data-ui-ai][data-theme] #chatRoomApp .ai-message .bubble:not(.sticker-img):not(.sticker-face):not(.gen-card) { background: var(--ai-bubble); color: var(--ai-bubble-text); }
+html[data-ui-my][data-theme] #chatRoomApp .input-area #sendBtn { background: var(--my-bubble); color: var(--my-bubble-text); }
+/* 没设聊天壁纸时，聊天区底色就是选的「聊天背景色」 */
+html[data-ui-bg] #chatRoomApp:not(.has-bg) .chat-box { background: var(--chat-bg); }
+html[data-ui-bg] .preview-chat:not(.has-bg) { background: var(--chat-bg); }

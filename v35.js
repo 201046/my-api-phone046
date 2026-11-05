@@ -262,13 +262,13 @@
             $('xmEvery').onchange = (e) => store.setItem('xmEvery', e.target.value);
             $('xmPin').addEventListener('change', async () => { const id = currentChatCharId; if (!id) return; await save(id, (bb) => { bb.pin = $('xmPin').value.trim().slice(0, 500); }); });
             $('xmNow').onclick = async () => { const id = currentChatCharId; if (!id) return; if (!API_KEY) { uiAlert('请先在设置里填 API Key'); return; } $('xmNow').disabled = true; $('xmStat').textContent = '正在整理…'; const n = await summarize(id, true); $('xmNow').disabled = false; renderPanel(); uiAlert(n ? '整理好了，新增 ' + n + ' 条' : '没有需要整理的新内容', 1800); };
-            $('xmAdd').onclick = async () => { const id = currentChatCharId; if (!id) return; const t = await uiPrompt('写一条你希望 TA 记住的事：'); if (!t || !String(t).trim()) return; await save(id, (bb) => { bb.items.push({ id: 'mb' + Date.now().toString(36), ts: Date.now(), range: fmt(Date.now()), text: String(t).trim().slice(0, 140), star: true }); }); renderPanel(); };
+            $('xmAdd').onclick = async () => { const id = currentChatCharId; if (!id) return; const t = await uiPrompt('写一条你希望 TA 记住的事：'); if (!t || !String(t).trim()) return; await save(id, (bb) => { bb.items.push({ id: 'mb' + Date.now().toString(36), ts: Date.now(), range: fmt(Date.now()), text: String(t).trim().slice(0, 600), star: true }); }); renderPanel(); };
             $('xmList').addEventListener('click', async (e) => {
                 const btn = e.target.closest('button[data-a]'); if (!btn) return; const row = btn.closest('.xm-item'), id = currentChatCharId, mid = row && row.dataset.id; if (!id || !mid) return;
                 const a = btn.dataset.a;
                 if (a === 'star') await save(id, (bb) => { const x = bb.items.find((i) => i.id === mid); if (x) x.star = !x.star; });
                 else if (a === 'del') { if (!(await uiConfirm('删除这条记忆吗？'))) return; await save(id, (bb) => { bb.items = bb.items.filter((i) => i.id !== mid); }); }
-                else if (a === 'edit') { const cur = (book(getChar(id)).items.find((i) => i.id === mid) || {}).text || ''; const t = await uiPrompt('修改这条记忆：', cur); if (t === null || t === undefined) return; await save(id, (bb) => { const x = bb.items.find((i) => i.id === mid); if (x) { if (String(t).trim()) x.text = String(t).trim().slice(0, 140); else bb.items = bb.items.filter((i) => i.id !== mid); } }); }
+                else if (a === 'edit') { const cur = (book(getChar(id)).items.find((i) => i.id === mid) || {}).text || ''; const t = await uiPrompt('修改这条记忆：', cur, { multi: true }); if (t === null || t === undefined) return; await save(id, (bb) => { const x = bb.items.find((i) => i.id === mid); if (x) { if (String(t).trim()) x.text = String(t).trim().slice(0, 600); else bb.items = bb.items.filter((i) => i.id !== mid); } }); }
                 renderPanel();
             });
             renderPanel();

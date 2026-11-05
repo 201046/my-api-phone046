@@ -81,7 +81,7 @@
             return r;
         });
     }
-    const APPNAME = { tarot: '测一测', takeout: '外卖', shopping: '淘宝', nest: '小窝', intimate: '亲密空间', games: '心动小游戏', period: '经期', toolkit: '生活', map: '地图', forum: '广场', match: '匿名匹配', study: '一起学习', album: '相册', fanfic: '同人文', agenda: '日程提醒', countdown: '倒数日', icost: 'iCost', homeland: '小家园', memory: '回忆', flight: '飞行', couple: '一起', together: '一起听', mcp: 'TA的生活' };
+    const APPNAME = { tarot: '测一测', takeout: '外卖', shopping: '淘宝', nest: '小窝', intimate: '亲密空间', games: '心动小游戏', period: '经期', toolkit: '生活', map: '地图', forum: '广场', match: '匿名匹配', study: '一起学习', album: '相册', fanfic: '同人文', agenda: '日程提醒', countdown: '倒数日', icost: 'iCost', homeland: '小家园', memory: '回忆', flight: '飞行', couple: '一起', together: '一起听', mcp: 'TA的生活', memo: '备忘 / 回忆', swap: '互换手机', tk: 'TA的小动作' };
     const lastApp = {};
     function curApp() { const el = document.querySelector('.app-screen:not(.hidden)'); const id = el && el.id ? el.id.replace(/App$/, '') : ''; return APPNAME[id] ? [id, APPNAME[id]] : null; }
     function textOf(raw) {
@@ -97,7 +97,7 @@
             return Promise.resolve(p).then((out) => {
                 try {
                     const c = getChar(charId), t = textOf(out), k = charId + app[0];
-                    if (c && !c.ghostOf && t.length >= 4 && Date.now() - (lastApp[k] || 0) > 45000) { lastApp[k] = Date.now(); mem(charId, '我们在「' + app[1] + '」里互动，你说 / 做了：「' + clip(t, 90) + '」', { type: 'app', fact: t.length >= 8, imp: 2, k: '经历' }); }   // 间隔缩短到 45 秒；同时记进长期账本（相近的会自动合并，不会刷屏）
+                    if (c && !c.ghostOf && t.length >= 4 && Date.now() - (lastApp[k] || 0) > 12000) { lastApp[k] = Date.now(); mem(charId, '我们在「' + app[1] + '」里互动，你说 / 做了：「' + clip(t, 130) + '」', { type: app[0], fact: t.length >= 8, imp: 2, k: '经历' }); }   // 间隔缩短到 45 秒；同时记进长期账本（相近的会自动合并，不会刷屏）
                 } catch (e) {}
                 return out;
             });

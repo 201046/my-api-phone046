@@ -54,7 +54,7 @@
         o = o || {}; text = clip(text, 170); if (!text) return;
         try {
             const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c) return;
-            c.activity = c.activity || []; c.activity.unshift({ type: o.type || 'tk', text: text, ts: Date.now(), tag: o.tag || undefined }); c.activity = c.activity.slice(0, 80);
+            c.activity = c.activity || []; c.activity.unshift({ type: o.type || 'tk', text: text, ts: Date.now(), tag: o.tag || undefined }); c.activity = c.activity.slice(0, 240);
             if (o.fact && window.MemPlus && MemPlus.applyOps) MemPlus.applyOps(c, { add: [{ k: o.k || '事件', t: clip(text, 88), imp: o.imp || 2 }] }, 'both');
             saveChars(cs);
         } catch (e) {}

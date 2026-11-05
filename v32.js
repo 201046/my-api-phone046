@@ -106,7 +106,7 @@
         remember(s.charId, rec, '通话' + Math.max(1, Math.round(rec.secs / 60)) + '分钟' + (mine ? '，我说过：' + mine.slice(0, 70) : ''));
         if (API_KEY && lines.length >= 2) {
             const txt = lines.map(x => (x.r === 'me' ? '我' : 'TA') + '：' + x.t).join('\n').slice(0, 1800);
-            callPersona(s.charId, '下面是我们刚打完的一通电话：\n' + txt + '\n请用第三人称写一句话摘要（60字内），记下聊了什么、定了什么、情绪怎样。只输出摘要。', 0.5)
+            callPersona(s.charId, '下面是我们刚打完的一通电话：\n' + txt + '\n请用第三人称写一句话摘要（60字内），记下聊了什么、定了什么、情绪怎样。只输出摘要。' + (window.memIdentityText ? memIdentityText(getChar(s.charId)) : ''), 0.5)
                 .then(r => { const t = String(r || '').replace(/\s+/g, ' ').trim(); if (t) remember(s.charId, rec, t.slice(0, 90)); }).catch(() => {});
         }
     }

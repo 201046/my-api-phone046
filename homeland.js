@@ -101,7 +101,7 @@
         return (bgCache[key] = roomKey === 'in' ? A.bgInside(Rm, dp) : A.bgGarden(Rm, dp));
     }
     function drawItem(it, dp, nowD, fr) {
-        const d = dOf(it), s = A.itemSprite(it.k, it.c || d.c, { on: !!it.on, dp: dp, now: nowD, frame: fr }); if (!s) return;
+        const d = dOf(it), s = A.itemSprite(it.k, it.c || d.c, { on: !!it.on, dp: dp, now: nowD, frame: fr, pat: it.pat || '' }); if (!s) return;
         const left = Math.round(it.x - d.w / 2) - 1, top = (d.layer === 'wall' ? Math.round(it.y - d.h / 2) : Math.round(it.y - d.h)) - 1;
         if (it.flip) { cx.save(); cx.translate(Math.round(it.x) * 2, 0); cx.scale(-1, 1); cx.drawImage(s.c, left, top); cx.restore(); } else cx.drawImage(s.c, left, top);
     }
@@ -226,7 +226,8 @@
         }
         if (Date.now() - tog.tDone > 12000) { E.me.bob = 0; E.ta.bob = 0; E.ta.busy = false; E.ta.next = Date.now() + 8000; const it = tog.it; if (it && it.k === 'tvstand') it.on = false; tog = null; }
     }
-    function ctxText() { const a = act(E.ta); return '【小家园·像素小屋】我(用户)和你(角色)住在一起。现在是' + DPN[curDp()] + '，我们在' + (roomKey === 'in' ? '室内' : '庭院') + (a ? '，你' + a : '') + '。'; }
+    function ctxText() { const a = act(E.ta); return '【小家园·像素小屋】我(用户)和你(角色)住在一起。现在是' + DPN[curDp()] + '，我们在' + (roomKey === 'in' ? '室内' : '庭院') + (a ? '，你' + a : '') + '。' + petText(); }
+    function petText() { try { const L = []; ['in', 'out'].forEach(rk => ((S[rk] || {}).items || []).forEach(it => { const d = IT[it.k]; if (d && d.pats) { const pl = d.pats.find(q => q[0] === (it.pat || 'plain')); L.push((pl && it.pat ? pl[1] : '') + d.n.replace('小', '')); } })); return L.length ? '小屋里养着：' + L.join('、') + '。' : ''; } catch (e) { return ''; } }
     async function aiLine(task, fallback, gap) {
         if (!API_KEY || Date.now() - aiAt < (gap || 20000)) return fallback; aiAt = Date.now();
         try { const r = oneLine(await callPersona(cid(), task, 1.0)); return r || fallback; } catch (e) { return fallback; }
@@ -328,13 +329,17 @@
             let h = tabsHtml([['item', '家具'], ['wall', roomKey === 'in' ? '墙面地面' : '草地']], sub);
             if (sub === 'item') {
                 if (!it) h += '<p class="hl-hint">拖动家具来摆放，点一下选中后可以翻转、换色、收起。<br>想要新家具？去「商店」用爱心换～</p><button class="hl-btn" data-a="done">布置好了</button>';
-                else { const d = dOf(it); h += '<div class="hl-sel"><b>' + esc(d.n) + '</b><div class="hl-row"><button data-a="flip">翻转</button><button data-a="copy">再来一个</button><button data-a="del">收起来</button><button data-a="done">完成</button></div>' + (d.pal === false ? '' : '<div class="hl-sub">颜色</div>' + colorRow('ic', it.c || d.c, ['#ffffff', '#f6c9d4', '#f0a9b8', '#e87f8f', '#ffd9a0', '#ffe08a', '#bfe0b4', '#8fc096', '#9bbbd9', '#c7b8e6', '#d9c7ad', '#4a4a55']) + '<button class="hl-mini" data-a="rc">恢复原色</button>') + '</div>'; }
+                else { const d = dOf(it); h += '<div class="hl-sel"><b>' + esc(d.n) + '</b><div class="hl-row"><button data-a="flip">翻转</button><button data-a="copy">再来一个</button><button data-a="del">收起来</button><button data-a="done">完成</button></div>' + (d.pats ? '<div class="hl-sub">换宠物</div>' + chips('pk', I.PET_KINDS, it.k) + '<div class="hl-sub">花色</div>' + chips('pp', d.pats, it.pat || 'plain') + (d.fixed && d.fixed.indexOf(it.pat) >= 0 ? '<p class="hl-hint">这个花色是固定配色，下面的颜色只对纯色和部分花色（虎斑、重点色、踏雪、黑背）生效。</p>' : '') : '') + (d.pal === false ? '' : '<div class="hl-sub">颜色</div>' + colorRow('ic', it.c || d.c, ['#ffffff', '#f6c9d4', '#f0a9b8', '#e87f8f', '#ffd9a0', '#ffe08a', '#bfe0b4', '#8fc096', '#9bbbd9', '#c7b8e6', '#d9c7ad', '#4a4a55']) + '<button class="hl-mini" data-a="rc">恢复原色</button>') + '</div>'; }
             } else if (roomKey === 'in') {
                 h += '<div class="hl-sub">墙面颜色</div>' + colorRow('wc', room.wall.c, A.WALL_PRESETS) + '<div class="hl-sub">墙面花纹</div>' + chips('wp', A.WALL_PATS, room.wall.pat) + '<div class="hl-sub">地面颜色</div>' + colorRow('fc', room.floor.c, A.FLOOR_PRESETS) + '<div class="hl-sub">地面花纹</div>' + chips('fp', A.FLOOR_PATS, room.floor.pat);
             } else h += '<div class="hl-sub">草地颜色</div>' + colorRow('gc', room.ground.c, A.GROUND_PRESETS);
             P.innerHTML = h; bindTabs(P, 'edit');
             P.querySelectorAll('[data-a]').forEach(b => b.onclick = () => editAct(b.dataset.a));
-            if (it) { bindColor(P, 'ic', (c) => { it.c = c; saveS(); }); }
+            if (it) {
+                bindColor(P, 'ic', (c) => { it.c = c; saveS(); });
+                bindChips(P, 'pk', (v) => { if (!IT[v] || v === it.k) return; it.k = v; if (!(IT[v].pats || []).some(q => q[0] === (it.pat || 'plain'))) it.pat = null; clampPos(it); saveS(); renderPanel(); });   // 换宠物：原地换成另一种，位置不变，花色不适用就回到纯色
+                bindChips(P, 'pp', (v) => { it.pat = v === 'plain' ? null : v; saveS(); renderPanel(); });
+            }
             bindColor(P, 'wc', (c) => { room.wall.c = c; saveS(); }); bindColor(P, 'fc', (c) => { room.floor.c = c; saveS(); }); bindColor(P, 'gc', (c) => { room.ground.c = c; saveS(); });
             bindChips(P, 'wp', (v) => { room.wall.pat = v; saveS(); renderPanel(); }); bindChips(P, 'fp', (v) => { room.floor.pat = v; saveS(); renderPanel(); });
         } else if (panelName === 'shop') {
@@ -364,7 +369,7 @@
         const room = R(), it = room.items.find(x => x.id === sel);
         if (a === 'done') { edit = false; sel = null; closePanel(); return; }
         if (!it) return;
-        if (a === 'flip') it.flip = !it.flip; else if (a === 'rc') it.c = null; else if (a === 'copy') { const n = addItem(it.k, { x: it.x + 8, y: it.y + 6, c: it.c }); n.flip = it.flip; sel = n.id; }
+        if (a === 'flip') it.flip = !it.flip; else if (a === 'rc') it.c = null; else if (a === 'copy') { const n = addItem(it.k, { x: it.x + 8, y: it.y + 6, c: it.c }); n.flip = it.flip; if (it.pat) n.pat = it.pat; sel = n.id; }
         else if (a === 'del') { room.items = room.items.filter(x => x !== it); sel = null; }
         saveS(); renderPanel();
     }

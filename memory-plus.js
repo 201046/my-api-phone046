@@ -213,7 +213,7 @@
         if (!id) return;
         if (a === 'pin') await save(ledgerChar, (cc) => { const f = facts(cc).find((x) => x.id === id); if (f) f.pin = !f.pin; });
         else if (a === 'del') await save(ledgerChar, (cc) => { cc.mem2.facts = facts(cc).filter((x) => x.id !== id); });
-        else if (a === 'edit') { const f = facts(c).find((x) => x.id === id); const v = await uiPrompt('改写这条记忆：', f ? f.t : ''); if (v && String(v).trim()) await save(ledgerChar, (cc) => { const g = facts(cc).find((x) => x.id === id); if (g) { g.t = clean(v); g.ts = Date.now(); } }); }
+        else if (a === 'edit') { const f = facts(c).find((x) => x.id === id); const v = await uiPrompt('改写这条记忆：', f ? f.t : '', { multi: true }); if (v && String(v).trim()) await save(ledgerChar, (cc) => { const g = facts(cc).find((x) => x.id === id); if (g) { g.t = clean(v); g.ts = Date.now(); } }); }
         paintLedger();
     }
     window.openLedger = function (charId) {
