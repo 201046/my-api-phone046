@@ -29,3 +29,7 @@ body.xh-alt #addContactBtn,body.xh-alt #newCharacterBtn{display:none !important}
 .xh-card p{margin:3px 0 0;font-size:12px;color:var(--text-sub,#999);word-break:break-all}
 .xh-tip2{margin:0 2px 10px;font-size:12px;line-height:1.5;color:var(--text-sub,#999)}
 .xh-add{padding-bottom:60px}
+
+/* v81：键盘弹出时（html.kb，手机容器会缩到键盘上方的可视区域），微信底栏（微信 / 通讯录 / 发现 / 我）
+   不再跟着被顶到键盘上面——朋友圈写评论、聊天打字时直接收起来，键盘收起后自动回来 */
+html.kb #wechatTabs { display: none !important; }

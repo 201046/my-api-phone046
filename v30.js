@@ -76,22 +76,27 @@
     const STYLES = ['gradient', 'solid', 'outline', 'glass'];
     const okColor = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c : null;
     const cssStr = (s) => String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]/g, ' ');
+    // 卡片美化的选择器要"压得过"主题 / 自定义 CSS / 气泡美化里写的 .bubble{...!important}：
+    // 自定义 CSS 每次都会被挪到 <head> 最后，光靠写在后面不够，所以这里用 :not(#id) 把优先级抬高（不改变匹配范围）
+    const BOOST = ':not(#xsjCs1):not(#xsjCs2)';
+    const boost = (sel, suffix) => String(sel).split(',').map((x) => x.trim() + BOOST + (suffix || '')).join(',');
     function genCss() {
         const all = ld('cardStyles', {}); let out = '';
         Object.keys(CT).forEach((k) => {
             const o = all && all[k]; if (!o || STYLES.indexOf(o.style) < 0) return;
             const t = CT[k], c1 = okColor(o.c1) || t.c1, c2 = okColor(o.c2) || t.c2, tx = okColor(o.tx) || t.tx;
             const r = (o.r == null || !isFinite(+o.r)) ? null : Math.max(4, Math.min(28, Math.round(+o.r)));
+            const reset = 'border-image:none !important;';   // 主题给气泡套的"边框图"一并去掉；背景图会被下面的 background 简写清掉
             let bg;
             if (o.style === 'gradient') bg = 'background:linear-gradient(135deg,' + c1 + ',' + c2 + ') !important;border:none !important;';
             else if (o.style === 'solid') bg = 'background:' + c1 + ' !important;border:none !important;';
             else if (o.style === 'outline') bg = 'background:color-mix(in srgb,' + c1 + ' 12%,transparent) !important;border:2px solid ' + c1 + ' !important;box-shadow:none !important;';
-            else bg = 'background:color-mix(in srgb,' + c1 + ' 55%,transparent) !important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.55) !important;';
-            out += t.sel + '{' + bg + 'color:' + tx + ' !important;' + (r != null ? 'border-radius:' + r + 'px !important;' : '') + '}\n';
+            else bg = 'background:color-mix(in srgb,' + c1 + ' 55%,transparent) !important;-webkit-backdrop-filter:blur(12px) !important;backdrop-filter:blur(12px) !important;border:1px solid rgba(255,255,255,.55) !important;';
+            out += boost(t.sel) + '{' + reset + bg + 'color:' + tx + ' !important;' + (r != null ? 'border-radius:' + r + 'px !important;' : '') + '}\n';
             if (t.ic) {
-                out += t.sel + ' .mc-ic{background:color-mix(in srgb,' + tx + ' 16%,transparent) !important;}\n';
+                out += boost(t.sel, ' .mc-ic') + '{background:color-mix(in srgb,' + tx + ' 16%,transparent) !important;}\n';
                 const ic = (k === 'location') ? Array.from(String(o.ic || '')).slice(0, 3).join('') : '';
-                if (ic) out += t.sel + ' .mc-ic{font-size:0 !important;}\n' + t.sel + ' .mc-ic::before{content:"' + cssStr(ic) + '";font-size:19px;line-height:1;color:' + tx + ';}\n';
+                if (ic) out += boost(t.sel, ' .mc-ic') + '{font-size:0 !important;}\n' + boost(t.sel, ' .mc-ic::before') + '{content:"' + cssStr(ic) + '";font-size:19px;line-height:1;color:' + tx + ';}\n';
             }
         });
         return out;
