@@ -248,21 +248,21 @@
     const IC_FOOD = '<svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 4c-1 1 1 2 0 3.2M13 4c-1 1 1 2 0 3.2"/></svg>', IC_BAG = '<svg viewBox="0 0 24 24"><path d="M6 8.5h12l-1 10.5H7z"/><path d="M9 8.5V7.5a3 3 0 0 1 6 0v1"/></svg>';
     function renderMine() {
         const box = $('mineList'); if (!box || box.classList.contains('hidden')) return;
-        const c = getChar(getActiveCharId()), arr = c ? (lifeOf(c).buys || []) : [];
+        const c = getChar(getActiveCharId()), arr = c ? (lifeOf(c).buys || []).filter((b) => b.kind !== 'takeout') : [];
         box.innerHTML = '<div style="padding:4px 12px 10px"><button class="sx-btn ghost" id="mineNow" style="width:100%">让 ' + esc(c ? c.name : 'TA') + ' 现在给我买点什么</button></div>'
             + (arr.length ? arr.map((b) => '<div class="mine-card"><div class="mi">' + (b.kind === 'takeout' ? IC_FOOD : IC_BAG) + '</div><div><b>' + esc(c.name) + ' 给你' + (b.kind === 'takeout' ? '点了外卖' : '买了') + '</b><p>' + esc((b.shop ? b.shop + '·' : '') + b.name) + ' · ¥' + esc(b.price) + '</p><p style="color:var(--text-sub)">' + esc(b.say) + '</p><small>' + agoText(b.ts) + '</small></div><button type="button" class="mine-del" data-ts="' + b.ts + '" title="删除这条记录">删除</button></div>').join('') + '<div style="padding:2px 12px 14px"><button class="sx-btn ghost" id="mineClear" style="width:100%;color:#e5484d">清空全部「TA送我的」记录</button></div>' : '<div class="sx-empty">还没有。TA 想到的时候会主动给你买，也可以点上面的按钮催一催。</div>');
         const nb = $('mineNow'); if (nb) nb.onclick = () => taBuy(true);
         box.querySelectorAll('.mine-del').forEach((b) => { b.onclick = async () => { if (!c) return; if (!(await uiConfirm('删除这条记录？TA 也会忘掉这件事（最近发生的事、聊天里那句通知都会一起清掉）。', { ok: '删除' }))) return; dropBuys(c.id, Number(b.dataset.ts)); renderMine(); }; });
-        const nc = $('mineClear'); if (nc) nc.onclick = async () => { if (!c) return; if (!(await uiConfirm('清空全部「TA送我的」记录吗？TA 也会忘掉这些购买和外卖。', { ok: '清空' }))) return; dropBuys(c.id, null); renderMine(); };
+        const nc = $('mineClear'); if (nc) nc.onclick = async () => { if (!c) return; if (!(await uiConfirm('清空全部「TA送我的」记录吗？TA 也会忘掉这些购买。外卖记录不受影响。', { ok: '清空' }))) return; dropBuys(c.id, null, 'shop'); renderMine(); };
     }
     // 删除「TA送我的」记录：连同 TA 脑子里的「最近发生的事」、聊天里「主动给你买了…」的通知一起清掉，TA 就真的不记得了
-    function dropBuys(charId, ts) {
+    function dropBuys(charId, ts, only) {
         try {
-            const c0 = getChar(charId); const gone = ((lifeOf(c0).buys) || []).filter((b) => ts == null || b.ts === ts);
-            lifeUpdate(charId, (L) => { L.buys = ts == null ? [] : (L.buys || []).filter((b) => b.ts !== ts); });
+            const c0 = getChar(charId); const hit = (b) => (ts == null || b.ts === ts) && (only !== 'shop' || b.kind !== 'takeout'); const gone = ((lifeOf(c0).buys) || []).filter(hit);
+            lifeUpdate(charId, (L) => { L.buys = (L.buys || []).filter((b) => !hit(b)); });
             const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c) return;
-            c.activity = (c.activity || []).filter((a) => !(a.type === 'taBuy' && (ts == null || gone.some((b) => Math.abs((a.ts || 0) - b.ts) < 180000 && String(a.text || '').indexOf(b.name) >= 0))));
-            c.chatHistory = (c.chatHistory || []).filter((m) => !(m.role === 'assistant' && /（[^（）]*主动给你(?:点了外卖|下单买了)「/.test(String(m.content || '')) && (ts == null || gone.some((b) => String(m.content).indexOf('「' + (b.shop ? b.shop + '·' : '') + b.name + '」') >= 0))));
+            c.activity = (c.activity || []).filter((a) => !(a.type === 'taBuy' && (gone.some((b) => Math.abs((a.ts || 0) - b.ts) < 180000 && String(a.text || '').indexOf(b.name) >= 0))));
+            c.chatHistory = (c.chatHistory || []).filter((m) => !(m.role === 'assistant' && /（[^（）]*主动给你(?:点了外卖|下单买了)「/.test(String(m.content || '')) && (gone.some((b) => String(m.content).indexOf('「' + (b.shop ? b.shop + '·' : '') + b.name + '」') >= 0))));
             saveChars(cs);
             try { if (currentChatCharId === charId && typeof renderChatMessages === 'function') renderChatMessages(); renderChatList(); } catch (e) { }
         } catch (e) { }

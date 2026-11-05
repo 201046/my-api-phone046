@@ -180,8 +180,8 @@
             if (fired || !r) return; fired = true; cancel();
             try { if (navigator.vibrate) navigator.vibrate(12); } catch (x) {}
             const id = r.dataset.lp, c = getChar(id); if (!c) return;
-            const v = await uiChoose(chatDispName(c), [{ label: '发消息', v: 'chat', primary: true }, { label: '编辑角色', v: 'edit' }, { label: '删除', v: 'del' }, { label: '取消', v: null }]);
-            if (v === 'chat') openChatWith(id); else if (v === 'edit') editCharacter(id); else if (v === 'del') deleteCharacter(id);
+            const v = await uiChoose(chatDispName(c), [{ label: '发消息', v: 'chat', primary: true }, { label: '编辑角色', v: 'edit' }, { label: '复制角色', v: 'dup' }, { label: '删除', v: 'del' }, { label: '取消', v: null }]);
+            if (v === 'chat') openChatWith(id); else if (v === 'edit') editCharacter(id); else if (v === 'dup') duplicateCharacter(id); else if (v === 'del') deleteCharacter(id);
         };
         const begin = (e, x, y) => { const r = e.target.closest && e.target.closest('[data-lp]'); if (!r) return; fired = false; clearTimeout(resetT); sx = x; sy = y; cancel(); timer = setTimeout(() => fire(r), 480); };
         list.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t) begin(e, t.clientX, t.clientY); }, { passive: true });
@@ -192,6 +192,24 @@
         ['pointerup', 'pointerleave'].forEach((ev) => list.addEventListener(ev, (e) => { if (e.pointerType !== 'touch') release(); }));
         list.addEventListener('contextmenu', (e) => { const r = e.target.closest('[data-lp]'); if (!r) return; e.preventDefault(); fire(r); });
         list.addEventListener('click', (e) => { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    }
+    // 复制角色：只复制角色卡 / 头像 / 世界书 / 外貌等「设定」，聊天记录、记忆、朋友圈、日常等「经历」一律清空，等于一个全新的同卡角色
+    function duplicateCharacter(id) {
+        try {
+            const cs = getChars(), src = cs.find((x) => x.id === id); if (!src) return;
+            const cp = JSON.parse(JSON.stringify(src));
+            ['chatHistory', 'moments', 'activity', 'memory', 'mem2', 'memBook', 'memSync', 'callMemo', 'miss', 'missLog', 'notebook', 'wishlist', 'mood', 'moodTs', 'feed', 'diary', 'life', 'unread', 'intimacy', 'lastChatTs', 'userMsgCount', 'ticker', 'pinned', 'blocked', 'current', 'fav', 'forum', 'nudged', 'checked'].forEach((k) => { delete cp[k]; });
+            cp.id = 'char_' + Date.now() + Math.floor(Math.random() * 1000);
+            cp.name = (src.name || '角色') + '（副本）';
+            if (cp.card && typeof cp.card === 'object') cp.card.Name = cp.name;
+            if (cp.remark) cp.remark = cp.remark + '（副本）';
+            cp.chatHistory = []; cp.moments = []; cp.createdTs = Date.now();
+            cs.push(cp);
+            if (!saveChars(cs)) return;
+            try { refreshAllCharViews(); } catch (e) {}
+            try { renderContacts(); } catch (e) {}
+            uiAlert('已复制为「' + cp.name + '」，可以长按它「编辑角色」改名。');
+        } catch (e) { uiAlert('复制失败：' + e.message); }
     }
     function badge() {
         const tab = document.querySelector('#wechatTabs .tab[data-tab="contacts"]'); if (!tab) return;
