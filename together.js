@@ -226,7 +226,7 @@
     }
     const closeSheet = () => { const sh = $('tgSheet'); if (sh) sh.classList.remove('open'); stopQr(); };
     function renderWho() {
-        const box = $('tgCharList'); if (!box) return; const cur = charId(), cs = getChars();
+        const box = $('tgCharList'); if (!box) return; const cur = charId(), cs = mainChars();
         box.innerHTML = cs.length ? cs.map(c => '<button class="tgx-chip' + (c.id === cur ? ' on' : '') + '" data-id="' + esc(c.id) + '"><span class="tgx-chip-a">' + (function () { try { return charChatAvatarInner(c); } catch (e) { return ''; } })() + '</span>' + esc(c.name) + '</button>').join('') : '<div class="tg-sys">还没有角色，先去通讯录创建一个</div>';
         box.querySelectorAll('.tgx-chip').forEach(b => b.addEventListener('click', () => { store.setItem('tg_char', b.dataset.id); TG.secId = ''; renderWho(); updateAvatars(); updateWho(); renderChat(); updateTime(); }));
         updateWho();

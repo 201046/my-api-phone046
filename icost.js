@@ -228,7 +228,7 @@
     // 选一个角色（带头像的列表，角色多也不怕）
     function pickChar(title, curId) {
         return new Promise((res) => {
-            const cs = getChars(); if (!cs.length) { uiAlert('先去通讯录创建一个角色'); res(null); return; }
+            const cs = mainChars(); if (!cs.length) { uiAlert('先去通讯录创建一个角色'); res(null); return; }
             const m = sheet('<h3>' + esc(title) + '</h3><div class="ic-pick">' + cs.map(c => '<div class="xa-row ic-pk" data-c="' + esc(c.id) + '"><span class="avatar-small" style="width:34px;height:34px;flex:none">' + (typeof charAvatarInner === 'function' ? charAvatarInner(c) : '') + '</span><b style="flex:1;margin-left:10px;font-weight:' + (c.id === curId ? 700 : 400) + ';color:var(--text-main)">' + esc(c.name) + '</b>' + (c.id === curId ? '<span style="color:var(--theme-color)">当前</span>' : '') + '</div>').join('') + '</div><div class="xa-btns"><button id="pkNo">取消</button></div>');
             let done = false; const fin = (v) => { if (done) return; done = true; m.remove(); res(v); };
             m.querySelectorAll('[data-c]').forEach(e => e.onclick = () => fin(e.dataset.c)); m.querySelector('#pkNo').onclick = () => fin(null);

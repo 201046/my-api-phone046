@@ -92,7 +92,7 @@
         $('dmNew').onclick = pickPerson; body.querySelectorAll('.fx-dmr').forEach(e => e.onclick = () => openDM(e.dataset.k));
     }
     function pickPerson(after) {
-        const d = F.D(), list = []; getChars().forEach(c => list.push({ k: 'char:' + c.id, t: 'TA' })); d.follows.forEach(k => { if (list.every(x => x.k !== k)) list.push({ k: k, t: '关注' }); }); d.npcs.forEach(n => { const k = 'npc:' + n.id; if (list.every(x => x.k !== k)) list.push({ k: k, t: '' }); });
+        const d = F.D(), list = []; mainChars().forEach(c => list.push({ k: 'char:' + c.id, t: 'TA' })); d.follows.forEach(k => { if (list.every(x => x.k !== k)) list.push({ k: k, t: '关注' }); }); d.npcs.forEach(n => { const k = 'npc:' + n.id; if (list.every(x => x.k !== k)) list.push({ k: k, t: '' }); });
         stageOpen('选择私信对象', (b) => {
             b.innerHTML = '<div class="fx-dml">' + list.map(x => { const a = F.acct(byOf(x.k), d); return '<div class="fx-dmr" data-k="' + x.k + '"><span class="fx-av">' + F.avHtml(a, 40) + '</span><div><b>' + esc(a.nick) + (x.t ? ' <i class="fm-tag">' + x.t + '</i>' : '') + '</b><p>@' + esc(a.handle || 'user') + '</p></div></div>'; }).join('') + '</div>';
             b.querySelectorAll('.fx-dmr').forEach(e => e.onclick = () => { stageClose(); if (typeof after === 'function') after(e.dataset.k); else openDM(e.dataset.k); });

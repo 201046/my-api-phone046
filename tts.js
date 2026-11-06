@@ -100,7 +100,7 @@
     function panel() {
         const area = document.querySelector('#settingsApp .scroll-area'); if (!area || $('ttsPanel')) return;
         const c = cfg(), box = document.createElement('div'); box.id = 'ttsPanel';
-        const chars = getChars();
+        const chars = mainChars();
         box.innerHTML = '<p class="section-title">语音（让 TA 开口说话）</p><div class="tts-card">'
             + '<label>语音引擎</label><select id="ttsProv" class="input-text"><option value="off">关闭</option><option value="browser">浏览器自带（免费，音色一般）</option><option value="elevenlabs">ElevenLabs</option><option value="fish">Fish Audio</option><option value="minimax">MiniMax</option></select>'
             + '<div id="ttsEl" class="tts-grp"><label>ElevenLabs API Key</label><input id="ttsElKey" type="password" class="input-text" placeholder="xi-api-key" autocomplete="off"><label>默认 Voice ID</label><input id="ttsElVoice" class="input-text" placeholder="在 ElevenLabs 声音库里复制 Voice ID"><label>模型</label><select id="ttsElModel" class="input-text"><option value="eleven_multilingual_v2">eleven_multilingual_v2（多语言，推荐）</option><option value="eleven_flash_v2_5">eleven_flash_v2_5（更快更省）</option><option value="eleven_v3">eleven_v3</option></select><label>接口地址（可选）</label><input id="ttsElBase" class="input-text" placeholder="默认 https://api.elevenlabs.io"></div>'

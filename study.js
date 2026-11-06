@@ -118,7 +118,7 @@
         $('stCompCard').onclick = async () => { if (busy) return; busy = true; const r = await taSay('我正在学习，随便说一句鼓励/陪伴我的话（可以撒点娇或调侃，贴合我们现在的关系）。', pick(FALL.cheer)); busy = false; setTaLine(r.text); };
     }
     function pickPartner() {
-        const chars = getChars(); if (!chars.length) { uiAlert('先去通讯录创建一个角色'); return; }
+        const chars = mainChars(); if (!chars.length) { uiAlert('先去通讯录创建一个角色'); return; }
         const cur = D.cfg.partner || '';
         const m = sheet('<h3>选谁陪你学习</h3><div class="st-pl"><div class="st-po' + (cur ? '' : ' on') + '" data-c=""><span class="avatar-small">'+LI('user')+'</span><div><b>跟随当前聊天的角色</b><small>现在是 ' + esc((function () { const x = getActiveCharId() && getChar(getActiveCharId()); return x ? x.name : '未选择'; })()) + '</small></div></div>'
             + chars.map(c => '<div class="st-po' + (cur === c.id ? ' on' : '') + '" data-c="' + esc(c.id) + '"><span class="avatar-small">' + charAvatarInner(c) + '</span><div><b>' + esc(c.name) + '</b><small>' + esc(String((c.card && c.card.Role) || '').slice(0, 20) || '点一下选 TA') + '</small></div></div>').join('') + '</div><p style="font-size:12px;color:var(--text-sub);line-height:1.6;margin:8px 4px 0">选定后，朗读、对话陪练、点评、一起阅读时的感想都由 TA 来说，不会影响你在微信里正在聊的角色。每个搭档的对话陪练记录是分开的。</p>');

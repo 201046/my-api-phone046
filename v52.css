@@ -36,3 +36,15 @@ html.kb #wechatTabs { display: none !important; }
 
 /* v83：触屏上有输入框聚焦（键盘弹出）时收起微信底栏，不受 visualViewport 是否缩小影响 */
 html.tkb #wechatTabs { display: none !important; }
+
+/* v83：切换账号列表 / 小号头像 */
+.xh-acc{display:flex;align-items:center;gap:12px;padding:10px 4px;border-radius:12px;cursor:pointer}
+.xh-acc.on{background:rgba(120,120,128,.1)}
+.xh-acc img,.xh-ini{width:46px;height:46px;border-radius:10px;flex:none;object-fit:cover}
+.xh-ini{display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600;color:#fff;background:hsl(var(--h,200),30%,58%)}
+.xh-accm{flex:1;min-width:0}.xh-accm b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xh-accm p{margin:2px 0 0;font-size:12px;color:var(--text-sub,#999);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xh-chk{width:24px;flex:none;color:var(--theme-dark,#07c160)}
+.xh-avrow{display:flex;align-items:center;gap:10px}
+.xh-avrow img{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none}
+.xh-avrow button{width:auto;padding:7px 14px;border:none;border-radius:10px;background:rgba(120,120,128,.16);color:inherit;font-size:14px;cursor:pointer}

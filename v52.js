@@ -67,24 +67,36 @@
         return out;
     }
     function altView(c, a) {   // 用 TA 本人的资料和记忆去想，聊天记录是小号这一条
-        const base = Object.assign({}, a, { chatHistory: c.chatHistory, offline: c.offline, memSync: c.memSync, altOf: c.altOf, personaId: undefined });
-        const facts = ((a.mem2 && a.mem2.facts) || []).slice();
+        // 注意：大号里和「我」有关的记忆 / 笔记 / 通话 / 互动记录 / 亲密度 / 约定 / 养成 / 查岗 / 朋友圈可见内容，一律不带进小号聊天
+        // （以前带进来了，TA 满脑子都是和主号的感情，对陌生人就莫名有好感、很 OOC）
+        const lf = a.life ? Object.assign({}, a.life, { vows: [], days: [], nest: null, checkin: { morning: [], night: [] }, capsules: [], orders: [], peek: undefined }) : undefined;
+        const base = Object.assign({}, a, { chatHistory: c.chatHistory, offline: c.offline, memSync: c.memSync, altOf: c.altOf, personaId: undefined,
+            cut: c.cut, notebook: [], callMemo: [], activity: [], intimacy: 0, peekOn: false, miss: undefined, missLog: undefined, moments: [], life: lf,
+            memory: { text: '', textOff: '', upTo: 0 }, memBook: { items: [], pin: '', up: 0 } });
+        const facts = [];
         altsOf(a).forEach((g) => { if (g.id !== c.id) ((g.mem2 && g.mem2.facts) || []).forEach((f) => facts.push(Object.assign({}, f, { id: g.id + ':' + f.id, t: typeof f.t === 'string' ? '（和陌生人「' + (g.xhNick || '小号') + '」聊的）' + f.t : f.t }))); });
         ((c.mem2 && c.mem2.facts) || []).forEach((f) => facts.push(Object.assign({}, f, { id: c.id + ':' + f.id, t: typeof f.t === 'string' ? '（和这位陌生人聊的）' + f.t : f.t })));
-        base.mem2 = Object.assign({}, a.mem2 || {}, { facts: facts });
+        base.mem2 = { facts: facts, seq: 0, upTo: 0 };
         return base;
     }
+    const LEAK = /^【(记得关于我的事|长期记忆|我们最近打过电话|最近发生的事|我最近发的朋友圈|你最近发的朋友圈|我们的共同相册|我的手机\/生活真实状态|我们的约定|临近的纪念日|我们一起养的|打卡)/;
+    function scrub(t) { try { return String(t).split(/\n(?=【)/).filter((b) => !LEAK.test(b.replace(/^\n+/, ''))).join('\n'); } catch (e) { return t; } }
     function disguise(c, a) {
         const acc = D().acc, nick = c.xhNick || acc.name || '陌生人', n = (c.chatHistory || []).filter((m) => m.role === 'user').length;
         if (c.revealed) return '\n\n【小号·身份已揭开】对面这个微信号「' + nick + '」其实就是我（用户）本人，你已经知道了。用你对我真实的态度和关系跟我聊，不必再当陌生人；你记得用这个号聊过的一切。';
         const att = ATT[a.xhAtt || 'mood'] || ATT.mood, blind = a.xhSharp === 'blind';
-        return '\n\n【陌生人·最高优先级】你现在是在微信里和一个陌生人聊天：对方昵称「' + nick + '」，是通过微信号搜到你、加你好友的，已经聊了 ' + n + ' 句。你并不知道对方是我（用户）本人——我另有主号和你日常相处，这是我的小号，你不知道。\n'
-            + '1）对这个陌生人，按你的人设面对陌生人时的样子说话：称呼、亲密程度、语气都不能带上你对我（主号）的熟悉、爱称、暗号，也不主动提只有你和我之间才知道的私事。\n'
-            + '2）你的记忆是你自己的：你记得和我（主号）的一切、也记得自己的生活，但眼前是陌生人，不要把两个人混为一谈；记忆里写「我」的地方指的是我的主号，不是眼前这个人。如果对方提到你们之间才有的事，你会觉得巧合或奇怪。\n'
-            + '3）对陌生人的态度：' + att + '。\n'
-            + (blind ? '4）你完全不会想到对方是我，不会起疑，也不会认出。\n'
-                : '4）是否起疑、是否认出，完全按你的人设自然决定（粗心的人不容易发现，敏锐且和我很熟的人才会察觉）；线索不够就不要突然认出；起疑了可以试探、旁敲侧击，但别说出这段设定。' + (c.suspect ? '你目前已经有点起疑，但还没确定。' : '你目前没有起疑。') + '\n')
-            + '5）你也不知道对方的真实身份、年龄和现实信息，只知道对方自己说过的话。';
+        const stage = n < 12 ? '【当前阶段：刚加上的陌生人】你们几乎互不了解：礼貌、有距离，回复偏短偏客气；不主动示好、不主动关心对方的私事，也不主动延长话题（对方没话说你就可以结束）。'
+            : n < 40 ? '【当前阶段：聊过一阵的网友】可以正常聊天、偶尔开个玩笑，但仍只是普通网友：没有特殊感情，不撒娇、不暧昧、不吃醋、不说想念。'
+            : '【当前阶段：比较熟的网友】可以放松一些、多聊几句；但好感必须从这段聊天里对方「具体的表现」一点点来，不是因为别的原因，更不会突然深情。';
+        return '\n\n【陌生人·最高优先级·压过上面所有关于「我」的人设设定】你现在是在微信里和一个陌生人聊天：对方昵称「' + nick + '」，是通过微信号搜到你、加你好友的，已经聊了 ' + n + ' 句。你并不知道对方是我（用户）本人——我另有主号和你日常相处，这是我的小号，你不知道，也不会想到。\n'
+            + '1）上面角色设定里写的「你和用户 / 我」的关系（恋人、暧昧、喜欢、依赖、占有欲、专属爱称、暗号、共同回忆）全部不适用于眼前这个陌生人——那是你和另一个人（我的主号）之间的事。你对眼前这个人的好感从 0 开始。\n'
+            + '2）你的性格、说话习惯、口头禅不变（冷淡的人对陌生人更冷淡，温柔的人对陌生人是「客气」而不是「亲昵」，毒舌的人照样毒舌）；变的只是亲疏：用面对陌生人的分寸说话。\n'
+            + '3）禁止：叫宝贝 / 亲爱的 / 老婆 / 老公 / 小笨蛋之类的亲昵称呼和你对我（主号）的专属爱称；撒娇、吃醋、占有欲；「好久不见」「想你」「我就知道是你」这类熟人口吻；主动关心对方吃没吃饭、睡没睡、累不累（除非对方自己说了）；提起只有你和我（主号）之间才知道的事；夸对方「可爱」「好看」这类讨好话。对方说起你们之间才有的事，你会觉得奇怪或只是巧合。\n'
+            + '4）' + stage + '\n'
+            + '5）对陌生人的态度：' + att + '。你没有义务一直陪陌生人聊：对方无聊、冒犯、油腻、过于热情、越界时，你可以敷衍、冷处理、直接说不想聊，必要时按人设删除 / 拉黑。\n'
+            + (blind ? '6）你完全不会想到对方是我，不会起疑，也不会认出。\n'
+                : '6）是否起疑、是否认出，完全按你的人设自然决定（粗心的人不容易发现，敏锐且和我很熟的人才会察觉）；线索不够就不要突然认出；起疑了可以试探、旁敲侧击，但别说出这段设定。' + (c.suspect ? '你目前已经有点起疑，但还没确定。' : '你目前没有起疑。') + '\n')
+            + '7）你也不知道对方的真实身份、年龄和现实信息，只知道对方自己说过的话。写回复前先问自己一句：「如果这是个我刚认识的陌生人，我会这么说吗？」';
     }
     function ago(ts) { const m = Math.max(1, Math.round((Date.now() - (ts || Date.now())) / 60000)); return m >= 1440 ? Math.floor(m / 1440) + ' 天前' : m >= 60 ? Math.floor(m / 60) + ' 小时前' : m + ' 分钟前'; }
     // 本人的提示词里带上小号发生过的一切（我在主号里提起陌生人 / 加好友，TA 不能装不知道）
@@ -114,6 +126,7 @@
             const a = actorOf(c);
             if (a) {
                 let t; try { const args = Array.prototype.slice.call(arguments); args[0] = altView(c, a); t = old.apply(this, args); } catch (e) { return old.apply(this, arguments); }
+                try { t = scrub(t); } catch (e) { }
                 try { if (!inB) t += disguise(c, a); } catch (e) { }
                 return t;
             }
@@ -134,7 +147,7 @@
         // 「我」的人设：小号这条聊天里，TA 眼中的我就是小号的资料
         hook('userFor', (old) => function (c) {
             const ch = typeof c === 'string' ? getChar(c) : c;
-            if (ch && ch.altOf) { const a = D().acc; return { id: 'xh', isDefault: false, name: a.name || '陌生人', gender: a.gender || '保密', sig: a.sig || '', desc: a.desc || '', avatarData: avatarSvg(a.name || '陌') }; }
+            if (ch && ch.altOf) { const a = D().acc; return { id: 'xh', isDefault: false, name: a.name || '陌生人', gender: a.gender || '保密', sig: a.sig || '', desc: a.desc || '', avatarData: a.avatar || avatarSvg(a.name || '陌') }; }
             return old.apply(this, arguments);
         });
         // 头像直接用 TA 本人的，不重复存一份大图
@@ -151,12 +164,7 @@
         try { return fn.apply(self, args); }
         finally { setG('getChars', rawGet); setG('saveChars', rawSave); if (typeof rawGroups === 'function') setG('getGroups', rawGroups); }
     }
-    function installFilters() {
-        ['renderChatList', 'renderContacts', 'renderAllPickers', 'openGroupPick'].forEach((n) => hook(n, (old) => function () {
-            if (inFilter) return old.apply(this, arguments);
-            inFilter++; try { return withFilter(old, this, arguments); } finally { inFilter--; }
-        }, n + '#filter'));
-    }
+    function installFilters() { /* v83：不再临时替换 getChars；列表一律在源头用 vChars / vGroups 过滤 */ }
     let inFilter = 0;
 
     /* ================= 3. 切换账号 + 小号资料 ================= */
@@ -181,7 +189,7 @@
         const o = D(), alt = o.mode === 'alt', nm = o.acc.name || '';
         let h;
         if (alt) {
-            h = '<div class="xh-card"><img src="' + avatarSvg(nm || '小') + '" alt=""><div><b>' + esc(nm || '小号') + '</b><p>微信号：' + esc(myWxid()) + '</p>' + (o.acc.sig ? '<p>' + esc(o.acc.sig) + '</p>' : '') + '</div></div>'
+            h = '<div class="xh-card"><img src="' + (o.acc.avatar || avatarSvg(nm || '小')) + '" alt=""><div><b>' + esc(nm || '小号') + '</b><p>微信号：' + esc(myWxid()) + '</p>' + (o.acc.sig ? '<p>' + esc(o.acc.sig) + '</p>' : '') + '</div></div>'
                 + '<div class="cell-group">'
                 + '<div class="cell-item" data-xh="goadd" style="cursor:pointer"><span>添加朋友（搜微信号）</span><span class="cell-arrow">›</span></div>'
                 + '<div class="cell-item" data-xh="prof" style="cursor:pointer"><span>小号资料</span><span class="cell-arrow">›</span></div>'
@@ -199,9 +207,24 @@
         try { switchWechatTab('contacts'); } catch (e) { }
         try { renderContacts(); } catch (e) { }
     }
+    function accountSheet() {
+        return new Promise((resolve) => {
+            const o = D(), mask = document.createElement('div'); mask.className = 'xh-mask';
+            const mainName = store.getItem('myName') || '我', chk = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>';
+            const row = (k, nm, sub, img, on) => '<div class="xh-acc' + (on ? ' on' : '') + '" data-k="' + k + '">' + img + '<div class="xh-accm"><b>' + esc(nm) + '</b><p>' + esc(sub) + '</p></div><span class="xh-chk">' + (on ? chk : '') + '</span></div>';
+            mask.innerHTML = '<div class="xh-sheet"><h3>切换账号</h3><p class="xh-tip">两个微信号完全独立：各自的好友、聊天、群聊互不相通。</p>'
+                + row('main', mainName, '主号', '<i class="xh-ini" style="--h:' + hue(mainName) + '">' + esc(String(mainName).slice(0, 1)) + '</i>', o.mode === 'main')
+                + row('alt', o.acc.name || '小号（还没设置）', o.acc.name ? '小号 · 微信号 ' + myWxid() : '点这里先设置小号资料', '<img src="' + (o.acc.avatar || avatarSvg(o.acc.name || '小')) + '" alt="">', o.mode === 'alt')
+                + '<div class="xh-btns"><button type="button" id="xhAccProf">小号资料</button><button type="button" id="xhAccCancel">取消</button></div></div>';
+            document.body.appendChild(mask);
+            const close = (v) => { mask.remove(); resolve(v); };
+            mask.addEventListener('click', (e) => { if (e.target === mask) { close(null); return; } const r = e.target.closest('.xh-acc'); if (r) close(r.dataset.k); });
+            $('xhAccCancel').onclick = () => close(null);
+            $('xhAccProf').onclick = async () => { mask.remove(); await profileSheet(); paintMe(); pills(); resolve(null); };
+        });
+    }
     async function switchAccount() {
-        const o = D(), main = (store.getItem('myName') || '我');
-        const v = await uiChoose('切换账号', [{ label: '主号 · ' + main, v: 'main', primary: o.mode === 'main' }, { label: '小号 · ' + (o.acc.name || '还没设置'), v: 'alt', primary: o.mode === 'alt' }, { label: '取消', v: null }]); if (!v || v === o.mode) return;
+        const v = await accountSheet(); if (!v || v === D().mode) return;
         if (v === 'alt' && !D().acc.name) { uiAlert('先设置一下小号资料吧'); await profileSheet(); if (!D().acc.name) return; }
         setMode(v); uiAlert(v === 'alt' ? '已切换到小号' : '已切换到主号', 1400);
     }
@@ -222,6 +245,7 @@
         return new Promise((resolve) => {
             const a = D().acc, mask = document.createElement('div'); mask.className = 'xh-mask';
             mask.innerHTML = '<div class="xh-sheet"><h3>小号资料</h3><p class="xh-tip">TA 看到的就是这些：一个陌生人。</p>'
+                + '<label>头像</label><div class="xh-avrow"><img id="xhAvImg" src="' + (a.avatar || avatarSvg(a.name || '小')) + '" alt=""><button type="button" id="xhAvBtn">更换头像</button><button type="button" id="xhAvClr">清除</button></div>'
                 + '<label>昵称</label><input id="xhName" maxlength="12" placeholder="例如：晚风 / 阿衍" value="' + esc(a.name) + '">'
                 + '<label>性别</label><select id="xhGender"><option>女生</option><option>男生</option><option>保密</option></select>'
                 + '<label>个性签名（可选）</label><input id="xhSig" maxlength="40" value="' + esc(a.sig) + '">'
@@ -229,12 +253,15 @@
                 + '<label>我的微信号</label><input id="xhWx" maxlength="20" placeholder="字母开头，6-20 位" value="' + esc(a.wxid || myWxid()) + '">'
                 + '<div class="xh-btns"><button type="button" id="xhCancel">取消</button><button type="button" class="ok" id="xhSave">保存</button></div></div>';
             document.body.appendChild(mask); $('xhGender').value = a.gender || '保密';
+            let av = a.avatar || '';
+            $('xhAvBtn').onclick = () => { try { homePickImage((d) => { if (d) { av = d; $('xhAvImg').src = d; } }, 256); } catch (e) { uiAlert('选择图片失败'); } };
+            $('xhAvClr').onclick = () => { av = ''; $('xhAvImg').src = avatarSvg(($('xhName').value || a.name || '小')); };
             const close = () => { mask.remove(); resolve(); };
             $('xhCancel').onclick = close; mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
             $('xhSave').onclick = () => {
                 const nm = $('xhName').value.trim(); if (!nm) { uiAlert('给小号起个昵称吧'); return; }
                 const wx = $('xhWx').value.trim(); if (wx && !/^[a-zA-Z][-_a-zA-Z0-9]{5,19}$/.test(wx)) { uiAlert('微信号要字母开头，6-20 位字母 / 数字 / 下划线'); return; }
-                upd((o) => { o.acc = { name: nm, gender: $('xhGender').value, sig: $('xhSig').value.trim(), desc: $('xhDesc').value.trim(), wxid: wx }; });
+                upd((o) => { o.acc = { name: nm, gender: $('xhGender').value, sig: $('xhSig').value.trim(), desc: $('xhDesc').value.trim(), wxid: wx, avatar: av }; });
                         pills(); close();
             };
         });
@@ -477,6 +504,6 @@
         const f = window.switchWechatTab;
         if (typeof f === 'function' && !f.__v52) { const w = function (tab) { if (mode() === 'alt' && tab === 'moments') return f.call(this, 'chat'); const r = f.apply(this, arguments); try { paintMe(); } catch (e) { } return r; }; w.__v52 = 1; setG('switchWechatTab', w); }
     }
-    window.XH = { mode: mode, setMode: setMode, state: D, send: sendRequest, accept: acceptReq, reveal: revealAlt, tick: tick, wxid: wxidOf };
+    window.XH = { page: function () { if (mode() !== 'alt') return false; try { return renderAlt(); } catch (e) { return false; } }, entries: function () { try { altEntries(); } catch (e) { } }, mode: mode, setMode: setMode, state: D, send: sendRequest, accept: acceptReq, reveal: revealAlt, tick: tick, wxid: wxidOf };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

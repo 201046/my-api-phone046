@@ -68,7 +68,7 @@
     window.openSwap = (m) => { ensure(); mode = m === 'me' ? 'me' : 'ta'; page = null; thread = null; sess.chosen = false; booted = true; acct = false; openApp('swap'); };
     // ---------- 登录 TA 的账号：自己选角色，登录后微信里能看到你们真实的聊天 ----------
     window.swapLogin = function () {
-        ensure(); const cs = getChars(); if (!cs.length) { uiAlert('先去通讯录创建一个角色吧'); return; }
+        ensure(); const cs = mainChars(); if (!cs.length) { uiAlert('先去通讯录创建一个角色吧'); return; }
         stageOpen('登录谁的账号', (b) => {
             b.innerHTML = '<p class="hint-line">选一个角色，用 TA 的账号登录手机。登录后，TA 的微信里会多出你们真实的聊天记录。</p>' + cs.map((x) => '<div class="sw-row" data-lg="' + esc(x.id) + '"><i style="--h:' + hueOf(x.name) + '">' + esc(String(x.name).slice(0, 1)) + '</i><div><b>' + esc(x.name) + '</b><p>' + (x.id === getActiveCharId() ? '当前角色' : '点一下登录') + '</p></div></div>').join('');
             b.querySelectorAll('[data-lg]').forEach((e) => e.onclick = () => { const id = e.dataset.lg; stageClose(); loginAs(id); });
@@ -303,7 +303,7 @@
     function meHtml(k) {
         const c = getChar(cid()), L = lifeOf(c);
         if (k === 'chat') {
-            const cs = getChars();
+            const cs = mainChars();
             if (thread != null && cs[thread]) { const h = (cs[thread].chatHistory || []).slice(-14); return pageHead(esc(cs[thread].name)) + '<div class="sw-chat">' + (h.length ? h.map(m => bub(m.role === 'user', String(m.content || '').slice(0, 160), cardOf(m))).join('') : '<div class="stg-empty">还没有聊天</div>') + '</div>'; }
             return pageHead('微信') + cs.map((x, i) => { const last = (x.chatHistory || []).slice(-1)[0]; return '<div class="sw-row" data-th="' + i + '"><i style="--h:' + hueOf(x.name) + '">' + esc(x.name.slice(0, 1)) + '</i><div><b>' + esc(x.name) + '</b><p>' + esc(last ? plainOf(last.content).slice(0, 30) : '暂无消息') + '</p></div></div>'; }).join('');
         }
@@ -327,7 +327,7 @@
     function sumTa(k) { const o = (((Lget() || {}).swapPhone || {})[k] || {}).data || {}; try { return JSON.stringify(o).replace(/[{}"\[\]]/g, ' ').replace(/\s+/g, ' '); } catch (e) { return ''; } }
     function sumMe(k) {
         const c = getChar(cid()), L = lifeOf(c);
-        if (k === 'chat') return getChars().map(x => x.name + '：' + (((x.chatHistory || []).slice(-1)[0] || {}).content || '暂无').slice(0, 24)).join('；');
+        if (k === 'chat') return mainChars().map(x => x.name + '：' + (((x.chatHistory || []).slice(-1)[0] || {}).content || '暂无').slice(0, 24)).join('；');
         if (k === 'album') return (L.photos || []).slice(-4).map(p => p.scene || p.caption).join('、') || '相册是空的';
         if (k === 'order') return (L.orders || []).slice(-4).map(o => o.item).join('、') || '没有订单';
         if (k === 'map') return (L.places || []).slice(-5).map(p => p.name).join('、') || '没有足迹';

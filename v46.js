@@ -105,7 +105,7 @@
      * ===================================================================== */
     const tk = { f: 'all', c: 'all', open: false };
     function tkRecords() {
-        const out = []; let chars = []; try { chars = getChars() || []; } catch (e) { }
+        const out = []; let chars = []; try { chars = mainChars() || []; } catch (e) { }
         chars.forEach((c) => {
             const L = lifeOf(c);
             (L.orders || []).forEach((o) => out.push({ k: 'o:' + o.id, kind: 'order', cid: c.id, cname: c.name, id: o.id, ts: o.ts || 0, item: o.item, merchant: o.merchant || '', price: o.price, dir: o.mine ? (o.dir || 'mine') : 'ta4me' }));
@@ -128,7 +128,7 @@
     function tkRender() {
         const box = $('tkHist'); if (!box) return;
         const all = tkRecords(), rows = tkFiltered(), total = rows.reduce((s, r) => s + (Number(r.price) || 0), 0);
-        let chars = []; try { chars = getChars() || []; } catch (e) { }
+        let chars = []; try { chars = mainChars() || []; } catch (e) { }
         let h = '<div class="tkh-top"><b>外卖历史记录</b><small>' + rows.length + ' 单 · 共 ' + money(total) + '</small></div>'
             + '<div class="tkh-chips">' + [['all', '全部'], ['mine', '我点的'], ['ta', 'TA 点的']].map((x) => '<button data-f="' + x[0] + '" class="' + (tk.f === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('')
             + (chars.length > 1 ? '<select id="tkhChar"><option value="all">全部角色</option>' + chars.map((c) => '<option value="' + esc(c.id) + '"' + (tk.c === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' : '')

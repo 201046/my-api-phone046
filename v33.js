@@ -25,7 +25,7 @@
             const r = f.apply(this, arguments);
             try {
                 if (get(NK) && msg && msg.role === 'assistant' && !msg.miss && document.visibilityState === 'hidden') {
-                    const c = getChar(charId); if (c && !c.mute && !c.blocked) show(c.name || 'TA', plain(msg.content), 'xsj-' + charId);
+                    const c = getChar(charId); if (c && !c.mute && !c.blocked && !c.cut) show(c.name || 'TA', plain(msg.content), 'xsj-' + charId);
                 }
             } catch (e) { }
             return r;

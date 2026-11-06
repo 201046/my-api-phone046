@@ -1,17 +1,1 @@
-/* v53 —— 全局壁纸（只在 <html class="gwp-on"> 时生效；关掉 = 和以前完全一样）
-   --gwp：壁纸（和桌面一样当成 background 简写来用——「同桌面壁纸」时它自带 center / cover 这类写法，不能硬拼进别的简写里）
-   --gwp-veil：盖在壁纸上的「底色遮罩」浓度（用向内的大阴影当遮罩：画在壁纸之上、内容之下，保证字看得清） */
-html.gwp-on .app-screen:not(#chatRoomApp):not(#tarotApp):not(#flightApp):not(#gamesApp):not(#intimateApp):not(#homeEditApp):not(#nestApp) {
-    background: var(--gwp);
-    background-size: cover;
-    background-position: center;
-    background-color: var(--bg-color);
-    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--bg-color) var(--gwp-veil, 45%), transparent);
-}
-/* 让壁纸透出来：这些容器原来可能自己带一层纯色底 */
-html.gwp-on .app-screen:not(#chatRoomApp):not(#tarotApp):not(#flightApp):not(#gamesApp):not(#intimateApp):not(#homeEditApp):not(#nestApp) :is(.scroll-area, .wechat-body, .wechat-tab-pane) {
-    background-color: transparent !important;
-}
-
-/* 主题页里的设置块 */
-.gwp-prev { height: 120px; border-radius: 14px; margin: 0 0 10px; background-size: cover; background-position: center; background-repeat: no-repeat; border: .5px solid var(--border-color); display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 14px; box-sizing: border-box; font-size: 12px; color: var(--text-sub, #999); }
+/* v53 —— TA 删除 / 拉黑我：聊天详情里的「好友状态」沿用 cell-group 样式，无需额外样式 */

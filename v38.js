@@ -121,7 +121,7 @@
                 if (msg && msg.role === 'assistant' && msg.content && !msg.recv && !msg.noBanner && Date.now() - (openedAt[charId] || 0) > 2500) {
                     const c = getChar(charId), inChat = typeof chatRoomOpen === 'function' && chatRoomOpen() && (typeof currentChatCharId !== 'undefined' && currentChatCharId === charId);
                     const cs = $('callScreen'), inCall = cs && !cs.classList.contains('hidden');
-                    if (c && !c.mute && !c.blocked && !inChat && !inCall && document.visibilityState === 'visible') {
+                    if (c && !c.mute && !c.blocked && !c.cut && !inChat && !inCall && document.visibilityState === 'visible') {
                         const lock = $('lockScreen'), locked = lock && !lock.classList.contains('hidden');
                         if (locked) play();
                         else if (cfg().banner) window.showBanner(c, plain(msg.content));

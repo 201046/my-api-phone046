@@ -10,7 +10,7 @@
         const ms = getMoments(), m = ms.find((x) => x.id === mid), c = m && m.comments && m.comments[ci];
         return c ? { ms: ms, m: m, c: c, ci: ci, mid: mid } : null;
     }
-    function charOf(c) { return (c.by && getChar(c.by)) || getChars().find((x) => x.name === c.authorName) || null; }
+    function charOf(c) { return (c.by && getChar(c.by)) || mainChars().find((x) => x.name === c.authorName) || null; }
 
     async function menu(row) {
         const it = locate(row); if (!it) return;
@@ -41,7 +41,7 @@
     // 我这条评论该由谁来回：我回复的那位角色 → 否则发这条朋友圈的角色（我自己的朋友圈里没点谁就没人回）
     function replierOf(it) {
         const m = it.m, my = myNameNow(), rt = it.c.replyTo || '';
-        const r = (rt && getChars().find((x) => x.name === rt)) || (m.author !== 'user' ? getChar(m.author) : null);
+        const r = (rt && mainChars().find((x) => x.name === rt)) || (m.author !== 'user' ? getChar(m.author) : null);
         if (!r || r.blocked) return null;
         // 我这条评论后面（到我下一条评论之前）有没有已经是 TA 回我的
         it.replyIdx = -1;

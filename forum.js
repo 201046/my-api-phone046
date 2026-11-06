@@ -70,7 +70,7 @@
         if ((tab === 'feed' || tab === 'dm') && window.__fmx) return window.__fmx.render(tab, body, d);
         if (tab === 'feed' || tab === 'dm') tab = 'find';
         let ps = d.posts.filter(p => vis({ showAt: p.showAt })).slice().sort((a, b) => b.ts - a.ts);
-        if (tab === 'follow') { const f = new Set(d.follows.concat(getChars().filter(c => c.forum).map(c => 'char:' + c.id))); ps = ps.filter(p => f.has(key(p.by)) || p.by.t === 'me'); }
+        if (tab === 'follow') { const f = new Set(d.follows.concat(mainChars().filter(c => c.forum).map(c => 'char:' + c.id))); ps = ps.filter(p => f.has(key(p.by)) || p.by.t === 'me'); }
         if (tab === 'find' && fcat !== '推荐' && window.__fmHot) ps = ps.filter(p => __fmHot.inCat(p, fcat));
         let h = tab === 'find' ? (window.__fmHot ? __fmHot.chipsHtml(fcat) : '') + '<div class="fm-acts"><button id="fmRef">' + (fcat === '推荐' ? '刷新帖子' : '刷新' + fcat) + '</button><button id="fmHot">热点库</button><button id="fmRec">让TA推荐一个</button><button id="fmCP">让TA现在发一条</button></div>' : '';
         h += ps.length ? '<div class="fm-grid">' + ps.map(card(d)).join('') + '</div>' : '<div class="stg-empty">' + (tab === 'follow' ? '还没有关注动态。去「发现」里关注喜欢的人，或让 TA 开个账号发帖吧。' : fcat !== '推荐' ? '「' + fcat + '」分类还没有帖子，点上面的「刷新」生成一些吧' : '这里还空空的') + '</div>';
@@ -91,7 +91,7 @@
         const m = myAcct(d), mine = d.posts.filter(p => p.by.t === 'me').sort((a, b) => b.ts - a.ts);
         let h = '<div class="fm-prof">' + avHtml({ av: m.av ? avatarInner(m.av, '') : myAvatarInner() }, 56) + '<div><b>' + esc(m.nick) + '</b><small>@' + esc(m.handle) + '</small><p>' + esc(m.bio || '还没有简介') + '</p></div><button id="fmEditMe">编辑</button></div>';
         h += '<div class="stg-sub">TA 的账号</div>';
-        const cs = getChars(); h += cs.length ? cs.map(c => c.forum ? '<div class="fm-acct" data-c="' + c.id + '">' + avHtml({ av: c.forum.av ? avatarInner(c.forum.av, '') : charAvatarInner(c) }, 38) + '<div><b>' + esc(c.forum.nick) + '</b><small>@' + esc(c.forum.handle) + ' · ' + esc(c.forum.bio || '') + '</small></div><i>编辑</i></div>' : '<div class="fm-acct" data-c="' + c.id + '">' + avHtml({ av: charAvatarInner(c) }, 38) + '<div><b>' + esc(c.name) + '</b><small>还没有论坛账号</small></div><i>开通</i></div>').join('') : '<div class="stg-empty">先去通讯录创建角色</div>';
+        const cs = mainChars(); h += cs.length ? cs.map(c => c.forum ? '<div class="fm-acct" data-c="' + c.id + '">' + avHtml({ av: c.forum.av ? avatarInner(c.forum.av, '') : charAvatarInner(c) }, 38) + '<div><b>' + esc(c.forum.nick) + '</b><small>@' + esc(c.forum.handle) + ' · ' + esc(c.forum.bio || '') + '</small></div><i>编辑</i></div>' : '<div class="fm-acct" data-c="' + c.id + '">' + avHtml({ av: charAvatarInner(c) }, 38) + '<div><b>' + esc(c.name) + '</b><small>还没有论坛账号</small></div><i>开通</i></div>').join('') : '<div class="stg-empty">先去通讯录创建角色</div>';
         h += '<div class="fm-set"><label><span>TA 会自己发帖、评论</span><input type="checkbox" id="fmAuto"' + (store.getItem('autoForumOn') === 'false' ? '' : ' checked') + '></label><p class="hint-line">打开网页的时候，TA 会按自己的节奏发帖；你离开一阵再回来，也会看到 TA 这段时间发的。</p></div>';
         h += '<div class="stg-sub">我的帖子（' + mine.length + '）</div>' + (mine.length ? '<div class="fm-grid">' + mine.map(card(d)).join('') + '</div>' : '<div class="stg-empty">还没发过帖子，点右上角「发帖」</div>');
         const notes = []; mine.forEach(p => p.comments.filter(vis).forEach(c => notes.push({ p, c }))); notes.sort((a, b) => b.c.ts - a.c.ts);
@@ -309,7 +309,7 @@
     function schedTs(gap) { const now = Date.now(); let ts = now - rnd(0, Math.min(gap, 10 * 36e5)); const h = new Date(ts).getHours(); if (h < 8 || h >= 24) ts = now; return Math.min(ts, now); }
     async function autoTick() {
         if (!API_KEY) return; const hr = new Date().getHours(); if (hr < 8 && hr >= 1) return; const now = Date.now();
-        for (const ch of getChars()) {
+        for (const ch of mainChars()) {
             if (ch.blocked) continue;
             // 朋友圈
             if (store.getItem('autoMomentOn') !== 'false') {

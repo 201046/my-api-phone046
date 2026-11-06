@@ -120,8 +120,9 @@
     function newCount() { try { return window.TK ? TK.pending().length : 0; } catch (e) { return 0; } }
     function renderContacts() {
         const list = $('contactsList'); if (!list) return;
+        try { if (window.XH && XH.page && XH.page()) return; } catch (e) { }   // 小号的「添加朋友 / 新的朋友」页
         if (ctPage === 'new') { renderNew(list); return; } if (ctPage === 'groups') { renderGroups(list); return; }
-        const cs = getChars(), gs = typeof getGroups === 'function' ? getGroups() : [], n = newCount(), q = ctQuery.trim().toLowerCase();
+        const cs = vChars(), gs = vGroups(), n = newCount(), q = ctQuery.trim().toLowerCase();
         let h = '<div class="ct-search"><input id="ctSearch" type="search" placeholder="搜索" value="' + esc(ctQuery) + '"></div>';
         if (!q) {
             h += '<div class="ct-entries">'
@@ -137,12 +138,13 @@
         if (!items.length) h += '<p class="ct-empty">' + (q ? '没有找到' : '还没有角色，点上面「添加角色」') + '</p>';
         else h += '<p class="ct-foot">' + items.length + ' 位联系人 · 长按可编辑 / 删除</p>';
         list.innerHTML = h;
+        try { if (window.XH && XH.mode() === 'alt') XH.entries(); } catch (e) { }
         const sb = $('ctSearch'); if (sb && ctQuery) { try { sb.focus(); sb.setSelectionRange(sb.value.length, sb.value.length); } catch (e) {} }
         badge();
     }
     function subHead(title, right) { return '<div class="ct-sub"><button class="ct-back" data-ct="back">‹ 通讯录</button><b>' + title + '</b><span>' + (right || '') + '</span></div>'; }
     function renderGroups(list) {
-        const gs = getGroups();
+        const gs = vGroups();
         list.innerHTML = subHead('群聊') + (gs.length ? gs.map((g) => '<div class="ct-row" data-group="' + esc(g.id) + '"><span class="ct-av">' + groupAvatarBox(g, '') + '</span><span class="ct-name">' + esc(groupDisplayName(g)) + '</span></div>').join('') : '<p class="ct-empty">还没有群聊，点右上角「＋」发起</p>');
     }
     function ago(ts) { const d = Math.floor((Date.now() - ts) / 864e5); return d < 1 ? '今天' : d < 3 ? '近三天' : '三天前'; }
@@ -253,7 +255,7 @@
         const d = e.target.closest('[data-d]'); if (!d) return;
         if (d.dataset.d === 'mode') { let b = $('modeBar'); if (b && b.onclick) b.onclick(); return; }
         if (d.dataset.d === 'guess') {
-            const cid = currentChatCharId, cs = getChars().filter((x) => !x.ghostOf).slice(0, 8);
+            const cid = currentChatCharId, cs = mainChars().filter((x) => !x.ghostOf).slice(0, 8);
             const v = await uiChoose('你觉得对方是谁？', cs.map((x) => ({ label: x.name, v: x.id })).concat([{ label: '算了', v: null }])); if (!v) return;
             const r = await TK.guess(cid, v); if (r === true) { uiAlert('猜对了！', 1500); try { openApp('chatRoom'); } catch (x) {} } else if (r === false) { uiAlert('对方说你认错人了', 1800); try { openApp('chatRoom'); } catch (x) {} }
         }

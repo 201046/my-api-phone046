@@ -40,7 +40,7 @@
     function patchLog(id, recId, patch) { const a = logOf(id), r = a.find((x) => x.id === recId); if (r) { Object.assign(r, patch); jset(K_LOG + id, a); } return r; }
     const findRec = (id, recId) => logOf(id).find((x) => x.id === recId) || null;
     const unreadOf = (id) => logOf(id).filter((r) => r.status === 'missed' && !r.read).length;
-    function unreadAll() { let n = 0; try { (typeof getChars === 'function' ? getChars() : []).forEach((c) => { n += unreadOf(c.id); }); } catch (e) { } return n; }
+    function unreadAll() { let n = 0; try { (typeof mainChars === 'function' ? mainChars() : []).forEach((c) => { n += unreadOf(c.id); }); } catch (e) { } return n; }
     function badge() { try { const n = unreadAll(); if (navigator.setAppBadge) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge && navigator.clearAppBadge(); } } catch (e) { } }
     const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
@@ -59,6 +59,7 @@
     function check(c, cfg, now) {
         const ts = +now, nowMin = now.getHours() * 60 + now.getMinutes(), m = metaOf(c.id), L = LEVELS[cfg.level] || LEVELS[2], S = cfg.scenes;
         if (m.noUntil && ts < m.noUntil) return null;
+        if (c.cut || c.blocked || c.altOf) return null;   // 被 TA 删除 / 拉黑 / 小号聊天：不会来电
         const lastChat = lastChatTs(c); if (!lastChat) return null;           // 还没聊过，不会凭空来电
         if (ts - lastChat < 3 * 60e3) return null;                           // 正在聊，不打断
         const quiet = inWin(nowMin, cfg.quiet), trig = [];
@@ -275,7 +276,7 @@
     }
     let V = { id: '', tab: 'log', open: '' };
     function render(b) {
-        const chars = (typeof getChars === 'function' ? getChars() : []);
+        const chars = (typeof mainChars === 'function' ? mainChars() : []);
         if (!chars.length) { b.innerHTML = '<div class="icl-empty">还没有角色</div>'; return; }
         if (V.tab === 'set' && !V.id) V.id = chars[0].id;
         const sel = '<select class="icl-sel" id="iclSel">' + (V.tab === 'log' ? '<option value="">全部角色</option>' : '') + chars.map((c) => '<option value="' + esc(c.id) + '"' + (c.id === V.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>';
@@ -284,7 +285,7 @@
         V.tab === 'log' ? renderLog($('iclBody')) : renderSet($('iclBody'));
     }
     function renderLog(box) {
-        const chars = getChars(), ids = V.id ? [V.id] : chars.map((c) => c.id);
+        const chars = mainChars(), ids = V.id ? [V.id] : chars.map((c) => c.id);
         let all = []; ids.forEach((id) => logOf(id).forEach((r) => all.push(r))); all.sort((a, b) => b.ts - a.ts); all = all.slice(0, 60);
         if (!all.length) { box.innerHTML = '<div class="icl-empty">还没有通话记录<br>角色来电、你打给 TA 的电话，都会记在这里</div>'; return; }
         // 看到未接就算已读
@@ -339,7 +340,7 @@
         if (k === 'on' && t.checked && typeof Notification !== 'undefined' && Notification.permission === 'default') { try { Notification.requestPermission().then(() => renderSet($('iclBody'))); } catch (er) { } }
     }
     async function onClick(e) {
-        const tab = e.target.closest('[data-t]'); if (tab && tab.parentElement.classList.contains('icl-tabs')) { V.tab = tab.dataset.t; if (V.tab === 'set' && !V.id) V.id = (getChars()[0] || {}).id || ''; render($('stgB')); return; }
+        const tab = e.target.closest('[data-t]'); if (tab && tab.parentElement.classList.contains('icl-tabs')) { V.tab = tab.dataset.t; if (V.tab === 'set' && !V.id) V.id = (mainChars()[0] || {}).id || ''; render($('stgB')); return; }
         const a = e.target.closest('[data-a]');
         if (a) {
             const act = a.dataset.a;

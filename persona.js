@@ -25,14 +25,14 @@
         t += '以上是你已经知道的关于我的事，请据此调整你对我的态度、话题和了解程度；没写到的就是你不知道的，不要编造。';
         return t;
     };
-    const usedBy = (id) => getChars().filter(c => (c.personaId || 'default') === id);
+    const usedBy = (id) => mainChars().filter(c => (c.personaId || 'default') === id);
 
     // ---------- 编辑弹层 ----------
     function editor(pid) {
         const isDef = pid === 'default', p = isDef ? def() : (list().find(x => x.id === pid) || { id: uid(), name: '', gender: '女生', sig: '', desc: '', avatarData: '' });
         const isNew = !isDef && !list().some(x => x.id === p.id);
         let av = p.avatarData || '';
-        const chars = getChars(), mask = document.createElement('div'); mask.className = 'x28-mask';
+        const chars = mainChars(), mask = document.createElement('div'); mask.className = 'x28-mask';
         mask.innerHTML = '<div class="x28-sheet"><h3>' + (isDef ? '默认的我（我的资料）' : isNew ? '新建人设' : '编辑人设') + '</h3>'
             + '<div class="x28-row"><div class="x28-av" id="upAv"></div><button class="btn-small" id="upAvBtn" type="button">上传头像</button><button class="btn-small" id="upAvClr" type="button">清除</button><input type="file" id="upAvFile" accept="image/*" style="display:none"></div>'
             + '<label>名字（TA 怎么称呼这个我）</label><input id="upName" class="input-text" maxlength="20" placeholder="例如：小满 / 学姐 / 陈同学">'

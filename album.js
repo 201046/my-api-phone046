@@ -93,7 +93,7 @@
 
     // ---------- 新建 / 管理 ----------
     function newAlbum() {
-        const chars = getChars(); let kind = 'mine', cid = chars[0] ? chars[0].id : '';
+        const chars = mainChars(); let kind = 'mine', cid = chars[0] ? chars[0].id : '';
         const m = sheet('<h3>新建相册</h3><div class="xa-row"><input id="naN" style="text-align:left;max-width:100%;width:100%;font-size:16px" placeholder="相册名称，例如：旅行 / 我们的回忆"></div><div class="cd-chip al-kind" id="naK"><button data-k="mine" class="on">只有我自己</button><button data-k="shared">和 TA 一起管理</button></div><div id="naC" class="hidden"><div class="xa-title">选择一起管理的人</div><div class="xa-chips" id="naL">' + (chars.length ? chars.map(c => '<button data-c="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('') : '<span style="font-size:12px;color:var(--text-sub)">还没有角色，先去创建一个</span>') + '</div></div><div class="xa-btns"><button id="naX">取消</button><button class="pri" id="naOk">创建</button></div>');
         const g = (i) => m.querySelector('#' + i);
         const sync = () => { m.querySelectorAll('#naK button').forEach(b => b.classList.toggle('on', b.dataset.k === kind)); g('naC').classList.toggle('hidden', kind !== 'shared'); m.querySelectorAll('#naL button').forEach(b => b.classList.toggle('on', b.dataset.c === cid)); };
@@ -122,7 +122,7 @@
         if (g('mrAuto')) g('mrAuto').onclick = () => { c.autoReact = !c.autoReact; saveCfg(c); m.remove(); uiAlert(c.autoReact ? '已开启：你在共同相册上传照片后，TA 会留一句话' : '已关闭'); };
         if (!a) return;
         g('mrRn').onclick = async () => { m.remove(); const n = await uiPrompt('相册名称：', a.name); if (!n || !n.trim()) return; const d = I(); d.albums.find(x => x.id === a.id).name = n.trim().slice(0, 20); SI(d); render(); };
-        const pickChar = (title, done) => { m.remove(); const chars = getChars(); if (!chars.length) { uiAlert('还没有角色'); return; } const mm = sheet('<h3>' + title + '</h3><div class="xa-chips">' + chars.map(c => '<button data-c="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('') + '</div>'); mm.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { mm.remove(); done(b.dataset.c); }); };
+        const pickChar = (title, done) => { m.remove(); const chars = mainChars(); if (!chars.length) { uiAlert('还没有角色'); return; } const mm = sheet('<h3>' + title + '</h3><div class="xa-chips">' + chars.map(c => '<button data-c="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('') + '</div>'); mm.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { mm.remove(); done(b.dataset.c); }); };
         if (g('mrCh')) g('mrCh').onclick = () => pickChar('和谁一起管理', (cid) => { const d = I(), x = d.albums.find(z => z.id === a.id); x.charId = cid; SI(d); render(); });
         if (g('mrSh')) g('mrSh').onclick = () => pickChar('和谁一起管理', (cid) => { const d = I(), x = d.albums.find(z => z.id === a.id); x.kind = 'shared'; x.charId = cid; SI(d); render(); });
         g('mrDel').onclick = async () => { m.remove(); if (!(await uiConfirm('删除相册「' + a.name + '」和里面的全部照片？'))) return; const d = I(); d.albums = d.albums.filter(x => x.id !== a.id); SI(d); try { store.removeItem(PK + a.id); } catch (e) { } view = { t: 'list' }; render(); };
@@ -247,7 +247,7 @@
         const cms = (p.comments || []).map(c => '<div class="al-c"><b>' + esc(nameOfBy(c.by)) + '</b>' + esc(c.text) + '</div>').join('');
         v.innerHTML = '<div class="al-vt"><button id="vX">✕</button><span>' + (idx + 1) + ' / ' + sorted.length + '</span><span></span></div><div class="al-vi"><img src="' + p.src + '"><button class="al-nav l" id="vP"' + (idx <= 0 ? ' disabled' : '') + '>‹</button><button class="al-nav r" id="vN"' + (idx >= sorted.length - 1 ? ' disabled' : '') + '>›</button></div>'
             + '<div class="al-vb"><div class="al-vm">' + esc(nameOfBy(p.by)) + ' 放入 · ' + fmt(p.ts) + (p.gen ? ' · TA 拍的（示意图）' : '') + '</div>' + (p.cap ? '<div class="al-vc">' + esc(p.cap) + '</div>' : '') + (p.gen && p.desc ? '<div class="al-vd">' + esc(p.desc) + '</div>' : '') + cms
-            + '<div class="al-vbtn"><button id="vCap">写说明</button>' + ((a.kind === 'shared' || getChars().length) ? '<button id="vTa">让 TA 看看</button>' : '') + '<button id="vCv">设为封面</button><button id="vDl">保存</button><button class="dan" id="vDel">删除</button></div></div>';
+            + '<div class="al-vbtn"><button id="vCap">写说明</button>' + ((a.kind === 'shared' || mainChars().length) ? '<button id="vTa">让 TA 看看</button>' : '') + '<button id="vCv">设为封面</button><button id="vDl">保存</button><button class="dan" id="vDel">删除</button></div></div>';
         $('albumApp').appendChild(v);
         const g = (i) => v.querySelector('#' + i), go = (d) => { const t = sorted[idx + d]; if (t) viewer(aid, t.id); };
         g('vX').onclick = () => v.remove(); g('vP').onclick = () => go(-1); g('vN').onclick = () => go(1);
@@ -264,7 +264,7 @@
                 try { await react(target, p); } catch (e) { uiAlert('失败：' + (e && e.message || e)); if (b) { b.disabled = false; b.textContent = '让 TA 看看'; } }
             };
             if (a.kind === 'shared') run(a.charId);
-            else { const chars = getChars(), m = sheet('<h3>让谁来看</h3><div class="xa-chips">' + chars.map(c => '<button data-c="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('') + '</div>'); m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { m.remove(); run(b.dataset.c); }); }
+            else { const chars = mainChars(), m = sheet('<h3>让谁来看</h3><div class="xa-chips">' + chars.map(c => '<button data-c="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('') + '</div>'); m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { m.remove(); run(b.dataset.c); }); }
         };
     }
 

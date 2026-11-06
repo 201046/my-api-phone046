@@ -285,6 +285,14 @@ function uiChoose(msg, opts) {
 }
 function uiPrompt(msg, def, opt) { return _uiDialog(msg, Object.assign({ input: true, def: def || '' }, opt || {})); }
 
+// ---- 账号视图（v83）：主号 / 小号是两个独立的「微信号」。getChars() 仍返回全部（按 id 找人、写历史要用），
+//      「列出联系人 / 选人」一律用下面三个：vChars = 当前账号的联系人，mainChars = 主号世界里的真角色（论坛、朋友圈、各种小功能），vGroups = 当前账号的群。
+//      只能用来读 / 列表；要改了再 saveChars 的，仍然用 getChars()（否则被过滤掉的那部分会跟着丢）。
+let _xhRaw = null, _xhMode = 'main';
+function acctMode() { let r = null; try { r = store.getItem('xhData'); } catch (e) { } if (r !== _xhRaw) { _xhRaw = r; try { _xhMode = (JSON.parse(r || '{}') || {}).mode === 'alt' ? 'alt' : 'main'; } catch (e) { _xhMode = 'main'; } } return _xhMode; }
+function vChars() { const alt = acctMode() === 'alt'; return getChars().filter(c => alt ? !!c.altOf : !c.altOf); }
+function mainChars() { return getChars().filter(c => !c.altOf); }
+function vGroups() { const alt = acctMode() === 'alt'; return getGroups().filter(g => alt ? !!g.alt : !g.alt); }
 function getChars() { try { return JSON.parse(store.getItem('characters') || '[]'); } catch (e) { return []; } }
 function saveChars(arr) {
     try { store.setItem('characters', JSON.stringify(arr)); return true; }
@@ -300,7 +308,7 @@ function getChar(id) {
 function getActiveCharId() {
     const chars = getChars();
     let id = store.getItem('activeCharId');
-    if (!chars.find(c => c.id === id)) id = chars.length ? chars[0].id : null;
+    if (!chars.find(c => c.id === id)) id = (vChars()[0] || chars[0] || {}).id || null;
     return id;
 }
 function setActiveCharId(id) { if (id) store.setItem('activeCharId', id); }
@@ -788,7 +796,7 @@ document.querySelectorAll('#wechatTabs .tab').forEach(t => {
 
 // ---------- 8. 角色选择器 ----------
 function renderAllPickers() {
-    const chars = getChars();
+    const chars = mainChars();
     const activeId = getActiveCharId();
     const selectors = ['momentsCharSelect', 'mcpCharSelect', 'intimateCharSelect', 'toolkitCharSelect', 'gamesCharSelect', 'takeoutCharSelect', 'shoppingCharSelect', 'flightCharSelect'];
     selectors.forEach(sid => {
@@ -855,15 +863,41 @@ function genderPron(g) { g = String(g || ''); return /女|she|her|female|girl/i.
 // 取我的性别：返回 {g:'女生'|'男生'|'', p:'她'|'他'|'TA'}（选「保密」就不猜）
 function myGenderInfo(char) { let pg = ''; try { if (char && window.userFor) pg = (userFor(char) || {}).gender || ''; } catch (e) { } const v = String(pg || store.getItem('myGender') || '女生'); const p = genderPron(v); return { g: p === '她' ? '女生' : p === '他' ? '男生' : '', p: p }; }
 // 取角色性别：优先角色卡「性别」字段，其次导入的设定条目里写着「性别」的，再其次设定文字里的「性别：xx」
+// 角色卡没写性别时，按设定文字里「他 / 她」出现的次数推断（只在一边明显占优时才下结论，否则仍然是 TA）
+const _cgInf = {};
+function inferGenderFromText(txt) {
+    txt = String(txt || '').replace(/其他|他们|他人|他乡|她们|别的他/g, ''); if (txt.length < 20) return '';
+    const he = (txt.match(/他/g) || []).length, she = (txt.match(/她/g) || []).length;
+    const km = (txt.match(/男生|男性|男人|男孩|少年|先生|帅哥|小哥哥|男主/g) || []).length, kf = (txt.match(/女生|女性|女人|女孩|少女|小姐姐|美女|女主/g) || []).length;
+    const M = he + km * 2, F = she + kf * 2;
+    if (M >= 3 && M >= F * 3) return '男'; if (F >= 3 && F >= M * 3) return '女'; return '';
+}
 function charGenderInfo(char) {
     let v = '';
+    if (char && char.altOf) { try { const a0 = getChar(char.altOf); if (a0) char = a0; } catch (e) { } }
     try {
         const c = (char && char.card) || {};
         v = c.Gender || (char && char.gender) || '';
         if (!v && c.sections) { const hit = c.sections.find(x => /^(性别|gender|sex)$/i.test(String(x.t || '').trim())); if (hit) v = hit.v; }
         if (!v && c.sections) { const m = /(?:性别|gender|sex)\s*[:：]\s*([^\n，,；;]{1,10})/i.exec(c.sections.map(x => (x.t ? x.t + '：' : '') + x.v).join('\n')); if (m) v = m[1]; }
     } catch (e) { }
-    const p = genderPron(v); return { g: p === '她' ? '女' : p === '他' ? '男' : '', p: p };
+    let p = genderPron(v);
+    if (p === 'TA' && char) {
+        try {
+            const key = (char.id || '') + ':' + JSON.stringify(char.card || '').length;
+            if (_cgInf[key] === undefined) { const c = char.card || {}; let txt = ''; Object.keys(c).forEach(k => { if (k !== 'sections' && typeof c[k] === 'string') txt += c[k] + '\n'; }); (c.sections || []).forEach(x => { txt += (x && x.v ? x.v : '') + '\n'; }); _cgInf[key] = inferGenderFromText(txt); }
+            const g = _cgInf[key]; if (g) p = g === '女' ? '她' : '他';
+        } catch (e) { }
+    }
+    return { g: p === '她' ? '女' : p === '他' ? '男' : '', p: p };
+}
+// 我认识的其他角色的性别名单：群聊 / 朋友圈 / 别人提到别人时，不用猜
+function genderRoster(char) {
+    try {
+        const out = [];
+        mainChars().forEach(c => { if (char && (c.id === char.id || c.id === char.altOf)) return; const p = charGenderInfo(c).p; if (p !== 'TA') out.push((c.name || '角色') + '（' + (p === '她' ? '女' : '男') + '）'); });
+        return out.slice(0, 18);
+    } catch (e) { return []; }
 }
 function genderRules(char) {
     const me = myGenderInfo(char), ch = charGenderInfo(char);
@@ -874,13 +908,15 @@ function genderRules(char) {
     if (ch.p === '她') t += '2. 你是女生。别人（包括旁白、同人文、别人的评论）提到你时是「她」；你不要把自己写成「他」，也不要用男性口吻自称（如“老子”“哥”“兄弟”），除非人设明确这么写。\n';
     else if (ch.p === '他') t += '2. 你是男生。别人（包括旁白、同人文、别人的评论）提到你时是「他」；你不要把自己写成「她」，也不要用女性口吻自称（如“姐姐”“本小姐”“姑娘我”），除非人设明确这么写。\n';
     t += '3. 其他人：已知是女性一律「她」，男性一律「他」，性别不明或不分性别才用「TA」；同一个人前后称呼必须一致，女生不能写成「他」，男生不能写成「她」。\n';
+    { const ro = genderRoster(char); if (ro.length) t += '   你认识的其他人的性别（提到他们时照这个用「他 / 她」，不要猜）：' + ro.join('、') + '。\n'; }
     t += '4. 设定或聊天记录里如果有和上面冲突的称呼，以本条为准。写回复时留意每一个「他/她」指的是谁、性别对不对（只在心里核对，不要把核对过程写出来）。';
     return t;
 }
 // 放在提示词最末尾的短提醒（模型更容易记住最后一段）
 function genderTail(char) {
     const me = myGenderInfo(char), ch = charGenderInfo(char);
-    return '\n【称呼提醒】我是' + (me.g || '（性别未说明）') + '，提到我只用「' + (me.p === 'TA' ? 'TA' : me.p) + '」' + (me.p === 'TA' ? '' : '，不要用' + (me.p === '她' ? '「他」' : '「她」')) + '。' + (ch.g ? '你是' + ch.g + '生，提到你自己是「' + ch.p + '」。' : '') + '其他人按各自性别用「他/她」，不要混。';
+    const ro = genderRoster(char);
+    return '\n【称呼提醒】我是' + (me.g || '（性别未说明）') + '，提到我只用「' + (me.p === 'TA' ? 'TA' : me.p) + '」' + (me.p === 'TA' ? '' : '，不要用' + (me.p === '她' ? '「他」' : '「她」')) + '。' + (ch.g ? '你是' + ch.g + '生，提到你自己是「' + ch.p + '」。' : '') + '其他人按各自性别用「他/她」，不要混。' + (ro.length ? '已知：' + ro.join('、') + '。' : '') + '落笔前再核对一遍每个「他 / 她」：男生写「他」、女生写「她」，不要想当然。';
 }
 function buildCharacterCard(char, scene) {
     let characterCard = "你是一个住在手机里的AI助手，说话自然、简短。";
@@ -973,6 +1009,7 @@ const GRP_BUSY = {};   // 群聊正在生成回复的群 id
 function sendMode() { const v = String(store.getItem('sendMode') || 'live'); return v === 'idle' || v === 'manual' ? v : 'live'; }
 function idleSecs() { const n = parseFloat(store.getItem('sendIdle')); return n >= 2 && n <= 60 ? n : 6; }
 async function userTriggerReply(charId, prompt, opts) {
+    if (window.CutX && CutX.is(charId)) return;   // 被 TA 删除 / 拉黑了：消息发不到 TA（v53）
     const m = sendMode();
     if (m === 'live' || isOffline(getChar(charId))) { clearTimeout((PEND[charId] || {}).t); delete PEND[charId]; return chatReply(charId, prompt, opts); }
     const p = PEND[charId] || (PEND[charId] = { n: 0 }); p.n++; p.prompt = prompt; p.opts = opts; clearTimeout(p.t);
@@ -983,7 +1020,7 @@ async function userTriggerReply(charId, prompt, opts) {
 function lastUserMsgNoReply(charId) {
     try {
         const h = getHistory(charId) || [];
-        for (let i = h.length - 1; i >= 0; i--) { const m = h[i]; if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue; return m.role === 'user' ? m : null; }
+        for (let i = h.length - 1; i >= 0; i--) { const m = h[i]; if (!m || (m.role !== 'user' && m.role !== 'assistant') || m.rej) continue; return m.role === 'user' ? m : null; }
     } catch (e) { }
     return null;
 }
@@ -1273,7 +1310,7 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (char) systemContent += off ? MODE_LOCK_OFF : MODE_LOCK_ON;   // 模式锁放在最末尾
     let msgs = [];
     if (useHistory && char) {
-        const allH = (char.chatHistory || []).filter(m => m.role === 'user' || m.role === 'assistant');
+        const allH = (char.chatHistory || []).filter(m => (m.role === 'user' || m.role === 'assistant') && !m.rej);
         // 线上 / 线下的历史分开带：否则长叙述会带偏线上聊天，短消息又会让线下写成「发信息」。旧消息没有标记，按长度推断
         const modeOf = (m) => m.off !== undefined ? !!m.off : ((String(m.content || '').length > 110 || (String(m.content || '').length > 55 && /[「」]/.test(String(m.content || '')))) && !/^\[(?:语音|图片|表情包)/.test(String(m.content || '')));
         let hist = allH.filter(m => modeOf(m) === off);
@@ -1369,6 +1406,7 @@ async function chatReply(charId, prompt, opts) {
     const segsOf = (t0) => { const r = segsOf0(t0); return (window.XThought && XThought.dropLeak) ? XThought.dropLeak(r, t0, charId) : r; };
     const segsOf0 = (t) => {
         if (window.AvSwap) t = AvSwap.strip(t); // [换头像:N] 标记不当正文显示（v51）
+        if (window.CutX) t = CutX.strip(t); // [删除好友] / [拉黑] 标记不当正文显示（v53）
         if (window.stripThink) t = stripThink(t);
         if (window.XThought) t = XThought.strip(t); // 心声标签不当正文显示
         if (window.XV37 && XV37.stripCnLeak) t = XV37.stripCnLeak(t); // 模型把中文思考过程写进正文时丢掉
@@ -1474,7 +1512,7 @@ async function chatReply(charId, prompt, opts) {
             const segs = segsOf(full);
             if (!segs.length) throw new Error('没有收到回复');
             if (paced) await finishPaced(segs); else finish(segs);
-            ok = true; if (window.XThought) XThought.attach(charId, full); try { window.AvSwap && AvSwap.apply(charId, full); } catch (e) { }
+            ok = true; if (window.XThought) XThought.attach(charId, full); try { window.AvSwap && AvSwap.apply(charId, full); } catch (e) { } try { window.CutX && CutX.apply(charId, full); } catch (e) { }
         } else {
             const reply = await askAI(prompt, true, charId, aiOpts);
             const segs = segsOf(reply);
@@ -1487,7 +1525,7 @@ async function chatReply(charId, prompt, opts) {
                 if (here()) showSeg(i, segs[i], idx);
             }
             if (needRender && here()) renderChatMessages();
-            ok = true; if (window.XThought) XThought.attach(charId, reply); try { window.AvSwap && AvSwap.apply(charId, reply); } catch (e) { }
+            ok = true; if (window.XThought) XThought.attach(charId, reply); try { window.AvSwap && AvSwap.apply(charId, reply); } catch (e) { } try { window.CutX && CutX.apply(charId, reply); } catch (e) { }
         }
     } catch (error) {
         const partial = segsOf(full);
@@ -1792,8 +1830,8 @@ on('memClearBtn', 'click', () => {
 function renderContacts() {
     const list = document.getElementById('contactsList');
     if (!list) return;
-    const characters = getChars();
-    const groups = getGroups();
+    const characters = vChars();
+    const groups = vGroups();
     if (!characters.length && !groups.length) { list.innerHTML = '<p style="color:#999;padding:14px;">还没有角色，点下方按钮添加</p>'; return; }
     let html = '';
     if (groups.length) {
@@ -1820,8 +1858,8 @@ function formatChatTime(ts) {
 function renderChatList() {
     const list = document.getElementById('chatList');
     if (!list) return;
-    const characters = getChars();
-    const groups = getGroups();
+    const characters = vChars();
+    const groups = vGroups();
     if (!characters.length && !groups.length) { list.innerHTML = '<p style="padding:20px;color:#999;">还没有角色，去通讯录添加一个吧</p>'; return; }
     const items = [];
     characters.forEach(c => {
@@ -2043,7 +2081,7 @@ on('postBtn', 'click', async () => {
     const act = getActiveCharId();
     const order = (visibleTo.indexOf(act) >= 0 ? [act] : []).concat(visibleTo.filter(x => x !== act)).slice(0, 3);
     for (const cid of order) {
-        const c = getChar(cid); if (!c || c.blocked) continue;
+        const c = getChar(cid); if (!c || c.blocked || c.cut) continue;
         try {
             const reply = cmtClean(await askAI('我（就是和你聊天、你很熟悉的那个人，朋友圈昵称「' + myName + '」）刚刚发了一条朋友圈："' + content + '"。请你以角色身份，照你们平时相处的关系和语气，给这条朋友圈写一句评论（自然、简短，直接对我说）。只输出评论正文：不要写[心声]、括号旁白，也不要加「回复」之类的前缀。', false, cid));
             const ms = getMoments(), post = ms.find(x => x.id === mid);
@@ -2105,7 +2143,7 @@ on('autoCharPostBtn', 'click', async () => {
 function renderMomentsFeed() {
     const box = document.getElementById('momentsFeed');
     if (!box) return;
-    const blockedIds = getChars().filter(c => c.blocked).map(c => c.id);
+    const blockedIds = mainChars().filter(c => c.blocked).map(c => c.id);
     const charIds = getChars().map(c => c.id), allMoments = getMoments();
     const moments = allMoments.filter(m => blockedIds.indexOf(m.author) < 0);
     const orphans = allMoments.filter(m => m.author !== 'user' && charIds.indexOf(m.author) < 0).length;
@@ -2194,9 +2232,9 @@ on('momentsFeed', 'click', async (e) => {
         renderMomentsFeed();
         if (!API_KEY) return;
         // 谁来回：被我回复的那位角色 → 否则发这条朋友圈的角色；我自己的朋友圈里没点谁就不回
-        const byName = (n) => getChars().find(x => x.name === n);
+        const byName = (n) => mainChars().find(x => x.name === n);
         const replier = (rt && byName(rt)) || (m.author !== 'user' ? getChar(m.author) : null);
-        if (!replier || replier.blocked) return;
+        if (!replier || replier.blocked || replier.cut) return;
         try {
             const thread = momentThreadText(m, myName, 8), mine = m.author === 'user';
             const reply = cmtClean(await askAI('【朋友圈评论区】' + (mine ? '这是我（用户，朋友圈昵称「' + myName + '」）发的朋友圈' : '这是你发的朋友圈') + '：「' + clipS(m.text || '[图片]', 120) + '」\n评论区（最新在最后，「我」就是和你聊天的那个人）：\n' + (thread || '（还没有别的评论）') + '\n\n现在我' + (rt ? '回复了「' + (rt === replier.name ? '你' : rt) + '」' : '评论') + '：「' + text + '」。请你以角色身份，照你们平时的关系和语气，直接回我一句（简短自然）。只输出回复正文：不要写[心声]、括号旁白，也不要加「回复」之类的前缀；评论的是我，不是陌生人。', false, replier.id));
@@ -2261,7 +2299,7 @@ function momentPermOf(c) { return c && c.momentPerm === 'deny' ? 'deny' : 'allow
 function renderPrivacy() {
     const list = document.getElementById('privacySettings');
     if (!list) return;
-    const chars = getChars();
+    const chars = mainChars();
     if (!chars.length) { list.innerHTML = '<p class="hint-line">还没有联系人，先去通讯录添加角色吧。</p>'; return; }
     list.innerHTML = '<p class="hint-line">关掉后，TA 看不到你发的朋友圈，也不会点赞评论，聊天时也不会知道你发了什么。</p>' + chars.map(c => '<div class="privacy-item"><span class="avatar-small" style="width:26px;height:26px;margin-right:8px;">' + charAvatarInner(c) + '</span><span style="flex:1">' + escapeHtml(c.name) + '</span><input type="checkbox" class="ios-switch" data-pcid="' + c.id + '" ' + (momentPermOf(c) === 'allow' ? 'checked' : '') + '></div>').join('');
     list.querySelectorAll('input[data-pcid]').forEach(cb => cb.addEventListener('change', () => {
@@ -2273,7 +2311,7 @@ function renderPrivacy() {
 let postVisMode = 'public', postVisSel = [];
 function renderPostVisChars() {
     const box = $('postVisChars'); if (!box) return;
-    const chars = getChars();
+    const chars = mainChars();
     $('postVisSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === postVisMode));
     if (postVisMode === 'part' || postVisMode === 'except') {
         box.style.display = 'flex';
@@ -2281,7 +2319,7 @@ function renderPostVisChars() {
     } else box.style.display = 'none';
 }
 function momentVisibleTo(mode, sel) {
-    const chars = getChars().filter(c => momentPermOf(c) === 'allow');
+    const chars = mainChars().filter(c => momentPermOf(c) === 'allow');
     if (mode === 'private') return [];
     if (mode === 'part') return chars.filter(c => sel.indexOf(c.id) >= 0).map(c => c.id);
     if (mode === 'except') return chars.filter(c => sel.indexOf(c.id) < 0).map(c => c.id);
@@ -3058,7 +3096,7 @@ async function proactiveTick() {
     if (currentAbort || !API_KEY) return;
     const charId = currentChatCharId || getActiveCharId();
     if (!charId) return;
-    const pc = getChar(charId); if (!pc || pc.blocked || isOffline(pc)) return;
+    const pc = getChar(charId); if (!pc || pc.blocked || pc.cut || isOffline(pc)) return;
     if (PEND[charId]) return;                                                   // 你发了话、TA 还没回
     const ui = document.getElementById('userInput'); if (ui && ui.value.trim()) return;   // 你正在打字
     const h = getHistory(charId), last = h[h.length - 1];
@@ -3226,6 +3264,10 @@ async function askGroup(gid, nudge) {
     const gwt = worldPromptFor(gw, (g.chatHistory || []).slice(-6).map(m => String(m.content)).join('\n'));
     if (gwt) sys += '\n\n【世界书设定】：\n' + gwt;
     sys += '\n\n【当前时间】' + timeContext() + gapText(g.chatHistory) + '\n' + TIME_RULE;
+    try {   // 群聊以前完全没有性别信息：男生常被写成「她」。这里把每个人的性别列清楚
+        const me = myGenderInfo(members[0]), ln = members.map(m => { const p = charGenderInfo(m).p; return m.name + '（' + (p === '她' ? '女，用「她」' : p === '他' ? '男，用「他」' : '性别未知，用「TA」') + '）'; });
+        sys += '\n\n【性别与称呼（必须写对，优先级最高）】群成员：' + ln.join('、') + '。我（用户「' + myName + '」）' + (me.p === '她' ? '是女生，提到我只能用「她」，不能用「他」' : me.p === '他' ? '是男生，提到我只能用「他」，不能用「她」' : '性别没说，不要猜，提到我用「TA」') + '。成员之间互相提到对方、或提到我时，一律按这里的性别用「他 / 她」，男生不能写成「她」，女生不能写成「他」；落笔前核对一遍。';
+    } catch (e) { }
     sys += '\n\n输出规则：1~3位成员回复，每位1~2句，用颜文字不用emoji。格式：成员名：内容。不要替用户说话。';
     const hist = (g.chatHistory || []).filter(m => m.role === 'user' || m.role === 'assistant').slice(-30).map(m =>
         m.role === 'user' ? { role: 'user', content: String(m.content) } : { role: 'assistant', content: (m.speaker || '') + '：' + m.content });
@@ -3278,7 +3320,7 @@ async function groupReply0(gid, nudge) {
 }
 function openGroupPick(mode, gid) {
     groupPickMode = mode; groupPickTargetId = gid || null;
-    const chars = getChars(); let candidates = chars;
+    const chars = vChars(); let candidates = chars;
     if (mode === 'add') { const g = getGroup(gid); candidates = chars.filter(c => (g ? g.members : []).indexOf(c.id) < 0); }
     document.getElementById('groupPickTitle').textContent = mode === 'add' ? '添加群成员' : '发起群聊';
     document.getElementById('groupPickHint').textContent = mode === 'add' ? '选择要拉进群的角色' : '选择群成员（至少2位）';
@@ -3296,7 +3338,7 @@ on('groupPickConfirmBtn', 'click', () => {
     if (groupPickMode === 'create') {
         if (ids.length < 2) { uiAlert('至少选2位角色'); return; }
         const gs = getGroups(); const gid = 'group_' + Date.now();
-        gs.push({ id: gid, name: document.getElementById('groupNameInput').value.trim(), members: ids, notice: '', pinned: false, created: Date.now(), chatHistory: [{ role: 'system', content: '你邀请了 ' + ids.map(nameOf).join('、') + ' 加入了群聊', ts: Date.now() }] });
+        gs.push({ id: gid, alt: acctMode() === 'alt' ? true : undefined, name: document.getElementById('groupNameInput').value.trim(), members: ids, notice: '', pinned: false, created: Date.now(), chatHistory: [{ role: 'system', content: '你邀请了 ' + ids.map(nameOf).join('、') + ' 加入了群聊', ts: Date.now() }] });
         if (!saveGroups(gs)) return;
         renderChatList(); renderContacts(); openGroupChat(gid);
     } else {
@@ -4396,7 +4438,7 @@ function openWorldEdit(id) {
     $('wbDeleteBtn').classList.toggle('hidden', isGlobal || isNew);
     $('wbCopyBtn').classList.toggle('hidden', isGlobal || isNew);
     $('worldbookStatus').textContent = '';
-    const chars = getChars(), box = $('wbBindChars');
+    const chars = mainChars(), box = $('wbBindChars');
     box.innerHTML = chars.length ? chars.map(c => '<button type="button" class="chip' + ((!isNew && worldIdsOfChar(c).indexOf(id) >= 0) ? ' on' : '') + '" data-v="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + '</button>').join('') : '<p class="empty-tip">还没有角色，先去通讯录创建</p>';
     box.onclick = (e) => { const b = e.target.closest('.chip'); if (b) b.classList.toggle('on'); };
     loadWBForm(d);
@@ -4955,7 +4997,7 @@ function mountCharBar(appId, onChange, guard) {
     const hd = el.querySelector(':scope > .app-header'); if (!hd) return;
     const bar = document.createElement('div'); bar.className = 'app-charbar hidden'; hd.after(bar);
     const paint = () => {
-        const cs = getChars(), cur = getActiveCharId(); bar.classList.toggle('hidden', cs.length < 2);
+        const cs = mainChars(), cur = getActiveCharId(); bar.classList.toggle('hidden', cs.length < 2);
         bar.innerHTML = '<em>和谁</em>' + cs.map(c => '<button type="button" class="' + (c.id === cur ? 'on' : '') + '" data-id="' + escapeHtml(c.id) + '"><span class="av">' + charAvatarInner(c) + '</span>' + escapeHtml(c.name) + '</button>').join('');
         const on_ = bar.querySelector('button.on'); if (on_ && bar.scrollWidth > bar.clientWidth) { try { bar.scrollLeft = Math.max(0, on_.offsetLeft - 60); } catch (e) {} }
     };
@@ -4978,7 +5020,7 @@ function nestResetTransient() { // 切换角色 / 重新进入时清掉上一个
     clearTimeout(_nestSayT); window._nestCd = {};
 }
 function renderNestPick() {
-    const box = $('nestPick'); if (!box) return; const cs = getChars(), cur = nestCid();
+    const box = $('nestPick'); if (!box) return; const cs = mainChars(), cur = nestCid();
     if (!cs.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
     box.classList.remove('hidden');
     box.innerHTML = cs.map(c => { const n = nestOf(c); return '<button type="button" class="nest-pk' + (c.id === cur ? ' on' : '') + '" data-id="' + escapeHtml(c.id) + '"><span class="av">' + charAvatarInner(c) + '</span><b>' + escapeHtml(c.name) + '</b><i>' + (n ? escapeHtml(n.name) : '还没养') + '</i></button>'; }).join('');
@@ -5058,7 +5100,7 @@ function nestGain(n, exp, coins, who) {
 function nestCatchUp(charId) {
     lifeUpdate(charId, (L, c) => {
         const n = L.nest; if (!n) return; const now = Date.now(); const hrs = nestTick(n, now);
-        if (c.blocked || hrs < 3) return;
+        if (c.blocked || c.cut || hrs < 3) return;
         const times = Math.min(3, Math.floor(hrs / 6));
         const info = nestKind(n);
         for (let i = 0; i < times; i++) {
@@ -5843,7 +5885,7 @@ async function peekRefused(charId, c, reason, evKey) {
     if (mcpTab === 'peek' && $('mcpApp') && !$('mcpApp').classList.contains('hidden')) renderPeek();
 }
 async function doPeek(charId, reason, evKey, opts) {
-    if (_peekBusy) return false; const c0 = getChar(charId); if (!c0 || c0.blocked) return false;
+    if (_peekBusy) return false; const c0 = getChar(charId); if (!c0 || c0.blocked || c0.cut) return false;
     if (peekMode() === 'ask' && !(opts && opts.granted) && !$('uiDialog').classList.contains('hidden')) return false;
     _peekBusy = true;
     try {
@@ -5879,7 +5921,7 @@ function peekEvents(c, snap) {
 async function peekTick() {
     if (document.hidden || !API_KEY || !peekMaster() || _peekBusy) return;
     const fr = PEEK_FREQ[store.getItem('peekFreq') || 'mid'] || PEEK_FREQ.mid, now = Date.now();
-    const chars = getChars().filter(c => c.peekOn !== false && !c.blocked && (c.id === getActiveCharId() || c.peekOn === true));
+    const chars = getChars().filter(c => c.peekOn !== false && !c.blocked && !c.cut && (c.id === getActiveCharId() || c.peekOn === true));
     for (const c of chars.slice(0, 2)) {
         const p = peekState(c), d = todayStr(), n = (p.day && p.day.d === d) ? p.day.n : 0;
         if (n >= fr[2] + 2) continue;

@@ -101,7 +101,7 @@
     }
 
     // ---------- 渲染 ----------
-    function chars() { return getChars(); }
+    function chars() { return mainChars(); }
     function chipRow(key, opts, multi, max) {
         const sel = st.sel[key] || [], cu = st.custom[key] || [];
         return '<div class="xa-chips" data-k="' + key + '" data-m="' + max + '">' + opts.concat(cu).map(o => '<button data-v="' + esc(o) + '" class="' + (sel.indexOf(o) >= 0 ? 'on' : '') + '">' + esc(o) + '</button>').join('') + '<button data-add="1">＋自己写</button></div>';

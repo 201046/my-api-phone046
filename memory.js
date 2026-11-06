@@ -129,7 +129,7 @@
     const notified = {};
     function checkDue(silent) {
         try {
-            const t = todayStr(); getChars().forEach(ch => { const cs = (lifeOf(ch).capsules || []).filter(c => !c.openedTs && c.openOn <= t && !notified[c.id]); cs.forEach(c => { notified[c.id] = 1; });
+            const t = todayStr(); mainChars().forEach(ch => { const cs = (lifeOf(ch).capsules || []).filter(c => !c.openedTs && c.openOn <= t && !notified[c.id]); cs.forEach(c => { notified[c.id] = 1; });
                 if (cs.length && !silent) showBanner(ch, '有 ' + cs.length + ' 封时间胶囊到日子啦，去「回忆」里拆开吧'); });
         } catch (e) {}
     }
@@ -260,7 +260,7 @@
     const reacting = {};
     async function tickOrders() {
         try {
-            const chars = getChars();
+            const chars = mainChars();
             for (const ch of chars) for (const o of (lifeOf(ch).orders || [])) {
                 if (o.react !== undefined || reacting[o.id] || stageOf(o) < 4) continue; reacting[o.id] = 1;
                 let r = '';

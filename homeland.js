@@ -291,7 +291,7 @@
             switchRoom(b.dataset.r);
         });
         $('hlSwitch').onclick = async () => {
-            const cs = getChars(); if (cs.length < 2) { uiAlert('现在只有一个角色～先去通讯录添加更多角色，就能选和谁一起住啦'); return; }
+            const cs = mainChars(); if (cs.length < 2) { uiAlert('现在只有一个角色～先去通讯录添加更多角色，就能选和谁一起住啦'); return; }
             const v = await uiChoose('和谁一起住小家园？（每个人的家是分开的，各自保存）', cs.map(c => ({ label: c.name, v: c.id, primary: c.id === cid() })).concat([{ label: '取消', v: '' }]));
             if (!v || v === cid()) return; store.setItem('homelandChar', v); onClose(); onOpen();
         };

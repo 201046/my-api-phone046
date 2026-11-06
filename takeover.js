@@ -140,17 +140,17 @@
     // ---------- 素材 ----------
     function recentOthers(actorId, withinMin) {
         const now = Date.now();
-        return getChars().filter((c) => c.id !== actorId && !c.blocked && !c.ghostOf).map((c) => { const lu = (c.chatHistory || []).slice().reverse().find((m) => m.role === 'user'); return { c, lu }; }).filter((o) => o.lu && !o.lu.ghost && now - (o.lu.ts || 0) < withinMin * MIN);
+        return mainChars().filter((c) => c.id !== actorId && !c.blocked && !c.ghostOf).map((c) => { const lu = (c.chatHistory || []).slice().reverse().find((m) => m.role === 'user'); return { c, lu }; }).filter((o) => o.lu && !o.lu.ghost && now - (o.lu.ts || 0) < withinMin * MIN);
     }
     function mine(actorId, apps) {
         const a = getChar(actorId); if (!a) return { saw: [], text: '' }; const L = lifeOf(a), saw = [], parts = [];
-        if (apps.chat) { const cs = getChars().filter((x) => x.id !== actorId && !x.ghostOf); if (cs.length) { saw.push('微信聊天'); parts.push('【微信】\n' + cs.map((x) => x.name + '：' + ((x.chatHistory || []).slice(-3).map((m) => (m.role === 'user' ? '我' : x.name) + '说“' + String(m.content || '').slice(0, 40) + '”').join('；') || '暂无聊天')).join('\n')); } }
+        if (apps.chat) { const cs = mainChars().filter((x) => x.id !== actorId && !x.ghostOf); if (cs.length) { saw.push('微信聊天'); parts.push('【微信】\n' + cs.map((x) => x.name + '：' + ((x.chatHistory || []).slice(-3).map((m) => (m.role === 'user' ? '我' : x.name) + '说“' + String(m.content || '').slice(0, 40) + '”').join('；') || '暂无聊天')).join('\n')); } }
         if (apps.album) { const p = (L.photos || []).slice(-4).map((x) => x.scene || x.caption).filter(Boolean); if (p.length) { saw.push('相册'); parts.push('【相册】' + p.join('、')); } }
         if (apps.order) { const p = (L.orders || []).slice(-4).map((x) => x.item).filter(Boolean); if (p.length) { saw.push('订单'); parts.push('【订单】' + p.join('、')); } }
         if (apps.map) { const p = (L.places || []).slice(-4).map((x) => x.name).filter(Boolean); if (p.length) { saw.push('足迹'); parts.push('【足迹】' + p.join('、')); } }
         return { saw, text: parts.join('\n') };
     }
-    function targetsOf(actorId) { const C = cfg(); return getChars().filter((c) => c.id !== actorId && !c.blocked && !c.ghostOf && C.imp.targets[c.id]); }
+    function targetsOf(actorId) { const C = cfg(); return mainChars().filter((c) => c.id !== actorId && !c.blocked && !c.ghostOf && C.imp.targets[c.id]); }
 
     // ---------- 可用的动作 ----------
     function feats(actorId) {
@@ -440,7 +440,7 @@
     const card = (title, on, path, body, tryKey) => '<div class="tk-card' + (on ? ' on' : '') + '"><div class="tk-ch"><b>' + title + '</b>' + sw(path + '.on', on) + '</div>' + (on ? '<div class="tk-cb">' + body + (tryKey ? '<button class="btn-secondary tk-try" data-try="' + tryKey + '">现在试一次</button>' : '') + '</div>' : '') + '</div>';
     function render() {
         const body = $('tkBody'); if (!body) return; ensure();
-        const C = cfg(), D = dat(), id = getActiveCharId(), cs = getChars().filter((c) => !c.ghostOf);
+        const C = cfg(), D = dat(), id = getActiveCharId(), cs = mainChars().filter((c) => !c.ghostOf);
         if (!cs.length) { body.innerHTML = '<div class="stg-empty">先去通讯录创建一个角色吧</div>'; return; }
         if (page === 'friends') { page = 'main'; openNewFriends(); return; }
         $('tkTitle').textContent = page === 'log' ? '小动作记录' : 'TA 的小动作';
