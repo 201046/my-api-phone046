@@ -196,6 +196,7 @@ function charAvatarInner(c) { return avatarInner(c && c.avatarData, c && c.avata
 function chatDispName(c) { return (c && String(c.remark || '').trim()) || (c && c.name) || ''; }
 function charChatAvatarInner(c) { return avatarInner(c && (c.chatAv || c.avatarData), c && c.avatar); }
 function myChatAvatarInner() { try { if (typeof currentChatCharId !== 'undefined' && currentChatCharId && !(typeof currentGroupId !== 'undefined' && currentGroupId)) { const c = getChar(currentChatCharId); if (c && c.myChatAv) return avatarInner(c.myChatAv, ''); } } catch (e) { } return myAvatarInner(); }
+function defMyAvatarInner() { return avatarInner(store.getItem('myAvatarData'), store.getItem('myAvatar')); }   // v85：「我的资料」页专用：永远是主号自己的头像（以前用 myAvatarInner，会跟着「最近打开的聊天」走，进过小号聊天后主号头像就显示成小号的、而且怎么换都换不了）
 function myAvatarInner() { try { if (window.userFor && typeof currentChatCharId !== 'undefined' && currentChatCharId && !currentGroupId) { const u = userFor(currentChatCharId); if (u && u.avatarData) return avatarInner(u.avatarData, ''); } } catch (e) { } return avatarInner(store.getItem('myAvatarData'), store.getItem('myAvatar')); }
 function previewText(content) {
     let t = String(content == null ? '' : content);
@@ -859,14 +860,14 @@ function liveRules() {
 }
 const VIBES = ['这一条语气随意一点，像随手回的', '这一条带一点小别扭或嘴硬', '这一条很简短，一两句就够', '这一条先吐槽或调侃，再说正事', '这一条带一个你此刻正在做的具体小细节', '这一条用你的口头禅或习惯语气词开头', '这一条先问我一件相关的小事', '这一条不解释太多，直接给态度', '这一条带点撒娇或不好意思（符合你的性格）', '这一条稍微认真一点，但仍然口语', '这一条像突然想到什么，顺口提一句', '这一条留白，说一半，让我接话'];
 function varietySeed() { const a = VIBES[Math.floor(Math.random() * VIBES.length)]; return '\n【本条的表达倾向（只供这一次，不要提及，也不要让所有回复都是这个样子）】' + a + '。'; }
-function genderPron(g) { g = String(g || ''); return /女|she|her|female|girl/i.test(g) && !/男/.test(g) ? '她' : /男|he\b|him|male|boy/i.test(g) && !/女/.test(g) ? '他' : 'TA'; }
+function genderPron(g) { g = String(g || '').trim(); const F = /女|\b(she|her|hers|female|woman|girl|f)\b/i, M = /男|\b(he|him|his|male|man|boy|m)\b/i; return F.test(g) && !M.test(g) ? '她' : M.test(g) && !F.test(g) ? '他' : 'TA'; }   // v85：英文只认整词（以前 other 里的 her 会被当成女生）
 // 取我的性别：返回 {g:'女生'|'男生'|'', p:'她'|'他'|'TA'}（选「保密」就不猜）
 function myGenderInfo(char) { let pg = ''; try { if (char && window.userFor) pg = (userFor(char) || {}).gender || ''; } catch (e) { } const v = String(pg || store.getItem('myGender') || '女生'); const p = genderPron(v); return { g: p === '她' ? '女生' : p === '他' ? '男生' : '', p: p }; }
 // 取角色性别：优先角色卡「性别」字段，其次导入的设定条目里写着「性别」的，再其次设定文字里的「性别：xx」
 // 角色卡没写性别时，按设定文字里「他 / 她」出现的次数推断（只在一边明显占优时才下结论，否则仍然是 TA）
 const _cgInf = {};
 function inferGenderFromText(txt) {
-    txt = String(txt || '').replace(/其他|他们|他人|他乡|她们|别的他/g, ''); if (txt.length < 20) return '';
+    txt = String(txt || '').replace(/其他|他们|他人|他乡|她们|别的他/g, '').replace(/(对|给|向|跟|和|陪|哄|宠|护|让|把|为|替|被|叫|看|想|爱|疼|惯|帮|比|同|与|找|等|救|吻|抱|牵|拉|送|带|听|信|怕|恨|骂|打|管|求|问|对于|关于)[\s]*[她他]/g, '$1'); if (txt.length < 20) return '';   // v85：「对她好 / 陪他」说的是用户，不算角色自己
     const he = (txt.match(/他/g) || []).length, she = (txt.match(/她/g) || []).length;
     const km = (txt.match(/男生|男性|男人|男孩|少年|先生|帅哥|小哥哥|男主/g) || []).length, kf = (txt.match(/女生|女性|女人|女孩|少女|小姐姐|美女|女主/g) || []).length;
     const M = he + km * 2, F = she + kf * 2;
@@ -875,6 +876,7 @@ function inferGenderFromText(txt) {
 function charGenderInfo(char) {
     let v = '';
     if (char && char.altOf) { try { const a0 = getChar(char.altOf); if (a0) char = a0; } catch (e) { } }
+    if (char && (char.genderSet === '男' || char.genderSet === '女')) return { g: char.genderSet, p: char.genderSet === '女' ? '她' : '他' };   // v85：聊天详情里手动指定的性别，最优先
     try {
         const c = (char && char.card) || {};
         v = c.Gender || (char && char.gender) || '';
@@ -937,7 +939,9 @@ function buildCharacterCard(char, scene) {
         characterCard = '你叫' + char.name + '。请以这个角色的身份与我聊天，说话自然、简短，可以使用颜文字，但不要用emoji。';
     }
     let ub = ''; try { if (char && char.name && window.userCard) ub = userCard(char); } catch (e) { }
-    return characterCard + ub + ((char && char.name) ? ROLE_RULES + liveRules() + genderRules(char) : '');
+    let lv = (char && char.name) ? liveRules() : '';
+    if (char && char.altOf && lv) lv = lv.replace(/G\. [^\n]*/, 'G. 对面是刚认识的陌生人，你们没有共同的过去、没有小梗、没有专属称呼；只能提这段聊天里实际说过的话。').replace(/会调侃、嘴硬、吃醋、别扭、不好意思，也会认真起来/, '会调侃、嘴硬、保持距离，也会认真起来');   // v85
+    return characterCard + ub + ((char && char.name) ? ROLE_RULES + lv + genderRules(char) : '');
 }
 
 async function askAI(userMessage, useHistory, charId, opts) {
@@ -2257,8 +2261,8 @@ function refreshCharAvatarDisplay() {
 function loadProfile() {
     const avatarDisplay = document.getElementById('myAvatarDisplay');
     const preview = document.getElementById('avatarPreview');
-    if (avatarDisplay) avatarDisplay.innerHTML = myAvatarInner();
-    if (preview) preview.innerHTML = myAvatarInner();
+    if (avatarDisplay) avatarDisplay.innerHTML = defMyAvatarInner();
+    if (preview) preview.innerHTML = defMyAvatarInner();
     refreshCharAvatarDisplay();
     const genderEl = document.getElementById('editGender');
     if (genderEl) genderEl.value = store.getItem('myGender') || '女生';
@@ -2271,9 +2275,9 @@ function loadProfile() {
     const editSigEl = document.getElementById('editSignature');
     if (editSigEl) editSigEl.value = store.getItem('mySignature') || '';
     const postAvatarEl = document.getElementById('postAvatar');
-    if (postAvatarEl) postAvatarEl.innerHTML = myAvatarInner();
+    if (postAvatarEl) postAvatarEl.innerHTML = defMyAvatarInner();
     const meAvatar = document.getElementById('meAvatar');
-    if (meAvatar) meAvatar.innerHTML = myAvatarInner();
+    if (meAvatar) meAvatar.innerHTML = defMyAvatarInner();
     const meName = document.getElementById('meNameDisplay');
     if (meName) meName.textContent = store.getItem('myName') || '我';
     const meSig = document.getElementById('meSigDisplay');
@@ -3697,7 +3701,7 @@ function showBanner(char, text) {
     const ph = document.querySelector('.phone'); if (!ph) return;
     let b = $('phoneBanner');
     if (!b) { b = document.createElement('div'); b.id = 'phoneBanner'; b.className = 'phone-banner'; ph.appendChild(b); }
-    b.innerHTML = '<span class="avatar-small">' + charAvatarInner(char) + '</span><div class="pb-text"><b>' + escapeHtml(char.name) + '</b><span>' + escapeHtml(text) + '</span></div>';
+    b.innerHTML = '<span class="avatar-small">' + charChatAvatarInner(char) + '</span><div class="pb-text"><b>' + escapeHtml(chatDispName(char) || char.name) + '</b><span>' + escapeHtml(text) + '</span></div>';
     b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 5200);
 }
 
@@ -3723,6 +3727,7 @@ function checkMissYou(startupGapH) {
     const now = Date.now();
     let changed = false;
     chars.forEach(c => {
+        if (c.altOf) return;   // v85：小号里的陌生人不会「想你」
         const last = lastUserTs(c) || c.createdTs || now;
         const hrs = (now - last) / 36e5;
         const trigger = hrs >= 12 || (startupGapH || 0) >= 24;

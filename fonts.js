@@ -155,7 +155,9 @@
             + '<div class="xf-btns"><button type="button" class="btn-small" id="xfFile">导入字体文件</button><button type="button" class="btn-small" id="xfUrl">导入字体链接</button><input type="file" id="xfFileIn" accept=".ttf,.otf,.woff,.woff2,font/*" style="display:none"></div>'
             + '<div class="cell-item" style="padding:10px 0"><span>只用在聊天页面</span><input type="checkbox" id="xfScope" class="ios-switch"></div>'
             + '<p class="hint-line">内置字体需要联网加载（第一次选用时下载，之后浏览器会缓存）。日系 / 韩系字体对简体字覆盖不全，缺的字会自动用系统字体补上。导入的字体文件只保存在本机浏览器里，不在备份文件里。</p></div>';
-        const first = area.querySelector('p.section-title'); if (first && first.parentNode) first.parentNode.insertBefore(box, first); else area.appendChild(box);
+        const host = document.querySelector('#themeApp .tn-card[data-k="font"] .tn-in'), first = area.querySelector('p.section-title');   // 主题页整理后，字体面板要放回「字体与字距」板块里（以前插到别的板块里，导入字体后那一栏就空了）
+        if (host) host.appendChild(box); else if (first && first.parentNode) first.parentNode.insertBefore(box, first); else area.appendChild(box);
+        window.dispatchEvent(new Event('xsj-fontpanel'));
         msgEl = box.querySelector('#xfMsg'); $('xfScope').checked = c.scope === 'chat';
         const prev = $('xfPrev');
         const showPrev = () => { const f = findFont(cfg().id); prev.style.fontFamily = f ? '"' + f.family + '", ' + SYS : ''; };

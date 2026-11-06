@@ -18,7 +18,7 @@
         const u = window.userFor(char), nm = u.name && u.name !== '我' ? u.name : '';
         if (!nm && !u.desc && !u.sig && u.isDefault) return '';
         let t = '\n\n【我（用户）的人设】（这是你眼中的我；你只认这一套，不要混入别的身份）\n';
-        if (nm) t += '名字：' + nm + '（在你面前我就是这个名字；如果你的设定里有对我的固定昵称，称呼按设定，但我的身份和背景以这里为准）\n';
+        if (nm) t += (char && char.altOf) ? '名字：' + nm + '（这是你刚认识的陌生人，就叫 TA 这个昵称；你设定里对「我」的专属昵称 / 爱称 / 暗号，一律不能用在 TA 身上）\n' : '名字：' + nm + '（在你面前我就是这个名字；如果你的设定里有对我的固定昵称，称呼按设定，但我的身份和背景以这里为准）\n';
         if (u.gender) t += '性别：' + u.gender + '\n';
         if (u.sig) t += '个性签名：' + u.sig + '\n';
         if (u.desc) t += '我的情况/人设：' + u.desc + '\n';

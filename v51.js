@@ -50,11 +50,12 @@
             var ps = photos(c), now = Date.now();
             var list = ps.length ? ps.map(function (m, i) {
                 var fresh = m.ts && now - m.ts < 10 * 60 * 1000 ? '，刚发的' : '';
-                return '第' + (i + 1) + '张（' + (m.desc ? String(m.desc).replace(/\s+/g, ' ').slice(0, 40) : '你看过的那张') + fresh + '）';
+                var mins = m.ts ? Math.max(1, Math.round((now - m.ts) / 60000)) : 0, ago = mins ? (mins >= 1440 ? Math.floor(mins / 1440) + '天前' : mins >= 60 ? Math.floor(mins / 60) + '小时前' : mins + '分钟前') + '发的' : '';
+                return '第' + (i + 1) + '张（' + ago + (m.desc ? '，' + String(m.desc).replace(/\s+/g, ' ').slice(0, 40) : '') + fresh + '）';
             }).join('；') : '（我还没有发过照片）';
             return '\n【头像】我们现在正在聊「你在这个聊天里的头像」。我发给你的照片：' + list + '。'
                 + '请你明白：我提到头像的时候发给你的照片，多半就是想让你当头像的候选；如果我只说想给你换头像、还没发图，你可以问我想用哪张或让我发给你。'
-                + '像真人一样和我商量——说说你喜欢哪张、觉得合不合适、愿不愿意用，别一上来就换。'
+                + '像真人一样和我商量——说说你喜欢哪张、觉得合不合适、愿不愿意用，别一上来就换。我刚发的图通常就是最新那张（第 1 张）；聊天记录截图、风景图之类明显不适合当头像的，别选；拿不准是哪张就问我，不要猜。'
                 + '等我们谈定了、或我明确让你换、或你自己很想用，再单独一行写 [换头像:数字]（例如 [换头像:1] 表示第 1 张）真正换上，并自然地说一句话。还在商量的时候不要写这个标记。';
         } catch (e) { return ''; }
     }
@@ -71,18 +72,42 @@
         try { renderChatList(); } catch (e) { }
     }
 
-    function apply(charId, text) {
-        if (!on()) return false;
-        var s = String(text == null ? '' : text), m; TAG.lastIndex = 0; m = TAG.exec(s); TAG.lastIndex = 0;
-        if (!m) return false;
-        var n = Math.max(1, parseInt(m[1] || '1', 10) || 1);
-        var cs = getChars(), c = cs.find(function (x) { return x.id === charId; }); if (!c) return false;
-        var p = photos(c)[n - 1]; if (!p) return false;
+    function commit(charId, p) {
+        var cs = getChars(), c = cs.find(function (x) { return x.id === charId; }); if (!c || !p) return false;
         c.chatAv = p.img;
         if (!saveChars(cs)) return false;
         try { logActivity(charId, 'avatar', '我把你发给我的一张照片' + (p.desc ? '（' + String(p.desc).slice(0, 30) + '）' : '') + '设成了我在我们聊天里的头像'); } catch (e) { }
         repaint(charId);
         try { uiAlert((c.remark || c.name) + ' 把你发的照片换成了头像（聊天详情里可以恢复默认）', 2600); } catch (e) { }
+        return true;
+    }
+    function src(d) { try { return typeof avSrc === 'function' ? avSrc(d) : d; } catch (e) { return d; } }
+    // 换之前先让我看一眼：TA 选错了可以换另一张，也可以不换（以前直接换，常常选到聊天截图）
+    function confirmSwap(charId, p) {
+        var c = getChar(charId); if (!c) return;
+        var ps = photos(c), mask = document.createElement('div'); mask.className = 'v85-mask';
+        function top() {
+            mask.innerHTML = '<div class="v85-sheet"><div class="v85-st">' + escapeHtml(c.remark || c.name) + ' 想把这张设成 TA 的聊天头像</div><div class="v85-avprev"><img src="' + src(p.img) + '" alt=""></div><div class="v85-rows"><button type="button" class="v85-row" data-k="ok">换上</button>' + (ps.length > 1 ? '<button type="button" class="v85-row" data-k="other">换另一张</button>' : '') + '</div><button type="button" class="v85-cancel" data-k="no">不换</button></div>';
+        }
+        function pick() {
+            mask.innerHTML = '<div class="v85-sheet"><div class="v85-st">选一张（最新的在前面）</div><div class="v85-avgrid">' + ps.map(function (m, i) { return '<img data-i="' + i + '" src="' + src(m.img) + '" alt="">'; }).join('') + '</div><button type="button" class="v85-cancel" data-k="back">返回</button></div>';
+        }
+        top(); document.body.appendChild(mask);
+        mask.addEventListener('click', function (e) {
+            if (e.target === mask) { mask.remove(); return; }
+            var im = e.target.closest('img[data-i]'); if (im) { p = ps[+im.dataset.i]; mask.remove(); commit(charId, p); return; }
+            var b = e.target.closest('[data-k]'); if (!b) return; var k = b.dataset.k;
+            if (k === 'ok') { mask.remove(); commit(charId, p); } else if (k === 'other') pick(); else if (k === 'back') top(); else mask.remove();
+        });
+    }
+    function apply(charId, text) {
+        if (!on()) return false;
+        var s = String(text == null ? '' : text), m; TAG.lastIndex = 0; m = TAG.exec(s); TAG.lastIndex = 0;
+        if (!m) return false;
+        var n = Math.max(1, parseInt(m[1] || '1', 10) || 1);
+        var c = getChar(charId); if (!c) return false;
+        var p = photos(c)[n - 1]; if (!p) return false;
+        confirmSwap(charId, p);
         return true;
     }
 

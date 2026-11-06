@@ -63,7 +63,7 @@
         r.classList.toggle('xcl-nosec', !c.sec);
     }
     function lkAvatar() {
-        try { const c = getChar(currentChatCharId); if (c && typeof charAvatarInner === 'function') return charAvatarInner(c); } catch (e) { }
+        try { const c = getChar(currentChatCharId); if (c && typeof charChatAvatarInner === 'function') return charChatAvatarInner(c); if (c && typeof charAvatarInner === 'function') return charAvatarInner(c); } catch (e) { }
         try { return typeof DEFAV === 'function' ? DEFAV() : ''; } catch (e) { return ''; }
     }
     function lkDraw() {

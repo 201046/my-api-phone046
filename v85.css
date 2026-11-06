@@ -1,0 +1,23 @@
+/* v85：聊天列表长按 / 左滑菜单、搜索、已隐藏的聊天 */
+#chatList .chat-list-item{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}
+.v85-act{position:absolute;left:100%;top:0;bottom:0;width:192px;display:flex}
+.v85-act button{flex:1;border:none;color:#fff;font-size:14px;cursor:pointer;background:#8e8e93;padding:0}
+.v85-act button:nth-child(1){background:#f0a040}
+.v85-act button:nth-child(3),.v85-act button.danger{background:#fa5151}
+.chat-list-item.v85-hid{opacity:.55}
+.v85-fold{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:13px;color:var(--text-sub,#999);cursor:pointer;border-top:.5px solid var(--border-color)}
+.v85-search{margin:0 0 8px}
+.v85-search input{width:100%;box-sizing:border-box;padding:8px 12px;border-radius:10px;border:none;background:rgba(120,120,128,.14);color:inherit;font:inherit;font-size:15px;-webkit-appearance:none}
+.v85-mask{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center}
+.v85-sheet{width:100%;max-width:520px;max-height:80%;display:flex;flex-direction:column;box-sizing:border-box;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;background:var(--card-bg,#fff);color:var(--text-color,inherit)}
+.v85-st{text-align:center;font-size:13px;color:var(--text-sub,#999);padding:4px 0 8px}
+.v85-rows{overflow-y:auto;border-radius:12px;background:var(--bg-color,rgba(120,120,128,.08))}
+.v85-row{display:block;width:100%;padding:14px 0;border:none;border-bottom:.5px solid var(--border-color,rgba(128,128,128,.25));background:transparent;color:inherit;font-size:16px;cursor:pointer}
+.v85-row:last-child{border-bottom:none}
+.v85-row.danger{color:#fa5151}
+.v85-cancel{margin-top:8px;padding:13px 0;border:none;border-radius:12px;background:rgba(120,120,128,.16);color:inherit;font-size:16px;cursor:pointer}
+/* v85：换头像确认 */
+.v85-avprev{display:flex;justify-content:center;padding:6px 0 12px}
+.v85-avprev img{width:120px;height:120px;border-radius:50%;object-fit:cover}
+.v85-avgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:4px 0 8px;overflow-y:auto}
+.v85-avgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;cursor:pointer}

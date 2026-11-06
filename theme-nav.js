@@ -403,6 +403,10 @@
     }, 120);
   }).observe(sa, { childList: true });
 
+  /* 字体面板被重建（导入 / 删除字体后）：不管它被插到哪里，立刻收回「字体与字距」板块 */
+  window.addEventListener('xsj-fontpanel', function () { adoptFont(); });
+  (function () { var q = 0; new MutationObserver(function () { if (q) return; q = requestAnimationFrame(function () { q = 0; var fp = $('fontPanel'); if (fp && fp.parentNode !== bodies.font) adoptFont(); }); }).observe(sa, { childList: true, subtree: true }); })();
+
   /* 别的地方改了风格 / 背景 / 头像 / 自定义 CSS，预览同步 */
   ['cbStyleSeg', 'cbAvSeg', 'cbSwatches', 'cbDim', 'cbClose'].forEach(function (id) { var e = $(id); if (e) e.addEventListener('click', function () { setTimeout(function () { refreshPreview(); Object.keys(segs).forEach(function (k) { segs[k].__paint && segs[k].__paint(); }); }, 60); }); });
   var cssBox = $('uiCssText'); if (cssBox) cssBox.addEventListener('input', function () { clearTimeout(cssBox.__tn); cssBox.__tn = setTimeout(function () { refreshPreview(true); }, 700); });

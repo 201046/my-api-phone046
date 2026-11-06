@@ -66,11 +66,20 @@
         altsOf(a).forEach((g) => ((g.mem2 && g.mem2.facts) || []).forEach((f) => out.push(Object.assign({}, f, { id: g.id + ':' + f.id, t: typeof f.t === 'string' ? '（和陌生人「' + (g.xhNick || '小号') + '」聊的）' + f.t : f.t }))));
         return out;
     }
+    // v85：陌生人聊天里，角色卡中「和用户 / 对我的关系」的条目整条拿掉（以前原样带进提示词，TA 就对陌生人有好感、叫爱称）
+    const REL_T = /(用户|对我|对你|我们|你们|恋人|情侣|对象|爱称|称呼我|叫我|怎么认识|初遇|相识|对.{0,3}态度|关系设定|与我|和我|跟我|互动规则|亲密|CallMe|Attitude|HowMet|\{\{user\}\})/i;
+    function relSafeCard(card) {
+        if (!card || typeof card !== 'object') return card;
+        const c = Object.assign({}, card);
+        ['CallMe', 'Attitude', 'HowMet'].forEach((k) => { delete c[k]; });
+        if (Array.isArray(c.sections)) c.sections = c.sections.filter((x) => !REL_T.test(String((x && x.g) || '') + ' ' + String((x && x.t) || '')));
+        return c;
+    }
     function altView(c, a) {   // 用 TA 本人的资料和记忆去想，聊天记录是小号这一条
         // 注意：大号里和「我」有关的记忆 / 笔记 / 通话 / 互动记录 / 亲密度 / 约定 / 养成 / 查岗 / 朋友圈可见内容，一律不带进小号聊天
         // （以前带进来了，TA 满脑子都是和主号的感情，对陌生人就莫名有好感、很 OOC）
         const lf = a.life ? Object.assign({}, a.life, { vows: [], days: [], nest: null, checkin: { morning: [], night: [] }, capsules: [], orders: [], peek: undefined }) : undefined;
-        const base = Object.assign({}, a, { chatHistory: c.chatHistory, offline: c.offline, memSync: c.memSync, altOf: c.altOf, personaId: undefined,
+        const base = Object.assign({}, a, { card: relSafeCard(a.card), chatHistory: c.chatHistory, offline: c.offline, memSync: c.memSync, altOf: c.altOf, personaId: undefined,
             cut: c.cut, notebook: [], callMemo: [], activity: [], intimacy: 0, peekOn: false, miss: undefined, missLog: undefined, moments: [], life: lf,
             memory: { text: '', textOff: '', upTo: 0 }, memBook: { items: [], pin: '', up: 0 } });
         const facts = [];
@@ -136,7 +145,9 @@
         });
         hook('buildCharacterCard', (old) => function (char, scene) {
             const a = actorOf(char); if (!a) return old.apply(this, arguments);
-            return old.call(this, altView(char, a), scene);
+            let out = old.call(this, altView(char, a), scene);
+            try { if (!char.revealed) out = '【重要·场景】接下来你要聊的，是一个刚通过微信搜到你、加你好友的陌生人，不是你熟悉的那个人。下面设定里所有写到「你和用户 / 我」的关系、感情、称呼、暗号都不适用于 TA。\n\n' + out; } catch (e) { }
+            return out;
         });
         hook('worldIdsOfChar', (old) => function (c) { const a = actorOf(c); return old.call(this, a || c); });
         hook('buildChatMessages', (old) => function (userMessage, useHistory, charId) {
