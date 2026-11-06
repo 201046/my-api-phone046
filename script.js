@@ -862,7 +862,7 @@ const VIBES = ['这一条语气随意一点，像随手回的', '这一条带一
 function varietySeed() { const a = VIBES[Math.floor(Math.random() * VIBES.length)]; return '\n【本条的表达倾向（只供这一次，不要提及，也不要让所有回复都是这个样子）】' + a + '。'; }
 function genderPron(g) { g = String(g || '').trim(); const F = /女|\b(she|her|hers|female|woman|girl|f)\b/i, M = /男|\b(he|him|his|male|man|boy|m)\b/i; return F.test(g) && !M.test(g) ? '她' : M.test(g) && !F.test(g) ? '他' : 'TA'; }   // v85：英文只认整词（以前 other 里的 her 会被当成女生）
 // 取我的性别：返回 {g:'女生'|'男生'|'', p:'她'|'他'|'TA'}（选「保密」就不猜）
-function myGenderInfo(char) { let pg = ''; try { if (char && window.userFor) pg = (userFor(char) || {}).gender || ''; } catch (e) { } const v = String(pg || store.getItem('myGender') || '女生'); const p = genderPron(v); return { g: p === '她' ? '女生' : p === '他' ? '男生' : '', p: p }; }
+function myGenderInfo(char) { let pg = ''; if (char && char.myGenderSet) pg = char.myGenderSet; /* v86：聊天详情里给这个聊天单独指定的「我的性别」，最优先 */ else try { if (char && window.userFor) pg = (userFor(char) || {}).gender || ''; } catch (e) { } const v = String(pg || store.getItem('myGender') || '女生'); const p = genderPron(v); return { g: p === '她' ? '女生' : p === '他' ? '男生' : '', p: p }; }
 // 取角色性别：优先角色卡「性别」字段，其次导入的设定条目里写着「性别」的，再其次设定文字里的「性别：xx」
 // 角色卡没写性别时，按设定文字里「他 / 她」出现的次数推断（只在一边明显占优时才下结论，否则仍然是 TA）
 const _cgInf = {};

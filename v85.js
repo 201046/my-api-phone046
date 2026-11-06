@@ -243,7 +243,7 @@
         C.__v85 = 1;
     }
 
-    /* ================= 3. 聊天详情：TA 的性别 ================= */
+    /* ================= 3. 聊天详情：性别（TA 的 / 我的） ================= */
     function detailGender() {
         const app = $('chatDetailApp'); if (!app || app.classList.contains('hidden')) return;
         const sa = app.querySelector('.scroll-area'); if (!sa) return;
@@ -251,18 +251,26 @@
         const actor = c.altOf ? (getChar(c.altOf) || c) : c;
         let box = $('v85Gender');
         if (!box) { box = document.createElement('div'); box.id = 'v85Gender'; sa.insertBefore(box, sa.firstChild); box.addEventListener('click', onGender); }
-        let det = ''; try { const g = charGenderInfo(actor); det = g.g ? g.g + '（用「' + g.p + '」）' : '没识别出来'; } catch (e) { }
-        const h = '<div class="cell-group"><div class="cell-item" data-v85g="1" style="cursor:pointer"><span>TA 的性别（决定他 / 她）</span><span class="cell-arrow">' + (actor.genderSet ? '已指定：' + esc(actor.genderSet) : '自动 · ' + esc(det)) + ' ›</span></div></div>';
+        let det = ''; try { const g = charGenderInfo(actor); det = g.g ? g.g + '生（用「' + g.p + '」）' : '没识别出来'; } catch (e) { }
+        let me = ''; try { const m = myGenderInfo(c); me = m.g ? m.g + '（TA 叫我「' + m.p + '」）' : '保密（TA 用「TA」）'; } catch (e) { }
+        const h = '<div class="cell-group">'
+            + '<div class="cell-item" data-v85g="ta" style="cursor:pointer"><span>TA 自己的性别</span><span class="cell-arrow">' + (actor.genderSet ? '已指定：' + esc(actor.genderSet) + '生' : '自动 · ' + esc(det)) + ' ›</span></div>'
+            + '<div class="cell-item" data-v85g="me" style="cursor:pointer"><span>我的性别（TA 怎么称呼我）</span><span class="cell-arrow">' + (c.myGenderSet ? '已指定：' + esc(c.myGenderSet) : '跟随「我的人设」') + ' · ' + esc(me) + ' ›</span></div></div>';
         if (box._h !== h) { box.innerHTML = h; box._h = h; }
     }
     async function onGender(e) {
-        if (!e.target.closest('[data-v85g]')) return;
+        const row = e.target.closest('[data-v85g]'); if (!row) return;
         const c = getChar(currentChatCharId); if (!c) return; const actor = c.altOf ? (getChar(c.altOf) || c) : c;
-        const v = await uiChoose('TA 是男生还是女生？指定后，TA 提到自己和别人提到 TA 都按这个来。', [{ label: '男（他）', v: '男' }, { label: '女（她）', v: '女' }, { label: '自动识别', v: 'auto', primary: true }, { label: '取消', v: null }]);
+        const mine = row.dataset.v85g === 'me';
+        const v = mine
+            ? await uiChoose('我是男生还是女生？指定后，TA 在这个聊天里提到我都按这个来（「自动」= 用「我的人设」里填的性别）。', [{ label: '我是男生（他）', v: '男生' }, { label: '我是女生（她）', v: '女生' }, { label: '保密（TA 用「TA」）', v: '保密' }, { label: '跟随「我的人设」', v: 'auto', primary: true }, { label: '取消', v: null }])
+            : await uiChoose('这里设的是 TA（角色）自己的性别，不是你的。指定后，TA 提到自己和别人提到 TA 都按这个来。', [{ label: 'TA 是男生（他）', v: '男' }, { label: 'TA 是女生（她）', v: '女' }, { label: '自动识别', v: 'auto', primary: true }, { label: '取消', v: null }]);
         if (!v) return;
-        const cs = getChars(), a = cs.find((x) => x.id === actor.id); if (!a) return;
-        if (v === 'auto') delete a.genderSet; else a.genderSet = v;
-        saveChars(cs); const b = $('v85Gender'); if (b) b._h = ''; detailGender(); toast(v === 'auto' ? '已恢复自动识别' : '已指定为' + v + '生');
+        const cs = getChars(), a = cs.find((x) => x.id === (mine ? c.id : actor.id)); if (!a) return;
+        if (mine) { if (v === 'auto') delete a.myGenderSet; else a.myGenderSet = v; }
+        else { if (v === 'auto') delete a.genderSet; else a.genderSet = v; }
+        saveChars(cs); const b = $('v85Gender'); if (b) b._h = ''; detailGender();
+        toast(v === 'auto' ? '已恢复自动' : mine ? '已指定：我是' + (v === '保密' ? '保密' : v) : '已指定 TA 为' + v + '生');
     }
 
     /* ================= 4. 提示词末尾：性别提醒 + 不许出戏 ================= */
