@@ -197,6 +197,9 @@
         if (busy) return false; const id = getActiveCharId(), c = id ? getChar(id) : null;
         if (!c || c.blocked) { if (force) uiAlert('先创建并选择一个角色'); return false; }
         if (!API_KEY) { if (force) uiAlert('请先在设置里填 API Key'); return false; }
+        // v86：小号里的 TA 只是个刚认识的陌生人，不会主动给你点外卖 / 买东西（以前照样触发，留言还是接着小号的聊天说的，很出戏）；
+        //      人在小号时，主号角色的「偷偷送礼」也先不触发（你此刻不是以主号的身份在线）
+        try { if ((c.altOf && !c.revealed) || (typeof acctMode === 'function' && acctMode() === 'alt' && !c.altOf)) { if (force) uiAlert('TA 现在只是个刚认识的陌生人，不会给你买东西'); return false; } } catch (e) { }
         const bs = buyState(c), today = todayStr();
         if (!force) {
             if (!taBuyOn() || c.taBuyOn === false) return false;

@@ -951,7 +951,20 @@ async function askAI(userMessage, useHistory, charId, opts) {
     const response = await fetchChat(messages, false, opts.signal);
     if (!response.ok) throw await apiFail(response);
     const data = await apiJson(response);
-    return data.choices[0].message.content;
+    const t = replyTextOf(data);
+    if (!t && data && data.error) throw new Error('接口返回了错误：' + (typeof data.error === 'string' ? data.error : (data.error.message || JSON.stringify(data.error))).slice(0, 160));
+    return t;
+}
+// v86：接口返回 200 但内容是 null / 数组 / 没有 choices（被安全过滤、只输出了思考等）时，不再抛「Cannot read properties of undefined」，而是当作空回复交给上层自动重试
+function contentText(c) {
+    if (c == null) return '';
+    if (typeof c === 'string') return c;
+    if (Array.isArray(c)) return c.map(p => typeof p === 'string' ? p : (p && (p.text || (p.type === 'text' && p.content))) || '').join('');
+    if (typeof c === 'object') return String(c.text || '');
+    return String(c);
+}
+function replyTextOf(data) {
+    try { const ch = data && data.choices && data.choices[0]; if (!ch) return ''; return contentText(ch.message ? ch.message.content : (ch.text != null ? ch.text : ch.delta && ch.delta.content)); } catch (e) { return ''; }
 }
 
 // ---------- 11. 聊天 ----------
@@ -1363,10 +1376,10 @@ async function askAIStreamOnce(userMessage, useHistory, charId, opts, onDelta) {
     const response = await fetchChat(messages, true, opts.signal);
     if (!response.ok) throw await apiFail(response);
     if (!response.body || !response.body.getReader) {
-        const d = await response.json(); const t = d.choices[0].message.content; onDelta(t); return t;
+        const d = await response.json(); const t = replyTextOf(d); if (t) onDelta(t); return t;
     }
     const reader = response.body.getReader(), dec = new TextDecoder();
-    let buf = '', raw = '', full = '';
+    let buf = '', raw = '', full = '', srvErr = '';
     while (true) {
         const r = await reader.read();
         if (r.done) break;
@@ -1380,12 +1393,14 @@ async function askAIStreamOnce(userMessage, useHistory, charId, opts, onDelta) {
             if (!payload || payload === '[DONE]') continue;
             try {
                 const j = JSON.parse(payload);
-                const delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+                if (j && j.error && !srvErr) srvErr = typeof j.error === 'string' ? j.error : (j.error.message || JSON.stringify(j.error));
+                const delta = contentText(j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content);
                 if (delta) { full += delta; onDelta(delta); }
             } catch (e) {}
         }
     }
-    if (!full) { try { const j = JSON.parse(raw); const t = j.choices[0].message.content; if (t) { full = t; onDelta(t); } } catch (e) {} }
+    if (!full) { try { const j = JSON.parse(raw); const t = replyTextOf(j); if (t) { full = t; onDelta(t); } else if (j && j.error) srvErr = srvErr || (typeof j.error === 'string' ? j.error : (j.error.message || JSON.stringify(j.error))); } catch (e) {} }
+    if (!full && srvErr) throw new Error('接口返回了错误：' + String(srvErr).replace(/\s+/g, ' ').slice(0, 160));
     return full;
 }
 function splitSegments(text, split) {
@@ -1401,6 +1416,18 @@ function replyPaceMs(seg) {
     const P = { natural: [700, 55, 3200], slow: [1400, 100, 6000], slower: [2400, 150, 9000] }[replyPace()]; if (!P) return 0;
     return Math.round(Math.min(P[2], (P[0] + String(seg || '').length * P[1]) * (0.85 + Math.random() * 0.3)));
 }
+// v86：模型用繁体写系统标签（[語音:] [圖片:] [心聲:] [轉賬] …）时，各个解析器只认简体，标签就原样变成文字气泡。统一在入口转成简体标签名（只改方括号开头的标签名，正文不动）
+const TAG_T2S = [['語音消息', '语音消息'], ['語音', '语音'], ['圖片', '图片'], ['心聲', '心声'], ['轉賬', '转账'], ['轉帳', '转账'], ['紅包', '红包'], ['已收款', '已收款'], ['已領取', '已领取'], ['已退還', '已退还'], ['換頭像', '换头像'], ['刪除好友', '删除好友'], ['拉黑', '拉黑'], ['表情包', '表情包'], ['拍一拍', '拍一拍'], ['撤回', '撤回'], ['引用', '引用']];
+function normTags(t) {
+    t = String(t == null ? '' : t); if (!/[\[［【(（]/.test(t)) return t;
+    return t.replace(/([\[［【(（])\s*([^\s:：\]］】)）]{2,6})(?=\s*[:：\]］】)）])/g, (m, b, n) => { const r = TAG_T2S.find(x => x[0] === n); return r && r[1] !== n ? b + r[1] : m; });
+}
+window.normTags = normTags;
+function emptyReplyMsg(raw) {
+    const t = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    return t ? '模型这次回的内容被过滤光了（只有思考 / 标签，没有可显示的话），已自动重试 2 次。再发一次，或换个模型试试。开头是：' + t.slice(0, 60)
+             : '接口这次返回了空内容（请求本身是成功的，所以会被计费）：多半是模型被内容安全拦截、或只输出了思考没写正文，已自动重试 2 次。换个说法再发一次，或换个模型试试。';
+}
 // 让角色回复：流式 + 分段 + 写入历史
 async function chatReply(charId, prompt, opts) {
     opts = opts || {};
@@ -1409,6 +1436,7 @@ async function chatReply(charId, prompt, opts) {
     // 线上聊天：去掉括号/星号动作描写；[语音:...] 单独成行
     const segsOf = (t0) => { const r = segsOf0(t0); return (window.XThought && XThought.dropLeak) ? XThought.dropLeak(r, t0, charId) : r; };
     const segsOf0 = (t) => {
+        t = normTags(t);
         if (window.AvSwap) t = AvSwap.strip(t); // [换头像:N] 标记不当正文显示（v51）
         if (window.CutX) t = CutX.strip(t); // [删除好友] / [拉黑] 标记不当正文显示（v53）
         if (window.stripThink) t = stripThink(t);
@@ -1416,6 +1444,8 @@ async function chatReply(charId, prompt, opts) {
         if (window.XV37 && XV37.stripCnLeak) t = XV37.stripCnLeak(t); // 模型把中文思考过程写进正文时丢掉
         if (isOffline(getChar(charId))) return splitSegments(t, split);
         let x = String(t == null ? '' : t).replace(/([\[［【]\s*(?:语音|voice)\s*[:：][^\]］】\n]*[\]］】])/gi, '\n$1\n');
+        x = x.replace(/([\[［【]\s*引用\s*[:：][^\]］】\n]*[\]］】])[ \t]*\n+[ \t]*/g, '$1');   // 引用标签单独占一行时，和下面那句话并成一条（否则标签会变成一个文字气泡）
+        x = x.replace(/([\[［【]\s*表情(?:包)?\s*[:：][^\]］】\n]*[\]］】])/g, '\n$1\n');   // 表情包标签单独成行
         if (window.XMoney) x = XMoney.isolate(x); // 转账 / 红包标记单独成行（v4.0）
         if (window.ChatX) x = ChatX.stripActions(x);
         return splitSegments(x, split || /[\[［【]\s*(?:语音|voice)/i.test(x) || (window.XMoney && XMoney.has(x)));
@@ -1513,14 +1543,19 @@ async function chatReply(charId, prompt, opts) {
                 segs.forEach((t, i) => { const el = ensureBubble(i, t); setText(el, t); });
                 const cb = document.getElementById('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
             });
-            const segs = segsOf(full);
-            if (!segs.length) throw new Error('没有收到回复');
+            let segs = segsOf(full);
+            // v86：接口 200（已扣费）但内容是空的 / 被过滤光了：先静默重试两次（改走一次性请求），还是空才报错
+            for (let k = 0; !segs.length && k < 2 && !controller.signal.aborted; k++) {
+                try { full = await askAI(prompt, true, charId, aiOpts); segs = segsOf(full); } catch (e) { if (e && e.name === 'AbortError') throw e; if (k === 1) throw e; }
+            }
+            if (!segs.length) throw new Error(emptyReplyMsg(full));
             if (paced) await finishPaced(segs); else finish(segs);
-            ok = true; if (window.XThought) XThought.attach(charId, full); try { window.AvSwap && AvSwap.apply(charId, full); } catch (e) { } try { window.CutX && CutX.apply(charId, full); } catch (e) { }
+            ok = true; full = normTags(full); if (window.XThought) XThought.attach(charId, full); try { window.AvSwap && AvSwap.apply(charId, full); } catch (e) { } try { window.CutX && CutX.apply(charId, full); } catch (e) { }
         } else {
-            const reply = await askAI(prompt, true, charId, aiOpts);
-            const segs = segsOf(reply);
-            if (!segs.length) throw new Error('没有收到回复');
+            let reply = await askAI(prompt, true, charId, aiOpts);
+            let segs = segsOf(reply);
+            for (let k = 0; !segs.length && k < 2 && !controller.signal.aborted; k++) { reply = await askAI(prompt, true, charId, aiOpts); segs = segsOf(reply); }
+            if (!segs.length) throw new Error(emptyReplyMsg(reply));
             for (let i = 0; i < segs.length; i++) {
                 if (i > 0) await sleep(paced ? replyPaceMs(segs[i]) : 450 + Math.min(1200, segs[i].length * 30));
                 if (isRecall(segs[i])) { if (ChatX.recallLastAi(charId)) needRender = true; continue; }
@@ -1529,7 +1564,7 @@ async function chatReply(charId, prompt, opts) {
                 if (here()) showSeg(i, segs[i], idx);
             }
             if (needRender && here()) renderChatMessages();
-            ok = true; if (window.XThought) XThought.attach(charId, reply); try { window.AvSwap && AvSwap.apply(charId, reply); } catch (e) { } try { window.CutX && CutX.apply(charId, reply); } catch (e) { }
+            ok = true; reply = normTags(reply); if (window.XThought) XThought.attach(charId, reply); try { window.AvSwap && AvSwap.apply(charId, reply); } catch (e) { } try { window.CutX && CutX.apply(charId, reply); } catch (e) { }
         }
     } catch (error) {
         const partial = segsOf(full);
@@ -1588,7 +1623,7 @@ function renderHistMsg(m, avatarHtml, speaker) {
     else { const isImg = /<\s*img/i.test(content); el = appendMessage(content, cls, isUser ? null : avatarHtml, isImg, speaker || null, m.ts, rd); }
     if (m.quote && el && window.ChatX) ChatX.addQuote(el, m.quote);
     if (el && window.XTrans) XTrans.decorate(el, m);
-    if (el && m.thought && !isUser && window.XThought) XThought.decorate(el, m.thought);
+    if (el && m.thought && !isUser && !m.off && window.XThought) XThought.decorate(el, m.thought);   // 线下的消息不显示心声
     return el;
 }
 // 聊天很长时只画最近 N 条（几千个气泡一次性塞进页面，是打开聊天卡顿的主要原因）；更早的点「查看更早的消息」再展开
@@ -5595,7 +5630,13 @@ function getStickers() { let u = []; try { u = JSON.parse(store.getItem('sticker
 function saveUserStickers(arr) { try { store.setItem('stickers', JSON.stringify(arr)); } catch (e) { uiAlert('保存失败：存储空间不足'); } }
 function stickerOf(seg) {
     const m = /^\s*[\[［【]\s*表情(?:包)?\s*[:：]\s*([^\]］】]+?)\s*[\]］】]\s*$/.exec(String(seg)); if (!m) return null;
-    return getStickers().find(x => x.name === m[1]) || null;
+    // v86：名字不用一字不差——模型常写错一两个字（「委屈」写成「委屈巴巴」、大小写等）。先精确，再包含，再按字重合最多的挑；实在对不上就挑一张图片表情包，不再把 [表情:xx] 原样当文字发出来
+    const all = (window.charStkFor ? charStkFor() : []).concat(getStickers()), nm = m[1].replace(/^[「“"『]|[」”"』]$/g, '').trim();   // 这个角色的专属表情包排在最前
+    let hit = all.find(x => x.name === nm) || all.find(x => String(x.name).toLowerCase() === nm.toLowerCase());
+    if (!hit && nm.length >= 2) hit = all.find(x => x.name.length >= 2 && (x.name.indexOf(nm) >= 0 || nm.indexOf(x.name) >= 0));
+    if (!hit) { let best = 0; const cs = Array.from(new Set(nm.split(''))); all.forEach(x => { let n = 0; cs.forEach(ch => { if (x.name.indexOf(ch) >= 0) n++; }); if (n > best) { best = n; hit = x; } }); if (best < 1) hit = null; }
+    if (!hit) { const imgs = all.filter(x => !x.builtin && x.data), pool = imgs.length ? imgs : all; let h = 0; for (let i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) % 9973; hit = pool[h % pool.length] || null; }
+    return hit;
 }
 function stickerBubbleHtml(st) { return st.face ? '<div class="bubble sticker-face">' + escapeHtml(st.face) + '</div>' : '<div class="bubble sticker-img"><img src="' + st.data + '"></div>'; }
 function stickerHint() {

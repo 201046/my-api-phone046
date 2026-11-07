@@ -14,10 +14,10 @@
 
     // ---------- 标签的剥离 / 提取（括号要配对：[心声:他说（笑）…] 里的「）」不会把标签提前截断） ----------
     const PAIRS = [['\\[', '\\]'], ['［', '］'], ['【', '】'], ['\\(', '\\)'], ['（', '）']];
-    const RE_ALL = new RegExp(PAIRS.map((p) => p[0] + '\\s*心声\\s*[:：]([\\s\\S]*?)' + p[1]).join('|'), 'g');
-    const RE_TAIL = /[\[［【(（]\s*心声[^\]］】)）]*$/;   // 流式输出时还没写完的半截标签
+    const RE_ALL = new RegExp(PAIRS.map((p) => p[0] + '\\s*心[声聲]\\s*[:：]([\\s\\S]*?)' + p[1]).join('|'), 'g');
+    const RE_TAIL = /[\[［【(（]\s*心[声聲][^\]］】)）]*$/;   // 流式输出时还没写完的半截标签
     function strip(t) {
-        t = String(t == null ? '' : t); if (window.stripThink) t = window.stripThink(t); if (!/心声/.test(t)) return t;
+        t = String(t == null ? '' : t); if (window.stripThink) t = window.stripThink(t); if (!/心[声聲]/.test(t)) return t;
         return t.replace(RE_ALL, '').replace(RE_TAIL, '').replace(/\n{3,}/g, '\n\n').trimEnd();
     }
     function pick(t) {
@@ -49,18 +49,32 @@
         } catch (e) { return segs; }
     }
     function leakOf(raw) { return RECENT.get(String(raw)) || ''; }
-    // 最近两条没说出口的话：下一轮悄悄带给 TA（只当心情的延续，不当已经说过的话）
+    // 上一条没说出口的话：只当心情背景带给 TA（v86：只带最近 1 条、3 小时内；明确禁止照抄——以前带 2 条 + 12 小时，flash 这类模型会整句抄下来，每条消息的心声都一样）
     function recent(c) {
         try {
             if (!on() || !c || !c.chatHistory) return '';
-            const now = Date.now(), out = [];
-            for (let i = c.chatHistory.length - 1; i >= 0 && out.length < 2; i--) {
+            const now = Date.now();
+            for (let i = c.chatHistory.length - 1; i >= 0; i--) {
                 const m = c.chatHistory[i]; if (!m || m.role !== 'assistant' || typeof m.thought !== 'string' || !m.thought) continue;
-                if (now - (m.ts || 0) > 12 * 36e5) break; out.push(m.thought.slice(0, 80));
+                if (now - (m.ts || 0) > 3 * 36e5) return '';
+                return '\n\n【你上一轮心里想的（旧的，只有你自己知道，我看不到）】' + m.thought.slice(0, 60) + '\n这只是上一轮的心情背景。这一轮的 [心声:…] 必须针对我刚刚说的这句话，写一条全新的、内容不同的想法；绝对不要照抄、改写或续写上面这一条。';
             }
-            if (!out.length) return '';
-            return '\n\n【你心里刚才想的（只有你自己知道：我看不到、也没听见。别当成已经对我说过的话，也不要照念，只让它影响你此刻的心情和态度）】\n' + out.reverse().map((x) => '- ' + x).join('\n');
+            return '';
         } catch (e) { return ''; }
+    }
+    // 防重复：和最近几条心声太像（整句相同 / 大部分字相同）就算重复
+    const norm = (t) => String(t || '').replace(/[\s，。！？、,.!?~…「」“”"'（）()\[\]【】:：;；—\-]/g, '');
+    function similar(a, b) {
+        a = norm(a); b = norm(b); if (!a || !b) return false; if (a === b) return true;
+        const sh = a.length < b.length ? a : b, lg = sh === a ? b : a; if (sh.length >= 8 && lg.indexOf(sh) >= 0) return true;
+        const bg = (x) => { const o = new Set(); for (let i = 0; i < x.length - 1; i++) o.add(x.substr(i, 2)); return o; };
+        const A = bg(a), B = bg(b); if (!A.size || !B.size) return false; let n = 0; A.forEach((k) => { if (B.has(k)) n++; });
+        return n / (A.size + B.size - n) >= 0.55;
+    }
+    function recentThoughts(c, skipIdx, n) {
+        const out = []; const h = (c && c.chatHistory) || [];
+        for (let i = h.length - 1; i >= 0 && out.length < n; i--) { if (i === skipIdx) continue; const m = h[i]; if (m && m.role === 'assistant' && typeof m.thought === 'string' && m.thought) out.push(m.thought); }
+        return out;
     }
 
     // ---------- 线条图标：心 + 飘起来的两个小圆点（一直是描边，不填色） ----------
@@ -151,33 +165,38 @@
     }
     // 模型没按格式写心声时（很多模型会漏），悄悄补一次：单独请求一句，不占聊天记录
     const filling = {};
-    async function fill(charId) {
+    async function fill(charId, avoid) {
         if (filling[charId] || typeof callPersona !== 'function') return;
         let key = null;
         try {
-            const c = getChar(charId); if (!c || !c.chatHistory) return;
+            const c = getChar(charId); if (!c || !c.chatHistory || c.offline) return;   // 线下面对面没有「微信回复」，不补心声
             const h = c.chatHistory; let i = h.length - 1; while (i >= 0 && (h[i].role !== 'assistant' || h[i].recv)) i--;
             if (i < 0 || h[i].thought || h[i].recalled || /^\[(?:表情包|图片|语音消息)/.test(String(h[i].content))) return;
             key = h[i].ts; let j = i; while (j > 0 && h[j - 1].role === 'assistant') j--;
             const said = h.slice(j, i + 1).map((m) => String(m.content)).join(' / ').slice(0, 300);
             let u = ''; for (let k = j - 1; k >= 0; k--) if (h[k].role === 'user') { u = String(h[k].content).slice(0, 120); break; }
             filling[charId] = 1;
-            let t = await callPersona(charId, '【心声】刚才我对你说：「' + (u || '（没说什么）') + '」，你在微信上回了我：「' + said + '」。现在请写一句你此刻没说出口的真实想法（第一人称，40字以内，可以和嘴上说的不一样，符合你的性格）。只输出这句话本身，不要加括号、标签、引号和解释。', 1.0);
+            let t = await callPersona(charId, '【心声】刚才我对你说：「' + (u || '（没说什么）') + '」，你在微信上回了我：「' + said + '」。现在请写一句你此刻没说出口的真实想法（第一人称，40字以内，可以和嘴上说的不一样，符合你的性格）。必须针对我刚说的这句话，不要和你之前的心声重复' + ((avoid && avoid.length) ? '（不要再写这些：' + avoid.map((x) => '「' + String(x).slice(0, 40) + '」').join('') + '）' : '') + '。只输出这句话本身，不要加括号、标签、引号和解释。', 1.0);
             t = String(window.stripThink ? window.stripThink(t) : t).replace(/^[\s"“「\[［【(（]+|[\s"”」\]］】)）]+$/g, '').replace(/^心声\s*[:：]\s*/, '').replace(/\s*\n+\s*/g, ' ').trim().slice(0, 120);
             if (!t) return;
             const cs = getChars(), cc = cs.find((x) => x.id === charId); if (!cc) return;
             const idx = cc.chatHistory.findIndex((m) => m.role === 'assistant' && m.ts === key && !m.thought); if (idx < 0) return;
+            if (recentThoughts(cc, idx, 4).some((x) => similar(x, t))) return;   // 补出来的还是重复的：宁可这条没有心声
             cc.chatHistory[idx].thought = t; saveChars(cs);
             if (charId === currentChatCharId && !currentGroupId) { const el = document.querySelector('#chatBox [data-idx="' + idx + '"]'); if (el) decorate(el, t, true); }
         } catch (e) { } finally { filling[charId] = 0; }
     }
     function attach(charId, raw) {
         if (!on()) return;
+        try { const c0 = getChar(charId); if (c0 && c0.offline) return; } catch (e) { }   // 线下面对面不要心声：以前线下回复后会偷偷补一条，气泡下多出一行，头像就从下面跳到上面
         const th = pick(raw) || leakOf(raw); if (!th) { if (cfg().fill) fill(charId); return; }
         try {
             const cs = getChars(), c = cs.find((x) => x.id === charId); if (!c || !c.chatHistory) return;
             let i = c.chatHistory.length - 1; while (i >= 0 && c.chatHistory[i].role !== 'assistant') i--;
-            if (i < 0) return; c.chatHistory[i].thought = th; saveChars(cs);
+            if (i < 0) return;
+            const prev = recentThoughts(c, i, 4);
+            if (prev.some((x) => similar(x, th))) { if (cfg().fill) fill(charId, prev); return; }   // 模型把上一条心声又抄了一遍：丢掉，重新单独要一条不一样的
+            c.chatHistory[i].thought = th; saveChars(cs);
             if (charId === currentChatCharId && !currentGroupId) { const el = document.querySelector('#chatBox [data-idx="' + i + '"]'); if (el) decorate(el, th, true); }
         } catch (e) { }
     }
