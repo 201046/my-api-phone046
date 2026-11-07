@@ -7,7 +7,10 @@
 (function () {
     'use strict';
     const K = 'stkFreq', P = { low: 0.15, mid: 0.32, high: 0.55 };
-    const freq = () => { let v = null; try { v = store.getItem(K); } catch (e) { } return v === 'off' || v === 'low' || v === 'high' ? v : 'mid'; };
+    const okF = (v) => v === 'off' || v === 'low' || v === 'mid' || v === 'high';
+    const gFreq = () => { let v = null; try { v = store.getItem(K); } catch (e) { } return okF(v) ? v : 'mid'; };   // 全局默认
+    const cFreq = (id) => { let v = null; try { v = id ? store.getItem('cstkf_' + id) : null; } catch (e) { } return okF(v) ? v : ''; };   // 这个角色单独设的（空 = 跟随默认）
+    const freq = (id) => cFreq(id) || gFreq();
     function setG(name, f) { window[name] = f; try { (0, eval)(name + ' = window.' + name); } catch (e) { } }
 
     function recentStickers(charId, n) {
@@ -19,16 +22,16 @@
         } catch (e) { } return out;
     }
     function hint() {
-        const f = freq(); if (f === 'off') return '';
+        let id = null; try { id = getActiveCharId(); } catch (e) { }
+        const f = freq(id); if (f === 'off') return '';
         const all = getStickers(), own = charStkFor(), shared = all.filter((x) => !x.builtin && x.data), faces = all.filter((x) => x.builtin);
-        const ownN = own.map((x) => x.name), shN = shared.filter((x) => ownN.indexOf(x.name) < 0).slice(0, 60).map((x) => x.name);
+        const ownN = own.map((x) => x.name), ownD = own.slice(0, 70).map((x) => x.name + (x.desc ? '（画面：' + String(x.desc).slice(0, 36) + '）' : '')), shN = shared.filter((x) => ownN.indexOf(x.name) < 0).slice(0, 60).map((x) => x.name);
         const imgs = own.concat(shared);
         const names = ownN.concat(shN).concat(imgs.length ? [] : faces.slice(0, 12).map((x) => x.name));
         if (!names.length) return '';
-        let id = null; try { id = getActiveCharId(); } catch (e) { }
         const last = recentStickers(id, 3);
         let t = '\n\n【表情包】我们聊天时会像真人一样发表情包。'
-            + (ownN.length ? '这是我专门为你准备的、你专属的表情包：' + ownN.join('、') + '。' + (shN.length ? '另外我们共用的还有：' + shN.join('、') + '。' : '') + '（优先用你专属的那些；只能从这里选，名字要一字不差）\n'
+            + (ownN.length ? '这是我专门为你准备的、你专属的表情包（括号里是画面内容，帮你看懂每张图是什么样子）：' + ownD.join('、') + '。' + (shN.length ? '另外我们共用的还有：' + shN.join('、') + '。' : '') + '（优先用你专属的那些；只能从这里选，名字要一字不差）\n'
                 : '你的表情包库（只能从这里选，名字要一字不差）：' + names.join('、') + '。\n')
             + '发法：单独一行写 [表情:名字]。可以放在文字后面，也可以只发表情包不说话；按此刻的情绪选最贴的那张（开心、撒娇、无语、吃醋、嘴硬、委屈、晚安……）。我发的表情包会显示成 [表情包:名字]，请按名字理解它的意思。';
         if (last.length) t += '\n你最近刚发过：' + last.join('、') + '，这次换一张，别连着发同一张。';
@@ -51,46 +54,131 @@
         st.textContent = '.v86-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow-y:auto;padding:4px 0 8px;max-height:48vh}'
             + '.v86-it{position:relative;text-align:center;font-size:11px;color:var(--text-sub,#999);cursor:pointer}.v86-it img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px;background:rgba(120,120,128,.1)}'
             + '.v86-it i{display:block;font-style:normal;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+            + '.v86-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px 0 4px;max-height:26vh;overflow-y:auto}.v86-chips button{border:none;border-radius:16px;padding:8px 14px;font-size:15px;background:rgba(120,120,128,.16);color:inherit;cursor:pointer}'
             + '.v86-empty{padding:26px 8px;text-align:center;font-size:13px;color:var(--text-sub,#999);line-height:1.6}'
             + '.v86-add{margin-top:6px;padding:13px 0;border:none;border-radius:12px;background:#07c160;color:#fff;font-size:16px;cursor:pointer}';
         document.head.appendChild(st);
     }
+    // 自动识别：让识图模型给每张表情包起名字 + 写一句「画面是什么」，TA 就知道每张长什么样、什么时候用
+    async function describeSticker(data) {
+        const c = visionCfg(); if (!c.key) throw new Error('还没填 Key');
+        const body = { model: c.model, temperature: 0.2, messages: [{ role: 'user', content: [{ type: 'text', text: '这是聊天用的表情包。请只输出一行 JSON，不要任何别的文字：{"name":"6个字以内，这张表情包表达的情绪或用途，例如 委屈巴巴 / 无语 / 晚安 / 撒娇 / 嘲讽","desc":"40字以内，客观描述画面：是什么角色或动物、在做什么动作和表情、图上写了什么字"}' }, { type: 'image_url', image_url: { url: data } }] }] };
+        const r = await apiFetch(c.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: JSON.stringify(body) });
+        if (!r.ok) throw await apiFail(r, '识图接口');
+        const t = replyTextOf(await r.json()), m = /\{[\s\S]*?\}/.exec(t); if (!m) throw new Error('没认出内容');
+        const j = JSON.parse(m[0]); const name = String(j.name || '').replace(/[\s\[\]【】:：]/g, '').slice(0, 8), desc = String(j.desc || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (!name) throw new Error('没有名字'); return { name: name, desc: desc };
+    }
+    const uniqName = (arr, base, selfId) => { let n = base, k = 2; while (arr.some((x) => x.name === n && x.id !== selfId)) n = base.slice(0, 7) + k++; return n; };
+    const canSee = () => { try { return visionMode() !== 'off' && !!visionCfg().key; } catch (e) { return false; } };
     function openCharStk(cid) {
         const c = getChar(cid); if (!c) return; injectCss();
-        const mask = document.createElement('div'); mask.className = 'v85-mask';
-        const close = () => { try { mask.remove(); } catch (e) { } renderRow(); };
+        const mask = document.createElement('div'); mask.className = 'v85-mask'; let status = '', busy = false, qn = null;   // qn：「快速命名」进行中 {ids, i}
+        const close = () => { if (busy && !confirm('还在识别，退出后没识别完的会保留原名字。确定退出？')) return; try { mask.remove(); } catch (e) { } renderRow(); };
+        const CHIPS = ['开心', '委屈', '生气', '害羞', '撒娇', '无语', '哭哭', '得意', '疑惑', '晚安', '早安', '比心', '抱抱', '嘲讽', '吃瓜', '震惊', '睡觉', '加油', '谢谢', '拒绝'];
+        const untitled = () => charStk(cid).filter((x) => !x.desc && !x.named).map((x) => x.id);
+        function paintQn() {
+            const a = charStk(cid), id = qn.ids[qn.i], x = a.find((y) => y.id === id);
+            if (!x) { qn.i++; return qn.i >= qn.ids.length ? endQn() : paintQn(); }
+            mask.innerHTML = '<div class="v85-sheet"><div class="v85-st">快速命名 ' + (qn.i + 1) + ' / ' + qn.ids.length + '（点一个词就行，TA 靠名字理解这张表情包）</div>'
+                + '<div style="text-align:center"><img src="' + x.data + '" alt="" style="max-width:62%;max-height:26vh;border-radius:12px;background:rgba(120,120,128,.1)"></div>'
+                + '<div class="v86-chips">' + CHIPS.map((n) => '<button data-act="chip" data-v="' + n + '">' + n + '</button>').join('') + '</div>'
+                + '<div style="display:flex;gap:8px;margin-top:8px"><input class="v86-in" maxlength="10" placeholder="都不像？自己写名字（10字内）" style="flex:1;min-width:0;border:none;border-radius:10px;padding:10px;font:inherit;font-size:15px;background:rgba(120,120,128,.14);color:inherit"><button class="v86-add" style="margin:0;padding:0 16px" data-act="qnok">确定</button></div>'
+                + '<input class="v86-ds" maxlength="60" placeholder="画面描述（可选）：例如 小猫翻白眼，配字“？？？”" value="' + esc(x.desc || '') + '" style="width:100%;box-sizing:border-box;margin-top:8px;border:none;border-radius:10px;padding:10px;font:inherit;font-size:15px;background:rgba(120,120,128,.14);color:inherit">'
+                + '<div style="display:flex;gap:8px"><button class="v85-cancel" style="flex:1" data-act="qnskip">跳过</button><button class="v85-cancel" style="flex:1;color:#fa5151" data-act="qndel">删除这张</button><button class="v85-cancel" style="flex:1" data-act="qnexit">先到这</button></div></div>';
+        }
+        function endQn() { qn = null; status = '命名完成'; paint(); }
+        function startQn(ids) { ids = ids || untitled(); if (!ids.length) { status = '没有需要命名的了'; return paint(); } qn = { ids: ids, i: 0 }; paintQn(); }
+        function qnNext() { qn.i++; if (qn.i >= qn.ids.length) endQn(); else paintQn(); }
         function paint() {
-            const a = charStk(cid);
+            if (qn) return paintQn();
+            const a = charStk(cid), todo = a.filter((x) => !x.desc).length, nameTodo = untitled().length;
             mask.innerHTML = '<div class="v85-sheet"><div class="v85-st">' + esc(c.remark || c.name || 'TA') + ' 的专属表情包 · ' + a.length + ' 个</div>'
+                + (status ? '<div class="v86-empty" style="padding:6px">' + esc(status) + '</div>' : '')
                 + (a.length ? '<div class="v86-grid">' + a.map((x) => '<div class="v86-it" data-id="' + esc(x.id) + '"><img src="' + x.data + '" alt=""><i>' + esc(x.name) + '</i></div>').join('') + '</div>'
-                    : '<div class="v86-empty">还没有。导入几张表情包，TA 聊天时会自己挑着发。<br>名字起得像情绪（委屈巴巴 / 无语 / 晚安），TA 选得更准。</div>')
-                + '<button class="v86-add">＋ 导入表情包</button><button class="v85-cancel">完成</button></div>';
+                    : '<div class="v86-empty">还没有。一次选很多张就行，不用起名字：<br>' + (canSee() ? '我会让识图模型自动看图，给每张起名字、记下画面内容，TA 就知道每张长什么样、什么时候发。' : '（识图没开或没填 Key，暂时只能用文件名当名字；到设置里打开识图后可以一键识别。）') + '</div>')
+                + '<button class="v86-add" data-act="files"' + (busy ? ' disabled' : '') + '>＋ 批量导入图片（自动识别）</button>'
+                + '<button class="v85-cancel" data-act="urls"' + (busy ? ' disabled' : '') + '>粘贴链接批量导入</button>'
+                + (nameTodo ? '<button class="v85-cancel" data-act="qn"' + (busy ? ' disabled' : '') + '>快速命名 ' + nameTodo + ' 个没名字的（点标签，不用识图）</button>' : '')
+                + (todo && canSee() ? '<button class="v85-cancel" data-act="scan"' + (busy ? ' disabled' : '') + '>识别 ' + todo + ' 个还没识别的</button>' : '')
+                + '<button class="v85-cancel" data-act="done">完成</button></div>';
+        }
+        // 并发 3 张一起识别，进度显示在顶部；失败的保留原名字（点开可手动改 / 重新识别）
+        async function recog(ids) {
+            if (!ids.length) return; if (!canSee()) { status = '识图没开或没填 Key，改用快速命名：点一个词就行'; paint(); await new Promise((r) => setTimeout(r, 700)); if (document.body.contains(mask) && !qn) startQn(); return; }
+            let done = 0, bad = 0, i = 0, noVision = false; busy = true;
+            const worker = async () => {
+                while (i < ids.length) {
+                    const id = ids[i++]; const a = charStk(cid), x = a.find((y) => y.id === id); if (!x) { done++; continue; }
+                    try { const r = await describeSticker(x.data); const a2 = charStk(cid), x2 = a2.find((y) => y.id === id); if (x2) { x2.name = uniqName(a2, r.name, id); x2.desc = r.desc; saveCharStk(cid, a2); } }
+                    catch (e) { bad++; if (e && (e.status === 400 || e.status === 422 || e.status === 404)) { noVision = true; i = ids.length; } }   // 这个接口 / 模型不支持看图：不再白白浪费后面每一张的请求
+                    done++; status = '正在识别 ' + done + ' / ' + ids.length; paint();
+                }
+            };
+            status = '正在识别 0 / ' + ids.length; paint();
+            await Promise.all([worker(), worker(), worker()]); busy = false;
+            status = noVision ? '这个接口 / 模型不支持看图，已停止识别。可以在 设置 → 识图 里单独填一个支持看图的接口，或者用下面的「快速命名」。' : '识别完成' + (bad ? '，' + bad + ' 张没识别出来' : '');
+            paint(); if (bad && untitled().length) { await new Promise((r) => setTimeout(r, 900)); if (document.body.contains(mask) && !qn) startQn(); }   // 没识别出来的，直接进入快速命名
+        }
+        async function addItems(items) {   // items: [{name, data}]
+            let a = charStk(cid); const ids = [];
+            for (const it of items) { const id = 'c_' + Date.now() + Math.random().toString(36).slice(2, 6); a.push({ id: id, name: uniqName(a, it.name, id), data: it.data }); ids.push(id); }
+            if (!saveCharStk(cid, a)) return; paint(); await recog(ids);
         }
         paint();
         mask.addEventListener('click', async (e) => {
-            if (e.target === mask || e.target.closest('.v85-cancel')) return close();
-            if (e.target.closest('.v86-add')) {
-                const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;'; document.body.appendChild(inp);
-                inp.onchange = async () => {
-                    const files = Array.from(inp.files || []); try { inp.remove(); } catch (er) { }
-                    for (const f of files) {
-                        const data = await new Promise((res) => readStickerFile(f, res));
-                        const nm = await uiPrompt('给这个表情包起个名字（TA 按名字理解它的意思）：', f.name.replace(/\.[^.]+$/, '').slice(0, 8), { placeholder: '例如：委屈巴巴' });
-                        if (nm === null) continue; const name = nm.trim().slice(0, 10); if (!name) continue;
-                        const a = charStk(cid).filter((x) => x.name !== name); a.push({ id: 'c_' + Date.now() + Math.random().toString(36).slice(2, 5), name: name, data: data });
-                        if (!saveCharStk(cid, a)) break; paint();
+            if (e.target === mask) return close();
+            const act = (e.target.closest('[data-act]') || {}).dataset; if (act && act.act) {
+                if (act.act === 'done') return close();
+                if (act.act === 'qn') return startQn();
+                if (qn) {
+                    const a = charStk(cid), id = qn.ids[qn.i], x = a.find((y) => y.id === id);
+                    if (act.act === 'qnexit') return endQn();
+                    if (act.act === 'qnskip') return qnNext();
+                    if (act.act === 'qndel') { saveCharStk(cid, a.filter((y) => y.id !== id)); return qnNext(); }
+                    if (act.act === 'chip' || act.act === 'qnok') {
+                        const v = act.act === 'chip' ? act.v : String((mask.querySelector('.v86-in') || {}).value || '').trim().slice(0, 10);
+                        const d = String((mask.querySelector('.v86-ds') || {}).value || '').trim().slice(0, 60);
+                        if (!v && !d) return;   // 名字和描述都没填：不动
+                        if (x) { if (v) x.name = uniqName(a, v, id); if (d) x.desc = d; x.named = 1; saveCharStk(cid, a); } return qnNext();
                     }
-                    paint();
-                };
-                inp.click(); return;
+                }
+                if (act.act === 'scan') return recog(charStk(cid).filter((x) => !x.desc).map((x) => x.id));
+                if (act.act === 'files') {
+                    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;'; document.body.appendChild(inp);
+                    inp.onchange = async () => {
+                        const files = Array.from(inp.files || []); try { inp.remove(); } catch (er) { } if (!files.length) return;
+                        status = '正在读取 ' + files.length + ' 张图片…'; paint(); const items = [];
+                        for (const f of files) { const data = await new Promise((res) => readStickerFile(f, res)); let nm = f.name.replace(/\.[^.]+$/, '').slice(0, 8); if (!nm || /^(img|image|photo|screenshot|wx|mmexport)?[_\-\s]*\d*$/i.test(nm)) nm = '表情'; items.push({ name: nm, data: data }); }
+                        await addItems(items);
+                    };
+                    inp.click(); return;
+                }
+                if (act.act === 'urls') {
+                    const ta = await askUrls(); if (!ta) return; const list = parseStickerLines(ta); if (!list.length) { status = '没找到链接，每行一个 https://… 就行'; paint(); return; }
+                    status = '正在下载 ' + list.length + ' 张…'; busy = true; paint(); const items = [];
+                    for (let k = 0; k < list.length; k++) { try { const r = await loadStickerUrl(list[k].url); if (r && r.data) items.push({ name: /^表情\d+$/.test(list[k].name) ? '表情' : list[k].name, data: r.data }); } catch (er) { } status = '正在下载 ' + (k + 1) + ' / ' + list.length; paint(); }
+                    busy = false; if (!items.length) { status = '一张都没下载成功（链接打不开或有跨域限制）'; paint(); return; }
+                    await addItems(items); return;
+                }
             }
-            const it = e.target.closest('.v86-it'); if (!it) return;
+            const it = e.target.closest('.v86-it'); if (!it || busy) return;
             const a = charStk(cid), x = a.find((y) => y.id === it.dataset.id); if (!x) return;
-            const v = await uiChoose('表情包「' + x.name + '」', [{ label: '改名字', v: 'ren' }, { label: '删除', v: 'del' }, { label: '取消', v: null }]);
+            const v = await uiChoose('「' + x.name + '」' + (x.desc ? '\n画面：' + x.desc : ''), [{ label: '改名字', v: 'ren' }, { label: '改画面描述', v: 'desc' }].concat(canSee() ? [{ label: '重新识别', v: 'rec' }] : []).concat([{ label: '删除', v: 'del' }, { label: '取消', v: null }]));
             if (v === 'del') { saveCharStk(cid, a.filter((y) => y.id !== x.id)); paint(); }
-            else if (v === 'ren') { const nm = await uiPrompt('新名字：', x.name); if (nm && nm.trim()) { x.name = nm.trim().slice(0, 10); saveCharStk(cid, a); paint(); } }
+            else if (v === 'ren') { const nm = await uiPrompt('新名字：', x.name); if (nm && nm.trim()) { x.name = uniqName(a, nm.trim().slice(0, 10), x.id); x.named = 1; saveCharStk(cid, a); paint(); } }
+            else if (v === 'desc') { const d = await uiPrompt('这张图的画面内容（TA 靠这个理解它）：', x.desc || ''); if (d !== null) { x.desc = d.trim().slice(0, 60); saveCharStk(cid, a); paint(); } }
+            else if (v === 'rec') { await recog([x.id]); }
         });
         document.body.appendChild(mask);
+    }
+    function askUrls() {
+        return new Promise((res) => {
+            const m = document.createElement('div'); m.className = 'v85-mask'; m.style.zIndex = 10000;
+            m.innerHTML = '<div class="v85-sheet"><div class="v85-st">粘贴图片链接，一行一个（不用写描述，会自动识别）</div><textarea style="width:100%;height:150px;box-sizing:border-box;border-radius:10px;border:none;padding:10px;font:inherit;font-size:14px;background:rgba(120,120,128,.14);color:inherit" placeholder="https://…"></textarea><button class="v86-add" data-k="ok">导入</button><button class="v85-cancel" data-k="no">取消</button></div>';
+            m.addEventListener('click', (e) => { const k = (e.target.closest('[data-k]') || {}).dataset; if (e.target === m || (k && k.k === 'no')) { m.remove(); res(null); } else if (k && k.k === 'ok') { const v = m.querySelector('textarea').value; m.remove(); res(v); } });
+            document.body.appendChild(m);
+        });
     }
     // 聊天详情里的入口
     function renderRow() {
@@ -98,9 +186,12 @@
         const sa = app.querySelector('.scroll-area'); if (!sa) return;
         const cid = (typeof currentChatCharId !== 'undefined' && !(typeof currentGroupId !== 'undefined' && currentGroupId) && currentChatCharId) || null; if (!cid || !getChar(cid)) return;
         let box = document.getElementById('v86Stk');
-        if (!box) { box = document.createElement('div'); box.id = 'v86Stk'; const g = document.getElementById('v85Gender'); sa.insertBefore(box, g ? g.nextSibling : sa.firstChild); box.addEventListener('click', () => openCharStk(box._cid)); }
-        box._cid = cid; const n = charStk(cid).length;
-        box.innerHTML = '<div class="cell-group"><div class="cell-item" style="cursor:pointer"><span>TA 的专属表情包（上传后 TA 会自己发）</span><span class="cell-arrow">' + (n ? n + ' 个' : '未添加') + ' ›</span></div></div>';
+        if (!box) { box = document.createElement('div'); box.id = 'v86Stk'; const g = document.getElementById('v85Gender'); sa.insertBefore(box, g ? g.nextSibling : sa.firstChild); box.addEventListener('click', (e) => { if (e.target.closest('[data-v86open]')) openCharStk(box._cid); }); box.addEventListener('change', (e) => { const sel = e.target.closest('select[data-v86f]'); if (!sel) return; try { if (sel.value) store.setItem('cstkf_' + box._cid, sel.value); else store.removeItem('cstkf_' + box._cid); } catch (er) { } }); }
+        box._cid = cid; const n = charStk(cid).length, cf = cFreq(cid), gl = { off: '不发', low: '偶尔', mid: '适中', high: '经常' }[gFreq()];
+        const h = '<div class="cell-group"><div class="cell-item" data-v86open="1" style="cursor:pointer"><span>TA 的专属表情包（上传后 TA 会自己发）</span><span class="cell-arrow">' + (n ? n + ' 个' : '未添加') + ' ›</span></div>'
+            + '<div class="cell-item"><span>TA 发表情包的频率</span><select data-v86f="1" style="border:none;background:transparent;color:inherit;font:inherit;text-align:right">'
+            + [['', '跟随默认（' + gl + '）'], ['off', '不发'], ['low', '偶尔'], ['mid', '适中'], ['high', '经常']].map((o) => '<option value="' + o[0] + '"' + (o[0] === cf ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div></div>';
+        if (box._h !== h) { box.innerHTML = h; box._h = h; }
     }
     const bootRow = () => { const app = document.getElementById('chatDetailApp'); if (app) { new MutationObserver(renderRow).observe(app, { attributes: true, attributeFilter: ['class'] }); renderRow(); } };
 
@@ -111,9 +202,9 @@
         let row = anchor.closest('.cell-item'); if (!row) return;
         if (anchor.id === 'thoughtToggle' && row.nextElementSibling) row = row.nextElementSibling;   // 放在「心声外观」后面
         const d = document.createElement('div'); d.className = 'cell-item';
-        d.innerHTML = '<span>TA 主动发表情包的频率（用你导入的表情包）</span><select id="stkFreqSel" style="border:none;background:transparent;color:inherit;font:inherit;text-align:right"><option value="off">不发</option><option value="low">偶尔</option><option value="mid">适中</option><option value="high">经常</option></select>';
+        d.innerHTML = '<span>表情包默认频率（每个聊天可在「聊天详情」单独改）</span><select id="stkFreqSel" style="border:none;background:transparent;color:inherit;font:inherit;text-align:right"><option value="off">不发</option><option value="low">偶尔</option><option value="mid">适中</option><option value="high">经常</option></select>';
         row.parentNode.insertBefore(d, row.nextSibling);
-        const s = d.querySelector('select'); s.value = freq(); s.onchange = () => { try { store.setItem(K, s.value); } catch (e) { } };
+        const s = d.querySelector('select'); s.value = gFreq(); s.onchange = () => { try { store.setItem(K, s.value); } catch (e) { } };
     }
     const boot = () => { bootRow(); build(); const sa = document.getElementById('settingsApp'); if (sa) new MutationObserver(build).observe(sa, { attributes: true, attributeFilter: ['class'] }); };
     if (window.storeReady && window.storeReady.then) window.storeReady.then(boot, boot); else boot();
