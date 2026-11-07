@@ -82,7 +82,7 @@
             const a = charStk(cid), id = qn.ids[qn.i], x = a.find((y) => y.id === id);
             if (!x) { qn.i++; return qn.i >= qn.ids.length ? endQn() : paintQn(); }
             mask.innerHTML = '<div class="v85-sheet"><div class="v85-st">快速命名 ' + (qn.i + 1) + ' / ' + qn.ids.length + '（点一个词就行，TA 靠名字理解这张表情包）</div>'
-                + '<div style="text-align:center"><img src="' + x.data + '" alt="" style="max-width:50%;max-height:16vh;border-radius:12px;background:rgba(120,120,128,.1)"></div>'
+                + '<div style="text-align:center"><img src="' + x.data + '" alt="" referrerpolicy="no-referrer" style="max-width:50%;max-height:16vh;border-radius:12px;background:rgba(120,120,128,.1)"></div>'
                 + '<div class="v86-chips">' + CHIPS.map((n) => '<button data-act="chip" data-v="' + n + '">' + n + '</button>').join('') + '</div>'
                 + '<div style="display:flex;gap:8px;margin-top:8px"><input class="v86-in" maxlength="10" placeholder="都不像？自己写名字（10字内）" style="flex:1;min-width:0;border:none;border-radius:10px;padding:10px;font:inherit;font-size:15px;background:rgba(120,120,128,.14);color:inherit"><button class="v86-add" style="margin:0;padding:0 16px" data-act="qnok">确定</button></div>'
                 + '<input class="v86-ds" maxlength="60" placeholder="画面描述（可选）：例如 小猫翻白眼，配字“？？？”" value="' + esc(x.desc || '') + '" style="width:100%;box-sizing:border-box;margin-top:8px;border:none;border-radius:10px;padding:10px;font:inherit;font-size:15px;background:rgba(120,120,128,.14);color:inherit">'
@@ -96,7 +96,7 @@
             const a = charStk(cid), todo = a.filter((x) => !x.desc).length, nameTodo = untitled().length;
             mask.innerHTML = '<div class="v85-sheet"><div class="v85-st">' + esc(c.remark || c.name || 'TA') + ' 的专属表情包 · ' + a.length + ' 个</div>'
                 + (status ? '<div class="v86-empty" style="padding:6px">' + esc(status) + '</div>' : '')
-                + (a.length ? '<div class="v86-grid">' + a.map((x) => '<div class="v86-it" data-id="' + esc(x.id) + '"><img src="' + x.data + '" alt=""><i>' + esc(x.name) + '</i></div>').join('') + '</div>'
+                + (a.length ? '<div class="v86-grid">' + a.map((x) => '<div class="v86-it" data-id="' + esc(x.id) + '"><img src="' + x.data + '" alt="" referrerpolicy="no-referrer"><i>' + esc(x.name) + '</i></div>').join('') + '</div>'
                     : '<div class="v86-empty">还没有。一次选很多张就行，不用起名字：<br>' + (canSee() ? '我会让识图模型自动看图，给每张起名字、记下画面内容，TA 就知道每张长什么样、什么时候发。' : '（识图没开或没填 Key，暂时只能用文件名当名字；到设置里打开识图后可以一键识别。）') + '</div>')
                 + '<button class="v86-add" data-act="files"' + (busy ? ' disabled' : '') + '>＋ 批量导入图片（自动识别）</button>'
                 + '<button class="v85-cancel" data-act="urls"' + (busy ? ' disabled' : '') + '>粘贴链接批量导入</button>'
@@ -156,10 +156,14 @@
                     inp.click(); return;
                 }
                 if (act.act === 'urls') {
-                    const ta = await askUrls(); if (!ta) return; const list = parseStickerLines(ta); if (!list.length) { status = '没找到链接，每行一个 https://… 就行'; paint(); return; }
-                    status = '正在下载 ' + list.length + ' 张…'; busy = true; paint(); const items = [];
-                    for (let k = 0; k < list.length; k++) { try { const r = await loadStickerUrl(list[k].url); if (r && r.data) items.push({ name: /^表情\d+$/.test(list[k].name) ? '表情' : list[k].name, data: r.data }); } catch (er) { } status = '正在下载 ' + (k + 1) + ' / ' + list.length; paint(); }
-                    busy = false; if (!items.length) { status = '一张都没下载成功（链接打不开或有跨域限制）'; paint(); return; }
+                    const ta = await askUrls(); if (!ta) return; const list = extractUrls(ta); if (!list.length) { status = '没找到链接。直接粘贴就行：一行一个，或者一整段文字里夹着链接都可以'; paint(); return; }
+                    busy = true; const items = [], bad = []; let k = 0, fin = 0;
+                    const upd = () => { status = '正在下载 ' + fin + ' / ' + list.length + '（成功 ' + items.length + '，失败 ' + bad.length + '）'; paint(); };
+                    upd();
+                    const worker = async () => { while (k < list.length) { const it = list[k++]; try { const r = await robustLoad(it.url); if (r && r.data) items.push({ name: it.name || '表情', data: r.data }); else bad.push(it.url); } catch (er) { bad.push(it.url); } fin++; upd(); } };
+                    await Promise.all([worker(), worker(), worker(), worker()]); busy = false;
+                    if (!items.length) { status = '一张都没下载成功：链接可能已失效、不是图片，或者是需要登录才能看的页面链接。可以先把图片存到手机相册，用「批量导入图片」选文件。'; paint(); return; }
+                    if (bad.length) status = '有 ' + bad.length + ' 个没下载成功（失效 / 不是图片链接），其余继续识别…'; paint();
                     await addItems(items); return;
                 }
             }
@@ -173,10 +177,48 @@
         });
         document.body.appendChild(mask);
     }
+    // ===== 链接导入：尽量什么格式的链接都能认、都能下 =====
+    // 认得出：普通链接、Markdown ![](链接)、<img src=…>、[CQ:image,url=…]、//开头、没写 http 的 域名/xx.jpg、一行多个、逗号/空格/换行分隔；行首的「描述：」会当名字
+    function extractUrls(text) {
+        const out = [], seen = {};
+        const add = (u, nm) => {
+            u = String(u || '').trim().replace(/&amp;/g, '&').replace(/^[\s"'<(（【\[「]+|[\s"'>)）】\]」,;，；。]+$/g, '');
+            const em = /(https?:\/\/.+)$/i.exec(u); if (em && em.index > 0 && !/^data:/i.test(u)) { nm = nm || u.slice(0, em.index).replace(/[:：=｜|\s]+$/, '').slice(0, 10); u = em[1]; }   // 「开心：https://…」黏在一起的
+            if (/^\/\//.test(u)) u = 'https:' + u;
+            else if (/^[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}\/\S+/i.test(u) && !/^[a-z]+:/i.test(u)) u = 'https://' + u;
+            if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(u) && !/^data:image\//i.test(u)) return;
+            if (seen[u]) return; seen[u] = 1; out.push({ url: u, name: nm || '' });
+        };
+        String(text || '').split(/\r?\n/).forEach((line) => {
+            line = line.trim(); if (!line) return;
+            let found = 0, m, re;
+            re = /!\[([^\]]*)\]\(\s*([^)\s]+)[^)]*\)/g; while ((m = re.exec(line))) { add(m[2], m[1]); found++; }
+            re = /<img[^>]+src\s*=\s*["']?([^"'\s>]+)/gi; while ((m = re.exec(line))) { add(m[1]); found++; }
+            re = /\[CQ:image[^\]]*?url=([^,\]\s]+)/gi; while ((m = re.exec(line))) { add(m[1]); found++; }
+            if (found) return;
+            const lead = /^(.{1,12}?)[:：=｜|]\s*(?=(?:https?:)?\/\/|data:image|[a-z0-9.\-]+\.[a-z]{2,}\/)/i.exec(line); const nm = lead && !/^(?:https?|data|ftp)$/i.test(lead[1].trim()) ? lead[1].replace(/[\s\-–—·.\[\]【】「」()（）]/g, '') : '';
+            const body = lead && nm ? line.slice(lead[0].length) : line;
+            if (/^data:image\//i.test(body.trim())) { add(body.trim(), nm); return; }
+            const parts = body.split(/[\s,，;；、]+/).filter(Boolean);
+            parts.forEach((u, k) => add(u, parts.length === 1 ? nm : ''));
+        });
+        return out.slice(0, 80);
+    }
+    // 下载一张：直接下载 → http 改 https → 不行就走公共图片中转（wsrv.nl，只在直连失败时才用，能绕过防盗链 / 跨域，并且转成本地数据，以后图床挂了也不丢）→ 最后能显示就直接存链接
+    async function robustLoad(url) {
+        if (/^data:image\//i.test(url)) return { data: url };
+        const cands = [url]; if (/^http:\/\//i.test(url)) cands.unshift(url.replace(/^http:/i, 'https:'));
+        let remote = null;
+        for (const u of cands) { try { const r = await loadStickerUrl(u); if (r && !r.remote) return r; if (r && r.remote && !remote) remote = r; } catch (e) { } }
+        for (const u of cands) {
+            try { const r = await loadStickerUrl('https://wsrv.nl/?n=-1&w=360&url=' + encodeURIComponent(u)); if (r && !r.remote) return r; } catch (e) { }
+        }
+        return remote;   // 只能直接显示、没法转成本地数据：保存链接（图床以后失效就会打不开）
+    }
     function askUrls() {
         return new Promise((res) => {
             const m = document.createElement('div'); m.className = 'v85-mask v86-top'; m.style.zIndex = 10000;
-            m.innerHTML = '<div class="v85-sheet"><div class="v85-st">粘贴图片链接，一行一个（不用写描述，会自动识别）</div><textarea style="width:100%;height:110px;box-sizing:border-box;border-radius:10px;border:none;padding:10px;font:inherit;font-size:16px;background:rgba(120,120,128,.14);color:inherit" placeholder="https://…"></textarea><button class="v86-add" data-k="ok">导入</button><button class="v85-cancel" data-k="no">取消</button></div>';
+            m.innerHTML = '<div class="v85-sheet"><div class="v85-st">粘贴图片链接：一行一个，或一整段带链接的文字都行（各种常见格式会自动认；不用写描述，会自动识别）</div><textarea style="width:100%;height:110px;box-sizing:border-box;border-radius:10px;border:none;padding:10px;font:inherit;font-size:16px;background:rgba(120,120,128,.14);color:inherit" placeholder="https://…"></textarea><button class="v86-add" data-k="ok">导入</button><button class="v85-cancel" data-k="no">取消</button></div>';
             m.addEventListener('click', (e) => { const k = (e.target.closest('[data-k]') || {}).dataset; if (e.target === m || (k && k.k === 'no')) { m.remove(); res(null); } else if (k && k.k === 'ok') { const v = m.querySelector('textarea').value; m.remove(); res(v); } });
             document.body.appendChild(m);
         });

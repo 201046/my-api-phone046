@@ -1457,7 +1457,7 @@ async function chatReply(charId, prompt, opts) {
     setTimeout(() => markUserRead(charId, false), 700);
     if (here()) bubbles.push(typingBubble());
     let full = '';
-    const setText = (el, t) => { const b = el.querySelector('.bubble'); if (!b) return; el.classList.remove('typing-ph'); if (window.ChatX) t = ChatX.live(t); const st = stickerOf(t); if (st) { b.className = 'bubble ' + (st.face ? 'sticker-face' : 'sticker-img'); b.innerHTML = st.face ? escapeHtml(st.face) : '<img src="' + st.data + '">'; } else b.innerHTML = escapeHtml(t).replace(/\n/g, '<br>'); };
+    const setText = (el, t) => { const b = el.querySelector('.bubble'); if (!b) return; el.classList.remove('typing-ph'); if (window.ChatX) t = ChatX.live(t); const st = stickerOf(t); if (st) { b.className = 'bubble ' + (st.face ? 'sticker-face' : 'sticker-img'); b.innerHTML = st.face ? escapeHtml(st.face) : '<img src="' + st.data + '" referrerpolicy="no-referrer">'; } else b.innerHTML = escapeHtml(t).replace(/\n/g, '<br>'); };
     let needRender = false;
     const histMsg = (seg) => {
         const mn = window.XMoney && XMoney.parse(seg); // TA 主动发转账 / 红包（v4.0）
@@ -5638,7 +5638,7 @@ function stickerOf(seg) {
     if (!hit) { const imgs = all.filter(x => !x.builtin && x.data), pool = imgs.length ? imgs : all; let h = 0; for (let i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) % 9973; hit = pool[h % pool.length] || null; }
     return hit;
 }
-function stickerBubbleHtml(st) { return st.face ? '<div class="bubble sticker-face">' + escapeHtml(st.face) + '</div>' : '<div class="bubble sticker-img"><img src="' + st.data + '"></div>'; }
+function stickerBubbleHtml(st) { return st.face ? '<div class="bubble sticker-face">' + escapeHtml(st.face) + '</div>' : '<div class="bubble sticker-img"><img src="' + st.data + '" referrerpolicy="no-referrer"></div>'; }
 function stickerHint() {
     const names = getStickers().slice(0, 40).map(x => x.name); if (!names.length) return '';
     return '\n【表情包库】我们共用这些表情包：' + names.join('、') + '。想发表情包时，单独一行写 [表情:名字]（只能用上面的名字，偶尔用一下，别滥用）。我发的表情包会显示成 [表情包:名字]，请按名字理解它的意思。';
@@ -5658,7 +5658,7 @@ let stickerManage = false;
 function openStickerPanel() { closeAttachPanel(); stickerManage = false; renderStickerPanel(); $('stickerModal').classList.remove('hidden'); }
 function renderStickerPanel() {
     const all = getStickers();
-    $('stickerGrid').innerHTML = all.map(st => '<div class="stk" data-sid="' + escapeHtml(st.id) + '">' + (st.face ? '<span class="stk-face">' + escapeHtml(st.face) + '</span>' : '<img src="' + st.data + '">') + '<i>' + escapeHtml(st.name) + '</i>' + (stickerManage && !st.builtin ? '<b class="stk-x">×</b>' : '') + '</div>').join('');
+    $('stickerGrid').innerHTML = all.map(st => '<div class="stk" data-sid="' + escapeHtml(st.id) + '">' + (st.face ? '<span class="stk-face">' + escapeHtml(st.face) + '</span>' : '<img src="' + st.data + '" referrerpolicy="no-referrer">') + '<i>' + escapeHtml(st.name) + '</i>' + (stickerManage && !st.builtin ? '<b class="stk-x">×</b>' : '') + '</div>').join('');
     $('stkManageBtn').textContent = stickerManage ? '完成' : '管理';
 }
 on('stkManageBtn', 'click', () => { stickerManage = !stickerManage; renderStickerPanel(); });
@@ -5685,11 +5685,11 @@ function parseStickerLines(text) {
 }
 function loadStickerUrl(url) { // 尽量转成本地数据（以后链接失效也不会没），拿不到（跨域限制）就直接保存链接。每一步都有超时，一张图再慢也不会卡住整个队列
     const withTimeout = (p, ms, fb) => new Promise(res => { let done = false; const t = setTimeout(() => { if (!done) { done = true; res(fb); } }, ms); p.then(v => { if (!done) { done = true; clearTimeout(t); res(v); } }, () => { if (!done) { done = true; clearTimeout(t); res(fb); } }); });
-    const viaImg = (src) => withTimeout(new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; }), 10000, null);
+    const viaImg = (src) => withTimeout(new Promise(r => { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => r(im); im.onerror = () => r(null); im.src = src; }), 10000, null);   // v86：不带 Referer——imgdb 这类图床会拦「别的网站」盗链，带着小手机的网址去请求就打不开
     const fetched = withTimeout((async () => {
         const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
         try {
-            const res = await fetch(url, { mode: 'cors', signal: ctl.signal }); if (!res.ok) return null;
+            const res = await fetch(url, { mode: 'cors', signal: ctl.signal, referrerPolicy: 'no-referrer' }); if (!res.ok) return null;
             const blob = await res.blob(); if (!/^image\//i.test(blob.type) || blob.size > 12 * 1024 * 1024) return null;
             if (/gif/i.test(blob.type) && blob.size < 650000) { const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(blob); }); return raw ? { data: raw } : null; }
             const ou = URL.createObjectURL(blob);   // 用临时地址解码，不把整张大图转成 base64（大图转 base64 是 iOS 上卡顿的主因）
