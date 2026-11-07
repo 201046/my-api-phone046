@@ -223,17 +223,35 @@
             document.body.appendChild(m);
         });
     }
+    // ===== TA 换头像：同步到所有地方 / 恢复原头像 =====
+    function avRows(cid) {
+        const c = getChar(cid); if (!c) return '';
+        let h = '';
+        if (c.chatAv && c.chatAv !== c.avatarData) h += '<div class="cell-item" data-v86av="sync" style="cursor:pointer"><span>TA 换的头像只在聊天里生效 · 同步到所有地方</span><span class="cell-arrow">同步 ›</span></div>';
+        if (c.avBak) h += '<div class="cell-item" data-v86av="restore" style="cursor:pointer"><span>恢复 TA 原来的头像（所有地方）</span><span class="cell-arrow">恢复 ›</span></div>';
+        return h;
+    }
+    function avAction(cid, k) {
+        const cs = getChars(), c = cs.find((x) => x.id === cid); if (!c) return;
+        if (k === 'sync' && c.chatAv) { if (!c.avBak) c.avBak = { avatarData: c.avatarData || null, avatar: c.avatar || '' }; c.avatarData = c.chatAv; }
+        else if (k === 'restore' && c.avBak) { if (c.avBak.avatarData) c.avatarData = c.avBak.avatarData; else delete c.avatarData; c.avatar = c.avBak.avatar; delete c.chatAv; delete c.avBak; }
+        else return;
+        if (!saveChars(cs)) return;
+        try { if (typeof refreshChatIdentity === 'function') refreshChatIdentity(); } catch (e) { }
+        try { renderChatList(); } catch (e) { }
+        renderRow(); try { uiAlert(k === 'sync' ? '已同步到所有地方' : '已恢复原头像', 1600); } catch (e) { }
+    }
     // 聊天详情里的入口
     function renderRow() {
         const app = document.getElementById('chatDetailApp'); if (!app || app.classList.contains('hidden')) return;
         const sa = app.querySelector('.scroll-area'); if (!sa) return;
         const cid = (typeof currentChatCharId !== 'undefined' && !(typeof currentGroupId !== 'undefined' && currentGroupId) && currentChatCharId) || null; if (!cid || !getChar(cid)) return;
         let box = document.getElementById('v86Stk');
-        if (!box) { box = document.createElement('div'); box.id = 'v86Stk'; const g = document.getElementById('v85Gender'); sa.insertBefore(box, g ? g.nextSibling : sa.firstChild); box.addEventListener('click', (e) => { if (e.target.closest('[data-v86open]')) openCharStk(box._cid); }); box.addEventListener('change', (e) => { const sel = e.target.closest('select[data-v86f]'); if (!sel) return; try { if (sel.value) store.setItem('cstkf_' + box._cid, sel.value); else store.removeItem('cstkf_' + box._cid); } catch (er) { } }); }
+        if (!box) { box = document.createElement('div'); box.id = 'v86Stk'; const g = document.getElementById('v85Gender'); sa.insertBefore(box, g ? g.nextSibling : sa.firstChild); box.addEventListener('click', (e) => { if (e.target.closest('[data-v86open]')) openCharStk(box._cid); else if (e.target.closest('[data-v86av]')) avAction(box._cid, e.target.closest('[data-v86av]').dataset.v86av); }); box.addEventListener('change', (e) => { const sel = e.target.closest('select[data-v86f]'); if (!sel) return; try { if (sel.value) store.setItem('cstkf_' + box._cid, sel.value); else store.removeItem('cstkf_' + box._cid); } catch (er) { } }); }
         box._cid = cid; const n = charStk(cid).length, cf = cFreq(cid), gl = { off: '不发', low: '偶尔', mid: '适中', high: '经常' }[gFreq()];
         const h = '<div class="cell-group"><div class="cell-item" data-v86open="1" style="cursor:pointer"><span>TA 的专属表情包（上传后 TA 会自己发）</span><span class="cell-arrow">' + (n ? n + ' 个' : '未添加') + ' ›</span></div>'
             + '<div class="cell-item"><span>TA 发表情包的频率</span><select data-v86f="1" style="border:none;background:transparent;color:inherit;font:inherit;text-align:right">'
-            + [['', '跟随默认（' + gl + '）'], ['off', '不发'], ['low', '偶尔'], ['mid', '适中'], ['high', '经常']].map((o) => '<option value="' + o[0] + '"' + (o[0] === cf ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div></div>';
+            + [['', '跟随默认（' + gl + '）'], ['off', '不发'], ['low', '偶尔'], ['mid', '适中'], ['high', '经常']].map((o) => '<option value="' + o[0] + '"' + (o[0] === cf ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' + avRows(cid) + '</div>';
         if (box._h !== h) { box.innerHTML = h; box._h = h; }
     }
     const bootRow = () => { const app = document.getElementById('chatDetailApp'); if (app) { new MutationObserver(renderRow).observe(app, { attributes: true, attributeFilter: ['class'] }); renderRow(); } };

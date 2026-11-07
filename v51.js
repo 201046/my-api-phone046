@@ -74,11 +74,13 @@
 
     function commit(charId, p) {
         var cs = getChars(), c = cs.find(function (x) { return x.id === charId; }); if (!c || !p) return false;
-        c.chatAv = p.img;
+        // v86：TA 换头像 = TA 真的换了头像，所有地方（日常、联系人、朋友圈、查手机……）都跟着变，不再只改聊天里那一处；原来的头像先备份，聊天详情里可以恢复
+        if (!c.avBak) c.avBak = { avatarData: c.avatarData || null, avatar: c.avatar || '' };
+        c.chatAv = p.img; c.avatarData = p.img;
         if (!saveChars(cs)) return false;
-        try { logActivity(charId, 'avatar', '我把你发给我的一张照片' + (p.desc ? '（' + String(p.desc).slice(0, 30) + '）' : '') + '设成了我在我们聊天里的头像'); } catch (e) { }
+        try { logActivity(charId, 'avatar', '我把你发给我的一张照片' + (p.desc ? '（' + String(p.desc).slice(0, 30) + '）' : '') + '设成了我的头像'); } catch (e) { }
         repaint(charId);
-        try { uiAlert((c.remark || c.name) + ' 把你发的照片换成了头像（聊天详情里可以恢复默认）', 2600); } catch (e) { }
+        try { uiAlert((c.remark || c.name) + ' 把你发的照片换成了头像，所有地方都会跟着变（聊天详情里可以恢复原头像）', 2600); } catch (e) { }
         return true;
     }
     function src(d) { try { return typeof avSrc === 'function' ? avSrc(d) : d; } catch (e) { return d; } }
