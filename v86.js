@@ -51,10 +51,11 @@
     const esc = (s) => escapeHtml(String(s == null ? '' : s));
     function injectCss() {
         if (document.getElementById('v86css')) return; const st = document.createElement('style'); st.id = 'v86css';
-        st.textContent = '.v86-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow-y:auto;padding:4px 0 8px;max-height:48vh}'
+        st.textContent = '.v86-top{align-items:flex-start!important;padding-top:calc(env(safe-area-inset-top,0px) + 44px)}.v86-top .v85-sheet{border-radius:18px;width:calc(100% - 24px);max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch}.v86-top input,.v86-top textarea{font-size:16px!important}'
+            + '.v86-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow-y:auto;padding:4px 0 8px;max-height:48vh}'
             + '.v86-it{position:relative;text-align:center;font-size:11px;color:var(--text-sub,#999);cursor:pointer}.v86-it img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px;background:rgba(120,120,128,.1)}'
             + '.v86-it i{display:block;font-style:normal;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-            + '.v86-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px 0 4px;max-height:26vh;overflow-y:auto}.v86-chips button{border:none;border-radius:16px;padding:8px 14px;font-size:15px;background:rgba(120,120,128,.16);color:inherit;cursor:pointer}'
+            + '.v86-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 0 4px}.v86-chips button{border:none;border-radius:16px;padding:8px 14px;font-size:15px;background:rgba(120,120,128,.16);color:inherit;cursor:pointer}'
             + '.v86-empty{padding:26px 8px;text-align:center;font-size:13px;color:var(--text-sub,#999);line-height:1.6}'
             + '.v86-add{margin-top:6px;padding:13px 0;border:none;border-radius:12px;background:#07c160;color:#fff;font-size:16px;cursor:pointer}';
         document.head.appendChild(st);
@@ -73,7 +74,7 @@
     const canSee = () => { try { return visionMode() !== 'off' && !!visionCfg().key; } catch (e) { return false; } };
     function openCharStk(cid) {
         const c = getChar(cid); if (!c) return; injectCss();
-        const mask = document.createElement('div'); mask.className = 'v85-mask'; let status = '', busy = false, qn = null;   // qn：「快速命名」进行中 {ids, i}
+        const mask = document.createElement('div'); mask.className = 'v85-mask v86-top'; let status = '', busy = false, qn = null;   // qn：「快速命名」进行中 {ids, i}
         const close = () => { if (busy && !confirm('还在识别，退出后没识别完的会保留原名字。确定退出？')) return; try { mask.remove(); } catch (e) { } renderRow(); };
         const CHIPS = ['开心', '委屈', '生气', '害羞', '撒娇', '无语', '哭哭', '得意', '疑惑', '晚安', '早安', '比心', '抱抱', '嘲讽', '吃瓜', '震惊', '睡觉', '加油', '谢谢', '拒绝'];
         const untitled = () => charStk(cid).filter((x) => !x.desc && !x.named).map((x) => x.id);
@@ -81,7 +82,7 @@
             const a = charStk(cid), id = qn.ids[qn.i], x = a.find((y) => y.id === id);
             if (!x) { qn.i++; return qn.i >= qn.ids.length ? endQn() : paintQn(); }
             mask.innerHTML = '<div class="v85-sheet"><div class="v85-st">快速命名 ' + (qn.i + 1) + ' / ' + qn.ids.length + '（点一个词就行，TA 靠名字理解这张表情包）</div>'
-                + '<div style="text-align:center"><img src="' + x.data + '" alt="" style="max-width:62%;max-height:26vh;border-radius:12px;background:rgba(120,120,128,.1)"></div>'
+                + '<div style="text-align:center"><img src="' + x.data + '" alt="" style="max-width:50%;max-height:16vh;border-radius:12px;background:rgba(120,120,128,.1)"></div>'
                 + '<div class="v86-chips">' + CHIPS.map((n) => '<button data-act="chip" data-v="' + n + '">' + n + '</button>').join('') + '</div>'
                 + '<div style="display:flex;gap:8px;margin-top:8px"><input class="v86-in" maxlength="10" placeholder="都不像？自己写名字（10字内）" style="flex:1;min-width:0;border:none;border-radius:10px;padding:10px;font:inherit;font-size:15px;background:rgba(120,120,128,.14);color:inherit"><button class="v86-add" style="margin:0;padding:0 16px" data-act="qnok">确定</button></div>'
                 + '<input class="v86-ds" maxlength="60" placeholder="画面描述（可选）：例如 小猫翻白眼，配字“？？？”" value="' + esc(x.desc || '') + '" style="width:100%;box-sizing:border-box;margin-top:8px;border:none;border-radius:10px;padding:10px;font:inherit;font-size:15px;background:rgba(120,120,128,.14);color:inherit">'
@@ -174,8 +175,8 @@
     }
     function askUrls() {
         return new Promise((res) => {
-            const m = document.createElement('div'); m.className = 'v85-mask'; m.style.zIndex = 10000;
-            m.innerHTML = '<div class="v85-sheet"><div class="v85-st">粘贴图片链接，一行一个（不用写描述，会自动识别）</div><textarea style="width:100%;height:150px;box-sizing:border-box;border-radius:10px;border:none;padding:10px;font:inherit;font-size:14px;background:rgba(120,120,128,.14);color:inherit" placeholder="https://…"></textarea><button class="v86-add" data-k="ok">导入</button><button class="v85-cancel" data-k="no">取消</button></div>';
+            const m = document.createElement('div'); m.className = 'v85-mask v86-top'; m.style.zIndex = 10000;
+            m.innerHTML = '<div class="v85-sheet"><div class="v85-st">粘贴图片链接，一行一个（不用写描述，会自动识别）</div><textarea style="width:100%;height:110px;box-sizing:border-box;border-radius:10px;border:none;padding:10px;font:inherit;font-size:16px;background:rgba(120,120,128,.14);color:inherit" placeholder="https://…"></textarea><button class="v86-add" data-k="ok">导入</button><button class="v85-cancel" data-k="no">取消</button></div>';
             m.addEventListener('click', (e) => { const k = (e.target.closest('[data-k]') || {}).dataset; if (e.target === m || (k && k.k === 'no')) { m.remove(); res(null); } else if (k && k.k === 'ok') { const v = m.querySelector('textarea').value; m.remove(); res(v); } });
             document.body.appendChild(m);
         });
