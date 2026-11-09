@@ -431,3 +431,23 @@ html.tkb .drm-dock,html.kb .drm-dock{padding-bottom:10px}
 /* —— v94：我的文字靠右（竖线也换到右边） —— */
 [data-ual="right"] .drm-t.me .drm-tx{text-align:right}
 [data-ual="right"]:not([data-uframe]):not([data-frame="line"]):not([data-frame="soft"]) .drm-t.me .drm-tx,[data-ual="right"][data-uframe="bar"] .drm-t.me .drm-tx{border-left:none;border-right:var(--ufw,1px) solid var(--s-ac);padding:2px 12px 2px 0}
+
+/* —— v95：文字排版整齐 + 对话框跟着字数走 ——
+   1) 正文默认两端对齐：每一行的左右边都齐，不再一行长一行短；中文按「标点不开头」规则断行，英文/长网址不会把版面撑破。
+   2) 「我」的框、带框的 TA 回复：宽度由文字多少决定（一个字就是一个小气泡，长句子最宽到 86%），不再是固定的整行宽。 */
+.drm-tx{line-break:strict;word-break:normal;overflow-wrap:anywhere;text-wrap:wrap;text-justify:inter-character;font-kerning:normal}
+[data-align="justify"] .drm-tx{text-align:justify;text-align-last:left}
+.drm-tx p{text-align:inherit}
+.dq,.th,em.ac{-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.dq{font-weight:inherit}
+[data-indent="1"] .drm-t.ai .drm-tx p{text-indent:2em}
+
+.drm-read .drm-t.me{width:fit-content;min-width:3.4em;max-width:calc(100% - var(--uml,14%));margin-left:auto!important;margin-right:0}
+[data-me="left"] .drm-read .drm-t.me{margin-left:0!important;margin-right:auto}
+[data-skin="film"] .drm-read .drm-t.me{width:auto;max-width:100%;margin-left:0!important;margin-right:0}
+[data-frame="line"] .drm-read .drm-t.ai,[data-frame="soft"] .drm-read .drm-t.ai{width:fit-content;min-width:min(100%,8em);max-width:100%}
+[data-uframe="bubble"] .drm-read .drm-t.me .drm-tx{max-width:100%}
+[data-uframe="bubble"] .drm-read .drm-t.me .drm-tx p{text-indent:0}
+/* 气泡：小尾巴 + 轻轻的阴影，短句更像聊天 */
+[data-uframe="bubble"] .drm-t.me .drm-tx{box-shadow:0 1px 0 color-mix(in srgb,var(--s-ac) 28%,transparent);overflow-wrap:anywhere}
+.drm-t.me .drm-tx{text-wrap:pretty}

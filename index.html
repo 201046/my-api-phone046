@@ -28,73 +28,166 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     /* 加载期间：整个小手机内容先藏起来，只显示一块干净的底色 + 小圆点，绝不会露出还没渲染好的占位页面 */
     html:not(.app-ready) .phone>*{visibility:hidden}
     html:not(.app-ready) .phone>#bootSplash,html:not(.app-ready) .phone>#bootCover{visibility:visible}
-    #bootCover{position:absolute;inset:0;z-index:99990;background:var(--bg-color,#f7f2f4);display:flex;align-items:center;justify-content:center;transition:opacity .35s ease}
-    #bootCover i{width:9px;height:9px;border-radius:50%;background:var(--theme-color,#e8a0b8);margin:0 5px;opacity:.25;animation:bcDot 1s infinite ease-in-out}
-    #bootCover i:nth-child(2){animation-delay:.15s}#bootCover i:nth-child(3){animation-delay:.3s}
-    @keyframes bcDot{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1.15)}}
+    /* —— 登录加载动画「软糯小手机」：猫耳小手机在云上弹跳眨眼，花边丝带随加载进度一颗一颗点亮，完成时啵地撒星星 —— */
+    #bootCover{position:absolute;inset:0;z-index:99990;overflow:hidden;display:flex;align-items:center;justify-content:center;
+      background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--theme-color,#e8a0b8) 17%,var(--bg-color,#f7f2f4)),var(--bg-color,#f7f2f4) 72%);
+      transition:opacity .5s ease .55s,visibility 0s linear 1.05s}
     html.app-ready #bootCover{opacity:0;pointer-events:none;visibility:hidden}
+    #bootCover .bc-sym,#bootCover .bc-sky i,#bootCover .bc-orb i,#bootCover .bc-burst i,#bootCover .bc-b{font-style:normal;font-family:system-ui,-apple-system,"Apple Symbols","Noto Sans Symbols","Segoe UI Symbol",sans-serif}
+    #bootCover .bc-sky{position:absolute;inset:0;pointer-events:none}
+    #bootCover .bc-sky i{position:absolute;left:var(--x);top:var(--y);font-size:calc(13px*var(--s,1));color:var(--theme-color,#e8a0b8);opacity:.12;animation:bcTw var(--d,3s) ease-in-out infinite;animation-delay:var(--dl,0s)}
+    @keyframes bcTw{0%,100%{opacity:.12;transform:translateY(0) scale(.85) rotate(0)}50%{opacity:.75;transform:translateY(-9px) scale(1.12) rotate(18deg)}}
+    #bootCover .bc-st{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:-6%}
+    #bootCover .bc-wrap{position:relative;width:200px;height:176px;display:grid;place-items:center}
+    #bootCover .bc-ph{position:relative;z-index:2;width:98px;line-height:0;transform-origin:50% 100%;animation:bcBob 1.9s cubic-bezier(.45,0,.55,1) infinite}
+    #bootCover .bc-ph svg{width:100%;height:auto;overflow:visible;filter:drop-shadow(0 6px 10px color-mix(in srgb,var(--theme-color,#e8a0b8) 34%,transparent))}
+    @keyframes bcBob{0%,100%{transform:translateY(0) scale(1.05,.95)}50%{transform:translateY(-15px) scale(.97,1.03)}}
+    #bootCover .bc-sh{width:64px;height:9px;border-radius:50%;margin-top:6px;background:color-mix(in srgb,var(--theme-color,#e8a0b8) 38%,rgba(90,60,75,.2));filter:blur(1.5px);animation:bcSh 1.9s cubic-bezier(.45,0,.55,1) infinite}
+    @keyframes bcSh{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(.6);opacity:.35}}
+    #bootCover .bc-bd{fill:color-mix(in srgb,var(--theme-color,#e8a0b8) 52%,#fff);stroke:color-mix(in srgb,var(--theme-color,#e8a0b8) 55%,#5b3a49);stroke-width:3.2;stroke-linejoin:round}
+    #bootCover .bc-eye{transform-box:fill-box;transform-origin:50% 50%;animation:bcBlink 3.4s infinite}
+    @keyframes bcBlink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}}
+    #bootCover .bc-ht{transform-box:fill-box;transform-origin:50% 60%;animation:bcBeat 1.1s ease-in-out infinite}
+    @keyframes bcBeat{0%,100%{transform:scale(1)}35%{transform:scale(1.2)}60%{transform:scale(.96)}}
+    #bootCover .bc-m2{display:none}
+    #bootCover.ok .bc-m1{display:none}#bootCover.ok .bc-m2{display:block}
+    #bootCover .bc-orb{position:absolute;left:50%;top:50%;width:176px;height:176px;margin:-88px 0 0 -88px;animation:bcSpin 8s linear infinite}
+    #bootCover .bc-orb i{position:absolute;left:50%;top:50%;font-size:15px;color:var(--theme-color,#e8a0b8);margin:-8px 0 0 -8px;transform:rotate(var(--a)) translateY(-86px);opacity:.85;animation:bcTw2 1.6s ease-in-out infinite;animation-delay:var(--dl,0s)}
+    @keyframes bcSpin{to{transform:rotate(360deg)}}
+    @keyframes bcTw2{0%,100%{opacity:.3}50%{opacity:1}}
+    #bootCover .bc-burst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:3}
+    #bootCover .bc-burst i{position:absolute;left:-8px;top:-8px;font-size:17px;color:var(--theme-color,#e8a0b8);opacity:0}
+    #bootCover.ok .bc-burst i{animation:bcBurst .9s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--k)*.025s)}
+    @keyframes bcBurst{0%{opacity:0;transform:rotate(var(--a)) translateY(-30px) scale(.3)}25%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-104px) scale(1.15)}}
+    #bootCover.ok .bc-ph{animation:bcYay .75s cubic-bezier(.3,1.5,.5,1) 1,bcBob 1.9s cubic-bezier(.45,0,.55,1) .75s infinite}
+    @keyframes bcYay{0%{transform:translateY(0) scale(1.12,.86)}40%{transform:translateY(-38px) scale(.92,1.1) rotate(-7deg)}72%{transform:translateY(0) scale(1.08,.9) rotate(3deg)}100%{transform:translateY(0) scale(1.05,.95)}}
+    #bootCover .bc-rb{display:flex;align-items:center;justify-content:center;margin-top:20px;font-size:17px;line-height:1;color:var(--theme-color,#e8a0b8)}
+    #bootCover .bc-b{display:inline-block;width:1.08em;text-align:center;opacity:.2;transform:scale(.78);animation:bcSweep 1.7s ease-in-out infinite;animation-delay:calc(var(--k)*.08s);transition:transform .4s cubic-bezier(.3,1.8,.5,1)}
+    #bootCover .bc-b.h{font-size:1.4em;width:1.2em}
+    #bootCover .bc-b.on{opacity:1;transform:scale(1);animation:none}
+    #bootCover .bc-b.h.on{animation:bcBeat 1.1s ease-in-out infinite}
+    @keyframes bcSweep{0%,100%{opacity:.18}45%{opacity:.5}}
+    #bootCover .bc-tx{margin-top:13px;min-height:1.5em;font-size:13px;letter-spacing:.22em;text-indent:.22em;color:var(--text-sub,#9a8590);white-space:nowrap}
+    #bootCover .bc-tx u{display:inline-block;text-decoration:none;width:.35em;height:.35em;border-radius:50%;margin:0 .12em;background:var(--theme-color,#e8a0b8);vertical-align:middle;opacity:.25;animation:bcDot 1s infinite ease-in-out}
+    #bootCover .bc-tx u:nth-of-type(2){animation-delay:.15s}#bootCover .bc-tx u:nth-of-type(3){animation-delay:.3s}
+    #bootCover.ok .bc-tx u{display:none}
+    @keyframes bcDot{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1.2)}}
+    #bootCover .bc-wrap{height:92px;width:240px}
+    #bootCover .bc-km{position:relative;z-index:2;font-family:system-ui,-apple-system,"PingFang SC","Apple Symbols","Noto Sans Symbols","Segoe UI Symbol",sans-serif;font-size:31px;line-height:1.2;white-space:nowrap;letter-spacing:.02em;color:color-mix(in srgb,var(--theme-color,#e8a0b8) 62%,#5b3a49);animation:bcHop 1.5s cubic-bezier(.45,0,.55,1) infinite}
+    #bootCover .bc-km.pop{animation:bcPop .5s cubic-bezier(.3,1.7,.5,1) 1,bcHop 1.5s cubic-bezier(.45,0,.55,1) .5s infinite}
+    @keyframes bcHop{0%,100%{transform:translateY(0) scale(1.03,.97)}50%{transform:translateY(-9px) scale(.98,1.02)}}
+    @keyframes bcPop{0%{transform:scale(.4) rotate(-8deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+    #bootCover.ok .bc-km{font-size:34px}
+    #bootCover .bc-wm{margin-top:4px;text-align:center}
+    #bootCover .bc-wm svg{width:236px;height:auto;display:block;margin:0 auto;overflow:visible}
+    #bootCover .bc-wt{font-family:"Snell Roundhand","SnellRoundhand","Apple Chancery","Lucida Handwriting","Segoe Script","Brush Script MT","Savoye LET",cursive;font-style:italic;font-size:62px;fill:var(--theme-color,#e8a0b8);fill-opacity:0;stroke:var(--theme-color,#e8a0b8);stroke-width:1.1;stroke-linejoin:round;stroke-dasharray:520;stroke-dashoffset:520;animation:bcWrite 2.6s ease-in-out .2s forwards,bcFill .9s ease 2.2s forwards}
+    @keyframes bcWrite{to{stroke-dashoffset:0}}
+    @keyframes bcFill{to{fill-opacity:1;stroke-width:.4}}
+    #bootCover .bc-ws{margin-top:-2px;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:12px;letter-spacing:.32em;text-indent:.32em;color:var(--text-sub,#9a8590);opacity:0;animation:bcFill2 .8s ease 2.4s forwards}
+    @keyframes bcFill2{to{opacity:.85}}
+    #bootCover .bc-st{margin-top:-9%}
+    #bootCover .bc-rb{margin-top:18px}
+    /* v96b：重新排版 —— 主角 Rinrin 居中，丝带进度，颜文字缩成一行小状态 */
+    #bootCover .bc-st{margin-top:-5%}
+    #bootCover .bc-wm{position:relative;text-align:center;padding:0 8px}
+    #bootCover .bc-wm svg{width:230px}
+    #bootCover .bc-ws{margin-top:0;font-size:12px;letter-spacing:.3em;text-indent:.3em}
+    #bootCover .bc-sp{position:absolute;font-style:normal;color:var(--theme-color,#e8a0b8);animation:bcTw 2.6s ease-in-out infinite;font-family:system-ui,-apple-system,"Apple Symbols","Noto Sans Symbols",sans-serif}
+    #bootCover .bc-sp.a{right:16px;top:2px;font-size:17px}
+    #bootCover .bc-sp.b{left:22px;top:30px;font-size:12px;animation-delay:.8s}
+    #bootCover .bc-sp.c{right:-4px;top:12px;font-size:11px;animation-delay:1.5s}
+    #bootCover .bc-burst{top:40px}
+    #bootCover .bc-rb{margin-top:26px;font-size:15px}
+    #bootCover .bc-stat{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;min-height:1.6em}
+    #bootCover .bc-km{font-size:17px;line-height:1;animation:none;color:color-mix(in srgb,var(--theme-color,#e8a0b8) 60%,#5b3a49)}
+    #bootCover .bc-km.pop{animation:bcPop .45s cubic-bezier(.3,1.7,.5,1) 1}
+    #bootCover.ok .bc-km{font-size:17px}
+    #bootCover .bc-stat u{margin:0 -2px 0 0}
+    /* v97b：Rinrin 逐字弹出 + 闪星；状态文字缩小 */
+    #bootCover .bc-wt2{display:flex;justify-content:center;font-family:"Snell Roundhand","SnellRoundhand","Apple Chancery","Lucida Handwriting","Segoe Script","Brush Script MT","Savoye LET",cursive;font-style:italic;font-size:60px;line-height:1.15;color:var(--theme-color,#e8a0b8);text-shadow:0 3px 14px color-mix(in srgb,var(--theme-color,#e8a0b8) 35%,transparent)}
+    #bootCover .bc-wt2 span{position:relative;display:inline-block;opacity:0;animation:bcLand .75s cubic-bezier(.3,1.7,.5,1) both,bcWave 2.8s ease-in-out infinite;animation-delay:calc(.25s + var(--i)*.14s),calc(1.5s + var(--i)*.13s)}
+    #bootCover .bc-wt2 span::after{content:"✦";position:absolute;right:-.08em;top:.02em;font-size:.26em;font-style:normal;font-family:system-ui,-apple-system,"Apple Symbols",sans-serif;opacity:0;transform:scale(0);animation:bcGlint .8s ease-out both;animation-delay:calc(.55s + var(--i)*.14s)}
+    @keyframes bcLand{0%{opacity:0;transform:translateY(26px) scale(.3) rotate(-14deg)}60%{opacity:1}100%{opacity:1;transform:none}}
+    @keyframes bcWave{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+    @keyframes bcGlint{0%{opacity:0;transform:scale(0) rotate(0)}40%{opacity:1;transform:scale(1.5) rotate(60deg)}100%{opacity:0;transform:scale(.4) rotate(140deg)}}
+    #bootCover .bc-ws{animation-delay:1.3s}
+    #bootCover .bc-stat{gap:7px;margin-top:14px}
+    #bootCover .bc-stat #bcTx{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:11.5px;letter-spacing:.1em;text-indent:0;opacity:.8}
+    #bootCover .bc-km{font-size:15px}
+    @media (prefers-reduced-motion:reduce){#bootCover *{animation-duration:.01s!important;animation-iteration-count:1!important}#bootCover .bc-b{opacity:.5}#bootCover .bc-b.on{opacity:1}#bootCover .bc-wt2 span{opacity:1}#bootCover .bc-ws{opacity:.85}}
     </style>
 
-    <link rel="stylesheet" href="style.css?v=20261109v94">
-    <link rel="stylesheet" href="homeland.css?v=20261109v94">
-    <link rel="stylesheet" href="forum-x.css?v=20261109v94">
-    <link rel="stylesheet" href="splash.css?v=20261109v94">
-    <link rel="stylesheet" href="match.css?v=20261109v94">
-    <link rel="stylesheet" href="apps-extra.css?v=20261109v94">
-    <link rel="stylesheet" href="flight.css?v=20261109v94">
-    <link rel="stylesheet" href="v28.css?v=20261109v94">
-    <link rel="stylesheet" href="v29.css?v=20261109v94">
-    <link rel="stylesheet" href="v32.css?v=20261109v94">
-    <link rel="stylesheet" href="v35.css?v=20261109v94">
-    <link rel="stylesheet" href="v37.css?v=20261109v94">
-    <link rel="stylesheet" href="v38.css?v=20261109v94">
-    <link rel="stylesheet" href="v39.css?v=20261109v94">
-    <link rel="stylesheet" href="v41.css?v=20261109v94">
-    <link rel="stylesheet" href="v42.css?v=20261109v94">
-    <link rel="stylesheet" href="v43.css?v=20261109v94">
-    <link rel="stylesheet" href="v44.css?v=20261109v94">
-    <link rel="stylesheet" href="together.css?v=20261109v94">
-    <link rel="stylesheet" href="board.css?v=20261109v94">
-    <link rel="stylesheet" href="cwidget.css?v=20261109v94">
-    <link rel="stylesheet" href="settings-nav.css?v=20261109v94">
-    <link rel="stylesheet" href="tools.css?v=20261109v94">
-    <link rel="stylesheet" href="tarot.css?v=20261109v94">
-    <link rel="stylesheet" href="v45.css?v=20261109v94">
-    <link rel="stylesheet" href="takeover.css?v=20261109v94">
-    <link rel="stylesheet" href="chat-imsg.css?v=20261109v94">
-    <link rel="stylesheet" href="memory-plus.css?v=20261109v94">
-    <link rel="stylesheet" href="v46.css?v=20261109v94">
-    <link rel="stylesheet" href="theme-nav.css?v=20261109v94">
-    <link rel="stylesheet" href="v47.css?v=20261109v94">
-    <link rel="stylesheet" href="v48.css?v=20261109v94">
-    <link rel="stylesheet" href="v50.css?v=20261109v94">
-    <link rel="stylesheet" href="v51.css?v=20261109v94">
-    <link rel="stylesheet" href="v52.css?v=20261109v94">
-    <link rel="stylesheet" href="v53.css?v=20261109v94">
-    <link rel="stylesheet" href="v54.css?v=20261109v94">
-    <link rel="stylesheet" href="v85.css?v=20261109v94">
-    <link rel="stylesheet" href="drama.css?v=20261109v94">
+    <link rel="stylesheet" href="style.css?v=20261109v98">
+    <link rel="stylesheet" href="homeland.css?v=20261109v98">
+    <link rel="stylesheet" href="forum-x.css?v=20261109v98">
+    <link rel="stylesheet" href="splash.css?v=20261109v98">
+    <link rel="stylesheet" href="match.css?v=20261109v98">
+    <link rel="stylesheet" href="apps-extra.css?v=20261109v98">
+    <link rel="stylesheet" href="flight.css?v=20261109v98">
+    <link rel="stylesheet" href="v28.css?v=20261109v98">
+    <link rel="stylesheet" href="v29.css?v=20261109v98">
+    <link rel="stylesheet" href="v32.css?v=20261109v98">
+    <link rel="stylesheet" href="v35.css?v=20261109v98">
+    <link rel="stylesheet" href="v37.css?v=20261109v98">
+    <link rel="stylesheet" href="v38.css?v=20261109v98">
+    <link rel="stylesheet" href="v39.css?v=20261109v98">
+    <link rel="stylesheet" href="v41.css?v=20261109v98">
+    <link rel="stylesheet" href="v42.css?v=20261109v98">
+    <link rel="stylesheet" href="v43.css?v=20261109v98">
+    <link rel="stylesheet" href="v44.css?v=20261109v98">
+    <link rel="stylesheet" href="together.css?v=20261109v98">
+    <link rel="stylesheet" href="board.css?v=20261109v98">
+    <link rel="stylesheet" href="cwidget.css?v=20261109v98">
+    <link rel="stylesheet" href="settings-nav.css?v=20261109v98">
+    <link rel="stylesheet" href="tools.css?v=20261109v98">
+    <link rel="stylesheet" href="tarot.css?v=20261109v98">
+    <link rel="stylesheet" href="v45.css?v=20261109v98">
+    <link rel="stylesheet" href="takeover.css?v=20261109v98">
+    <link rel="stylesheet" href="chat-imsg.css?v=20261109v98">
+    <link rel="stylesheet" href="memory-plus.css?v=20261109v98">
+    <link rel="stylesheet" href="v46.css?v=20261109v98">
+    <link rel="stylesheet" href="theme-nav.css?v=20261109v98">
+    <link rel="stylesheet" href="v47.css?v=20261109v98">
+    <link rel="stylesheet" href="v48.css?v=20261109v98">
+    <link rel="stylesheet" href="v50.css?v=20261109v98">
+    <link rel="stylesheet" href="v51.css?v=20261109v98">
+    <link rel="stylesheet" href="v52.css?v=20261109v98">
+    <link rel="stylesheet" href="v53.css?v=20261109v98">
+    <link rel="stylesheet" href="v54.css?v=20261109v98">
+    <link rel="stylesheet" href="v85.css?v=20261109v98">
+    <link rel="stylesheet" href="drama.css?v=20261109v98">
     <script>
     /* 启动加载器（第 1 步）：页面一打开就并行下载全部脚本。每个文件单独设超时、失败自动重试 3 次（间隔 0.4/0.8/1.6 秒），
        手机网络刚唤醒、偶尔抖一下时，不会再因为某一个文件失败就让整个页面半途而废。执行顺序由页面底部的加载器保证。 */
     (function(){
-      var B='20261109v94',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','drama.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js'],jobs={};
+      var B='20261109v98',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','drama.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js'],jobs={};
       function get(f,n){n=n||0;
         return new Promise(function(res,rej){
           var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('timeout'))},30000);   // 只管「迟迟没有响应」；响应一到就撤掉计时，慢网络下载大文件不会被误杀
           fetch(f+'?v='+B+(n?'&r='+n:''),{credentials:'same-origin',signal:ctl?ctl.signal:undefined}).then(function(r){clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}).then(function(t){if(!t)throw new Error('empty');res(t)},function(e){clearTimeout(to);rej(e)});
         }).catch(function(e){if(n>=3)throw e;return new Promise(function(r){setTimeout(r,400*Math.pow(2,n))}).then(function(){return get(f,n+1)});});
       }
-      files.forEach(function(f){var p=get(f);p.catch(function(){});jobs[f]=p;});
+      files.forEach(function(f){var p=get(f);p.catch(function(){});jobs[f]=p;var d=function(){window.__bcDl=(window.__bcDl||0)+1;try{window.__bcTick&&window.__bcTick();}catch(e){}};p.then(d,d);});
       window.__xsjBoot={B:B,files:files,jobs:jobs};
     })();
     </script>
-    <script src="v29.js?v=20261109v94" defer></script>
+    <script src="v29.js?v=20261109v98" defer></script>
 </head>
 <body>
     <div class="phone">
-        <div id="bootCover" aria-hidden="true"><i></i><i></i><i></i></div>
-        <script src="splash.js?v=20261109v94"></script>
+        <div id="bootCover" aria-hidden="true"><div class="bc-sky"><i style="--x:12%;--y:16%;--d:3.4s;--s:1.1;--dl:0s">✧</i><i style="--x:80%;--y:12%;--d:2.9s;--s:0.9;--dl:0.6s">⋆</i><i style="--x:22%;--y:70%;--d:3.8s;--s:1.2;--dl:1.1s">♡</i><i style="--x:84%;--y:64%;--d:3.1s;--s:1;--dl:0.3s">˚</i><i style="--x:8%;--y:42%;--d:4.2s;--s:0.8;--dl:1.6s">☆</i><i style="--x:90%;--y:38%;--d:3.6s;--s:1.15;--dl:0.9s">✦</i></div><div class="bc-st"><div class="bc-wm"><i class="bc-sp a">✦</i><i class="bc-sp b">✧</i><i class="bc-sp c">♡</i><div class="bc-burst"><i style="--a:0deg;--k:0">✧</i><i style="--a:45deg;--k:1">♡</i><i style="--a:90deg;--k:2">⋆</i><i style="--a:135deg;--k:3">✦</i><i style="--a:180deg;--k:4">✧</i><i style="--a:225deg;--k:5">♡</i><i style="--a:270deg;--k:6">⋆</i><i style="--a:315deg;--k:7">✦</i></div><div class="bc-wt2" aria-label="Rinrin"><span style="--i:0">R</span><span style="--i:1">i</span><span style="--i:2">n</span><span style="--i:3">r</span><span style="--i:4">i</span><span style="--i:5">n</span></div><div class="bc-ws">my little phone</div></div><div class="bc-rb"><span class="bc-b" style="--k:0">⊹</span><span class="bc-b" style="--k:1">˚</span><span class="bc-b" style="--k:2">‿</span><span class="bc-b" style="--k:3">︵</span><span class="bc-b" style="--k:4">‿</span><span class="bc-b" style="--k:5">୨</span><span class="bc-b h" style="--k:6">♡</span><span class="bc-b" style="--k:7">୧</span><span class="bc-b" style="--k:8">‿</span><span class="bc-b" style="--k:9">︵</span><span class="bc-b" style="--k:10">‿</span><span class="bc-b" style="--k:11">˚</span><span class="bc-b" style="--k:12">⊹</span></div><div class="bc-tx bc-stat"><span class="bc-km" id="bcKm">(｡-ω-)zzZ</span><span id="bcTx">waking up</span><u></u><u></u><u></u></div></div></div></div>
+        <script>(function(){var c=document.getElementById("bootCover");if(!c)return;var B=c.querySelectorAll(".bc-b"),T=document.getElementById("bcTx"),cur=0,done=0,tw=0,
+        L=[[0,"waking up"],[.2,"polishing the stars"],[.5,"making your cozy nest"],[.8,"almost there"]];
+        var KM=document.getElementById("bcKm"),F=[[0,"(｡-ω-)zzZ"],[.18,"(๑•́ω•̀๑)"],[.45,"ฅ(•ㅅ•❀)ฅ"],[.75,"(๑˃ᴗ˂)ﻭ"]],fk="";
+        function face(p){var f=F[0][1],i;for(i=0;i<F.length;i++)if(p>=F[i][0])f=F[i][1];if(p>=1)f="(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧";if(KM&&f!==fk){fk=f;KM.textContent=f;KM.classList.remove("pop");void KM.offsetWidth;KM.classList.add("pop");}}
+        function set(p){try{if(done)return;p=Math.max(cur,Math.min(1,p));cur=p;var n=Math.round(p*B.length),i;for(i=0;i<B.length;i++)if(i<n)B[i].classList.add("on");var w=L[0][1];for(i=0;i<L.length;i++)if(p>=L[i][0])w=L[i][1];if(T&&T.textContent!==w)T.textContent=w;face(p);
+        if(p>=1){done=1;c.classList.add("ok");if(T)T.textContent="welcome home";}}catch(e){}}
+        window.__bcSet=set;
+        window.__bcTick=function(){var X=window.__xsjBoot,N=X&&X.files?X.files.length:1;set(.55*Math.min(1,(window.__bcDl||0)/N)+.4*Math.min(1,(window.__bcEx||0)/N));};
+        /* 网络慢、第一个文件迟迟不来时，丝带也先自己慢慢走几颗，别让人以为卡住了 */
+        tw=setInterval(function(){if(done||cur>=.16){clearInterval(tw);return;}set(cur+.025);},450);
+        window.__bcTick();})();</script>
+        <script src="splash.js?v=20261109v98"></script>
         <!-- 锁屏 -->
         <div id="lockScreen" class="lock-screen">
             <div class="lock-top">
@@ -1294,7 +1387,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
         </div>
         <div id="uiToast" class="ui-toast"></div>
     </div>
-    <script src="lineicons.js?v=20261109v94"></script>
+    <script src="lineicons.js?v=20261109v98"></script>
     <script src="store.js?v=1.2"></script>
     <script>
 /* 「文字描述照片」内嵌一份（和 photo-send.js 完全相同）：以前它只靠单独下载的 photo-send.js，那个文件一旦在手机上没下载成功，
@@ -1355,9 +1448,10 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
             try{ if(window.updateTime) window.updateTime(); }catch(e){}
             try{ if(window.updateLockWidgets) window.updateLockWidgets(); }catch(e){}
             try{ if(window.renderHome) window.renderHome(); }catch(e){}   // 后面才加载的应用（地图/广场/回忆…）在这里补进桌面
+            try{ if(window.__bcSet) window.__bcSet(1); }catch(e){}
             waitFonts().then(function(){ requestAnimationFrame(function(){ requestAnimationFrame(function(){
                 r.classList.add('app-ready');
-                setTimeout(function(){ var c=document.getElementById('bootCover'); if(c) c.remove(); },600);
+                setTimeout(function(){ var c=document.getElementById('bootCover'); if(c) c.remove(); },1500);
             }); }); });
         }
         /* 样式表体检：更新后第一次打开、网络又慢时，个别 .css 会下载失败（或被换成旧版），页面就变成没排版的「裸页面」。
@@ -1397,14 +1491,15 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
         (window.storeReady||Promise.resolve()).then(async function(){
             for(var i=0;i<X.files.length;i++){
                 var f=X.files[i], code;
-                try{ code=await X.jobs[f]; }catch(e){ failed.push(f); continue; }
+                try{ code=await X.jobs[f]; }catch(e){ failed.push(f); window.__bcEx=i+1; continue; }
                 exec(code,f);
+                window.__bcEx=i+1; try{ window.__bcTick&&window.__bcTick(); }catch(e){}
             }
             finish();
         }).catch(function(){ finish(); });
     })();
     </script>
-    <script src="noemoji.js?v=20261109v94"></script>
-    <script src="v45.js?v=20261109v94"></script>
+    <script src="noemoji.js?v=20261109v98"></script>
+    <script src="v45.js?v=20261109v98"></script>
 </body>
 </html>

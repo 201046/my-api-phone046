@@ -73,10 +73,10 @@
 
     /* ================= 默认值与状态 ================= */
     const DEF_CFG = {
-        v: 5, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 100, uframe: 'auto', unm: 'top', ufw: 1, urad: 10, ufo: 55, uink: '', uml: 14, ual: 'left', kbl: 0, ps: 0.75, ls: 0, dqs: 'auto',
+        v: 6, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 100, uframe: 'bubble', unm: 'top', ufw: 1, urad: 10, ufo: 55, uink: '', uml: 14, ual: 'left', kbl: 0, ps: 0.75, ls: 0, dqs: 'auto',
         font: 'inherit', fontCustom: '', size: 15, lh: 1.95, indent: true, drop: false, fade: true,
         bgm: 'solid', bgc: '#ebe8e4', bgc2: '#dcd8d3', bga: 160, bgblur: 0, bgLum: 0.3, dim: 0, dimc: 'dark', sat: 0.5, empty: 'mini', fx: false, fxm: 'scene', fxd: 16, fxs: 1, fxz: 1, fxo: 0.7, fxw: 0, fxc: '', fxsym: '♡ ✧ ⋆ ˚', fxv: 'fall', fdt: 0.32, card: 'chip', ins: 22,
-        ink: '', dq: '', act: '', paper: '', align: 'left', temp: 1, keep: 16, autoSum: true, optSend: false,
+        ink: '', dq: '', act: '', paper: '', align: 'justify', temp: 1, keep: 16, autoSum: true, optSend: false,
         deco: { on: true, pack: 'heart', mode: 'rand', wrap: 'none', head: true, tail: false, brk: true, corner: false, busy: true, pool: [] },
         quick: ['沉默地看着 TA', '点点头', '靠近一点', '先不说话，等 TA 开口', '换个话题']
     };
@@ -92,7 +92,8 @@
         if ((o.v || 0) < 2) { ['font', 'fontCustom', 'size', 'lh', 'indent', 'quick', 'keep', 'temp', 'autoSum', 'optSend'].forEach((k) => { if (o[k] !== undefined) d[k] = o[k]; }); return d; }
         const c = Object.assign(d, o); c.deco = Object.assign({}, DEF_CFG.deco, o.deco || {}); if ((o.v || 0) < 3) c.fx = false; if ((o.v || 0) < 4 && (!o.card || o.card === 'soft')) c.card = 'chip';
         if ((o.v || 0) < 5) { c.pw = (+o.pw || 640) <= 520 ? 78 : 100; if (+c.fw === 1.5) c.fw = 2; c.ufw = Math.max(0.5, +c.fw || 1); c.urad = c.rad; c.ufo = c.fo; c.unm = o.nm === 'none' ? 'none' : 'top'; }
-        c.v = 5; return c;
+        if ((o.v || 0) < 6) { c.align = 'justify'; if (!o.uframe || o.uframe === 'auto') c.uframe = 'bubble'; }
+        c.v = 6; return c;
     })();
     let bgImg = jget(KB, ''), fxImgs = jget(KP, []); if (!Array.isArray(fxImgs)) fxImgs = [];
     let form = Object.assign({}, clone(DEF_FORM), jget(KF, {}));
@@ -366,7 +367,13 @@
         h = h.replace(/\*([^*\n]+)\*/g, '<em class="ac">$1</em>');
         return h;
     }
-    function fmt(raw) { return String(raw == null ? '' : raw).replace(/\r/g, '').split(/\n+/).map((x) => x.trim()).filter(Boolean).map((p, i) => '<p style="--i:' + Math.min(i, 14) + '">' + inline(esc(p)) + '</p>').join(''); }
+    /* 排版清理（只影响显示，不改存档）：多余空格、中文字之间的空格、四个点以上的省略号，统一成整齐的写法 */
+    function tidy(p) {
+        return p.replace(/(?:\.{3,}|。{3,}|…{3,}|·{3,})/g, '……').replace(/(?:—{3,}|-{3,})/g, '——')
+            .replace(/[\u3000\t]+/g, ' ').replace(/ {2,}/g, ' ')
+            .replace(/([\u3400-\u9fff\uff00-\uffef\u3001-\u303f…—])[ ]+(?=[\u3400-\u9fff\uff00-\uffef\u3001-\u303f…—「『“])/g, '$1');
+    }
+    function fmt(raw) { return String(raw == null ? '' : raw).replace(/\r/g, '').split(/\n+/).map((x) => tidy(x.trim())).filter(Boolean).map((p, i) => '<p' + (/^[「『“"]/.test(p) ? ' class="q"' : '') + ' style="--i:' + Math.min(i, 14) + '">' + inline(esc(p)) + '</p>').join(''); }
 
     /* ================= 生成 / 整理 ================= */
     async function gen(kind, extra) {
