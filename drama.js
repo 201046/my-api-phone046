@@ -73,7 +73,7 @@
 
     /* ================= 默认值与状态 ================= */
     const DEF_CFG = {
-        v: 4, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 640, ps: 0.75, ls: 0, dqs: 'auto',
+        v: 5, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 100, uframe: 'auto', unm: 'top', ufw: 1, urad: 10, ufo: 55, uink: '', uml: 14, kbl: 0, ps: 0.75, ls: 0, dqs: 'auto',
         font: 'inherit', fontCustom: '', size: 15, lh: 1.95, indent: true, drop: false, fade: true,
         bgm: 'solid', bgc: '#ebe8e4', bgc2: '#dcd8d3', bga: 160, bgblur: 0, bgLum: 0.3, dim: 0, dimc: 'dark', sat: 0.5, empty: 'mini', fx: false, fxm: 'scene', fxd: 16, fxs: 1, fxz: 1, fxo: 0.7, fxw: 0, fxc: '', fxsym: '♡ ✧ ⋆ ˚', fxv: 'fall', fdt: 0.32, card: 'chip', ins: 22,
         ink: '', dq: '', act: '', paper: '', align: 'left', temp: 1, keep: 16, autoSum: true, optSend: false,
@@ -90,7 +90,9 @@
     let cfg = (function () {
         const o = jget(KC, {}), d = clone(DEF_CFG);
         if ((o.v || 0) < 2) { ['font', 'fontCustom', 'size', 'lh', 'indent', 'quick', 'keep', 'temp', 'autoSum', 'optSend'].forEach((k) => { if (o[k] !== undefined) d[k] = o[k]; }); return d; }
-        const c = Object.assign(d, o); c.deco = Object.assign({}, DEF_CFG.deco, o.deco || {}); if ((o.v || 0) < 3) c.fx = false; if ((o.v || 0) < 4 && (!o.card || o.card === 'soft')) c.card = 'chip'; c.v = 4; return c;
+        const c = Object.assign(d, o); c.deco = Object.assign({}, DEF_CFG.deco, o.deco || {}); if ((o.v || 0) < 3) c.fx = false; if ((o.v || 0) < 4 && (!o.card || o.card === 'soft')) c.card = 'chip';
+        if ((o.v || 0) < 5) { c.pw = (+o.pw || 640) <= 520 ? 78 : 100; if (+c.fw === 1.5) c.fw = 2; c.ufw = Math.max(0.5, +c.fw || 1); c.urad = c.rad; c.ufo = c.fo; c.unm = o.nm === 'none' ? 'none' : 'top'; }
+        c.v = 5; return c;
     })();
     let bgImg = jget(KB, ''), fxImgs = jget(KP, []); if (!Array.isArray(fxImgs)) fxImgs = [];
     let form = Object.assign({}, clone(DEF_FORM), jget(KF, {}));
@@ -148,10 +150,13 @@
     function applyLook(el) {
         if (!el) return; const set = (k, v) => { if (v === '' || v == null) el.style.removeProperty(k); else el.style.setProperty(k, v); }, d = el.dataset;
         d.skin = cfg.skin; d.frame = effFrame(); d.nm = cfg.nm; d.me = cfg.me; d.dqs = cfg.dqs === 'auto' ? '' : cfg.dqs;
+        if (cfg.uframe && cfg.uframe !== 'auto') d.uframe = cfg.uframe; else delete d.uframe;
+        d.unm = cfg.unm; d.uml = '1'; if (cfg.uink) d.uink = '1'; else delete d.uink;
         d.indent = cfg.indent ? '1' : '0'; d.drop = cfg.drop ? '1' : '0'; d.fade = cfg.fade ? '1' : '0'; d.align = cfg.align;
         set('--fs', cfg.size + 'px'); set('--lh', String(cfg.lh)); set('--ff', fontStack()); el.classList.toggle('ownfont', !!fontStack());
         set('--ink', cfg.ink); set('--dq', cfg.dq); set('--act', cfg.act); set('--paper', cfg.paper);
-        set('--fdt', cfg.fdt + 's'); set('--rad', cfg.rad + 'px'); set('--fw', cfg.fw + 'px'); set('--fop', cfg.fo + '%'); set('--ls', cfg.ls + 'em'); set('--pw', cfg.pw + 'px'); set('--ins', (parseFloat(cfg.ins) || 0) + 'px'); set('--ps', cfg.ps + 'em');
+        set('--fdt', cfg.fdt + 's'); set('--rad', cfg.rad + 'px'); set('--fw', cfg.fw + 'px'); set('--fop', cfg.fo + '%'); set('--ls', cfg.ls + 'em'); set('--pw', (Math.min(100, Math.max(50, +cfg.pw || 100))) + '%');
+        set('--ufw', cfg.ufw + 'px'); set('--urad', cfg.urad + 'px'); set('--ufo', cfg.ufo + '%'); set('--ufp', (cfg.ufo * 0.2).toFixed(1) + '%'); set('--ufq', (cfg.ufo * 0.38).toFixed(1) + '%'); set('--uml', cfg.uml + '%'); set('--uink', cfg.uink); set('--ins', (parseFloat(cfg.ins) || 0) + 'px'); set('--ps', cfg.ps + 'em');
         applyBg(el);
     }
     function applyScene(el, sc) {
@@ -159,7 +164,7 @@
         el.style.setProperty('--p1', p[0]); el.style.setProperty('--p2', p[1]); el.style.setProperty('--p3', p[2]); applyBg(el);
         if (cfg.bgm === 'scene') el.dataset.lum = (lumOf(p[1]) * 0.7 + 0.3 * 0.95) > 0.55 ? 'l' : 'd';
     }
-    function applyApp() { const a = $('dramaApp'); if (!a) return; a.style.setProperty('--sat', String(cfg.sat)); a.dataset.card = cfg.card; }
+    function applyApp() { document.documentElement.style.setProperty('--drm-lift', (Math.max(0, Math.min(120, +cfg.kbl || 0))) + 'px'); const a = $('dramaApp'); if (!a) return; a.style.setProperty('--sat', String(cfg.sat)); a.dataset.card = cfg.card; }
     const normKind = (k) => (k === 'img' && !fxImgs.length ? 'sym' : k);
     function fxHtml(kind) {
         kind = normKind(kind); if (!kind || kind === 'none') return '';
@@ -752,6 +757,11 @@
             else if (b.dataset.retry) gen(kindAfter(cur)); else if (b.dataset.open) gen('open');
         };
         $('drmCont').onclick = () => { if (!busy) gen('cont'); }; $('drmSend').onclick = send;
+        // 键盘弹出 / 收起、不同机型可视高度不同：阅读区高度一变，原本贴在底部的就继续贴着底部
+        const sc0 = $('drmScroll'); let stick = true;
+        sc0.addEventListener('scroll', () => { stick = sc0.scrollHeight - sc0.scrollTop - sc0.clientHeight < 90; }, { passive: true });
+        if (window.ResizeObserver) new ResizeObserver(() => { if (stick) sc0.scrollTop = sc0.scrollHeight; }).observe(sc0);
+        applyApp();
         renderHead(); renderRead('bottom'); renderDock(); renderStat();
     }
     function refreshFx() { const p = $('drmPlay'); if (!p || !cur) return; paintFx(p.querySelector('.drm-fx'), fxKind(cur.scene)); applyScene(p, cur.scene); }
@@ -875,6 +885,7 @@
 
     /* ================= 美化面板（分页） ================= */
     const SAMPLE = '雨还没停。TA 把伞往你这边偏了偏，自己的肩膀湿了一半也不说。\n「走吧，再站下去你要感冒了。」\n（其实，是我自己想多待一会儿。）';
+    const SAMPLE_S = '雨还没停。TA 把伞往你这边偏了偏。';
     const SAMPLE_SC = { pal: ['#e6e1da', '#cfc7bd', '#a89f95'], seal: '雨', fx: 'none' };
     const THEMES = [
         ['奶茶', { skin: 'mist', bgm: 'solid', bgc: '#ebe5dd' }],
@@ -888,10 +899,10 @@
         ['玻璃', { skin: 'glass', frame: 'auto', bgm: 'scene' }]
     ];
     const SWATCH = ['#ebe5dd', '#e7e9eb', '#eadfdf', '#e1e6dc', '#dfe5ec', '#e6e0ea', '#f1ece3', '#d9d4cf', '#2a292d', '#1f2430'];
-    const THEME_KEYS = ['skin', 'frame', 'rad', 'fw', 'fo', 'nm', 'me', 'dqs', 'bgm', 'bgc', 'bgc2', 'bga', 'bgblur', 'dim', 'dimc', 'sat', 'ink', 'dq', 'act', 'paper'];
+    const THEME_KEYS = ['skin', 'frame', 'rad', 'fw', 'fo', 'nm', 'me', 'uframe', 'unm', 'ufw', 'urad', 'ufo', 'uink', 'uml', 'dqs', 'bgm', 'bgc', 'bgc2', 'bga', 'bgblur', 'dim', 'dimc', 'sat', 'ink', 'dq', 'act', 'paper'];
     const MY_KEYS = THEME_KEYS.concat(['bgLum', 'font', 'fontCustom', 'size', 'lh', 'ls', 'ps', 'pw', 'align', 'indent', 'drop', 'fade', 'card', 'fx', 'fxm', 'fxd', 'fxs', 'fxz', 'fxo', 'fxw', 'fxc', 'fxsym', 'fxv', 'fdt']);
     let lt = 'theme';
-    const LTABS = [['theme', '主题'], ['frame', '对话框'], ['bg', '背景'], ['fx', '动效'], ['deco', '装饰'], ['text', '文字'], ['more', '行为']];
+    const LTABS = [['theme', '主题'], ['fta', 'TA 的框'], ['fme', '我的框'], ['flay', '版面'], ['bg', '背景'], ['fx', '动效'], ['deco', '装饰'], ['text', '文字'], ['more', '行为']];
     function lookSheet() {
         const num = (v) => (/^-?\d+(\.\d+)?$/.test(v) ? parseFloat(v) : v);
         const chipC = (k, pairs) => '<div class="xa-chips">' + pairs.map((p) => '<button data-c="' + k + '" data-v="' + p[0] + '" class="' + (String(cfg[k]) === String(p[0]) ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>';
@@ -904,11 +915,38 @@
                 '<div class="drm-gt">我的主题</div>' + (lib.themes.length ? lib.themes.map((t) => '<div class="drm-row"><div><b>' + esc(t.name) + '</b></div><div class="drm-colr"><button class="drm-mini" data-th="m" data-id="' + t.id + '">套用</button><button class="drm-mini dan" data-th="x" data-id="' + t.id + '">删除</button></div></div>').join('') : '<p class="drm-desc">把调好的外观整套存下来，下次一键套用。</p>') +
                 '<div class="xa-btns"><button data-th="s">把当前外观存为我的主题</button></div>' +
                 '<div class="drm-gt">版式</div>' + chipC('skin', SKINS) + '<div class="drm-gt">场景卡片样式（开场页）</div>' + chipC('card', [['chip', '简洁标签'], ['soft', '柔和渐变'], ['flat', '纯色'], ['line', '线框']]) + (cur ? '<p class="drm-desc">这个只影响「开场页」的场景选择，退回开场页才看得到。</p>' : '') + rg('sat', '场景色彩饱和度', 0, 1.2, 0.05, ''),
-            frame: () => '<div class="drm-gt">对话框样式</div>' + chipC('frame', [['auto', '跟随版式'], ['line', '细线框'], ['soft', '柔雾块'], ['plain', '无框分隔线'], ['card', '大卡片']]) +
-                '<div class="drm-gt">名字怎么显示</div>' + chipC('nm', [['tag', '压在边框上的小标签'], ['top', '上方小字'], ['none', '不显示']]) +
-                '<div class="drm-gt">还没开场时的提示</div>' + chipC('empty', [['none', '不显示'], ['mini', '一行小字'], ['full', '完整卡片']]) + '<div class="drm-gt">我说的话</div>' + chipC('me', [['right', '靠右'], ['left', '靠左']]) +
-                '<div class="drm-gt">线条粗细</div>' + chipC('fw', [['0.5', '极细'], ['1', '细'], ['1.5', '中']]) + '<div class="drm-gt">阅读宽度</div>' + chipC('pw', [['520', '窄'], ['640', '标准'], ['760', '宽'], ['900', '满']]) +
-                rg('ins', '左右留白', 0, 60, 2, 'px') + rg('rad', '圆角', 0, 28, 1, 'px') + rg('fo', '框内底色浓度', 0, 100, 5, '%') + rg('ps', '段落间距', 0.2, 1.6, 0.05, ''),
+            fta: () => {
+                const f = effFrame(), FN = { line: '细线框', soft: '柔雾块', plain: '无框分隔线', card: '大卡片', auto: '版式自带样式' };
+                const showFw = f === 'line' || f === 'plain', showRad = f === 'line' || f === 'soft' || f === 'card', showFo = f === 'line' || f === 'soft';
+                const nmOn = (v) => cfg.nm === v || (v === 'top' && cfg.nm === 'tag' && f !== 'line');
+                const nmChips = '<div class="xa-chips">' + [['tag', '压在边框上的小标签'], ['top', '上方小字'], ['none', '不显示']].filter((p) => p[0] !== 'tag' || f === 'line').map((p) => '<button data-c="nm" data-v="' + p[0] + '" class="' + (nmOn(p[0]) ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>';
+                return '<p class="drm-desc">这一页只改 <b>TA 说的话</b>；你自己说的话在「我的框」。上面的预览会把正在调的那一边提亮。</p><div class="drm-gt">TA 的对话框样式</div>' + chipC('frame', [['auto', '跟随版式'], ['line', '细线框'], ['soft', '柔雾块'], ['plain', '无框分隔线'], ['card', '大卡片']]) +
+                    (cfg.frame === 'auto' ? '<p class="drm-desc">现在「跟随版式」= ' + FN[f] + '。</p>' : '') +
+                    '<div class="drm-gt">名字怎么显示</div>' + nmChips +
+                    (showFw ? '<div class="drm-gt">' + (f === 'plain' ? '分隔线粗细' : '线条粗细') + '</div>' + chipC('fw', [['0.5', '极细'], ['1', '细'], ['2', '中'], ['3', '粗']]) : '') +
+                    (showRad ? rg('rad', '圆角', 0, 28, 1, 'px') : '') + (showFo ? rg('fo', '框内底色浓度', 0, 100, 5, '%') : '') +
+                    (!showFw && !showRad && !showFo ? '<p class="drm-desc">「版式自带样式」没有可调的线条和圆角。选上面一种框，就能调线条、圆角和底色了。</p>' : '') +
+                    (f === 'soft' || f === 'card' ? '<p class="drm-desc">这个样式没有线条，所以没有「线条粗细」。想要线条请选「细线框」或「无框分隔线」。</p>' : '');
+            },
+            fme: () => {
+                const u = cfg.uframe, hasU = u && u !== 'auto';
+                const showFw = u === 'bar' || u === 'line', showRad = u === 'block' || u === 'line' || u === 'bubble', showFo = showRad;
+                const nmOn = (v) => cfg.unm === v || (v === 'top' && cfg.unm === 'tag' && u !== 'line');
+                const nmChips = '<div class="xa-chips">' + [['tag', '压在边框上的小标签'], ['top', '上方小字'], ['none', '不显示']].filter((p) => p[0] !== 'tag' || u === 'line').map((p) => '<button data-c="unm" data-v="' + p[0] + '" class="' + (nmOn(p[0]) ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>';
+                return '<p class="drm-desc">这一页只改 <b>你说的话</b>；TA 说的话在「TA 的框」。</p><div class="drm-gt">我的对话框样式</div>' + chipC('uframe', [['auto', '跟随 TA 的框'], ['bar', '左侧竖线'], ['block', '淡色块'], ['line', '细线框'], ['bubble', '气泡'], ['none', '纯文字']]) +
+                    (!hasU ? '<p class="drm-desc">现在跟随 TA 的框，线条、圆角、底色都和 TA 用同一套。想单独调，就选一种样式。</p>' : '') +
+                    '<div class="drm-gt">名字怎么显示</div>' + nmChips +
+                    '<div class="drm-gt">我说的话放哪边</div>' + chipC('me', [['right', '靠右'], ['left', '靠左']]) + (cfg.me === 'right' ? rg('uml', '左边留白（越大越窄）', 0, 40, 2, '%') : '') +
+                    (hasU && showFw ? '<div class="drm-gt">线条粗细</div>' + chipC('ufw', [['0.5', '极细'], ['1', '细'], ['2', '中'], ['3', '粗']]) : '') +
+                    (hasU && showRad ? rg('urad', '圆角', 0, 28, 1, 'px') : '') + (hasU && showFo ? rg('ufo', u === 'bubble' ? '气泡底色浓度' : '框内底色浓度', 0, 100, 5, '%') : '') +
+                    colr('uink', '我的文字颜色');
+            },
+            flay: () => {
+                const f = effFrame();
+                return '<p class="drm-desc">这一页是 TA 和你共用的版面。</p><div class="drm-gt">阅读宽度（占屏幕的比例）</div>' + chipC('pw', [['78', '窄'], ['88', '标准'], ['94', '宽'], ['100', '满']]) +
+                    (f === 'line' || f === 'soft' || f === 'plain' ? rg('ins', '左右留白', 0, 60, 2, 'px') : '') + rg('ps', '段落间距', 0.2, 1.6, 0.05, '') +
+                    '<div class="drm-gt">还没开场时的提示</div>' + chipC('empty', [['none', '不显示'], ['mini', '一行小字'], ['full', '完整卡片']]);
+            },
             bg: () => '<div class="drm-gt">背景类型</div>' + chipC('bgm', [['solid', '纯色'], ['grad', '渐变'], ['scene', '场景色'], ['image', '我的图片'], ['none', '跟随手机']]) +
                 (cfg.bgm === 'solid' || cfg.bgm === 'grad' ? '<div class="drm-gt">低饱和色卡</div><div class="drm-sws">' + SWATCH.map((c) => '<button data-sw="' + c + '" style="background:' + c + '"></button>').join('') + '</div>' + colr('bgc', cfg.bgm === 'grad' ? '起始色' : '背景色') + (cfg.bgm === 'grad' ? colr('bgc2', '结束色') + rg('bga', '渐变角度', 0, 360, 5, '°') : '') : '') +
                 (cfg.bgm === 'image' ? '<div class="xa-btns"><button data-bgimg="pick">' + (bgImg ? '换一张图片' : '选择图片') + '</button>' + (bgImg ? '<button class="dan" data-bgimg="clear">清除</button>' : '') + '</div>' + rg('bgblur', '模糊', 0, 24, 1, 'px') + rg('dim', '遮罩浓度', 0, 80, 5, '%') + chipC('dimc', [['dark', '深色遮罩'], ['light', '浅色遮罩']]) : '') +
@@ -932,15 +970,16 @@
                 '<div class="drm-gt">对白怎么突出</div>' + chipC('dqs', [['auto', '跟随版式'], ['tone', '只变深色'], ['line', '细下划线'], ['mark', '荧光笔'], ['bold', '加粗'], ['none', '不突出']]) +
                 '<div class="drm-gt">颜色（默认跟随版式）</div>' + colr('ink', '正文') + colr('dq', '对白') + colr('act', '内心 / 括号') + colr('paper', '框内纸色'),
             more: () => tg('autoSum', '自动整理前情提要', '演得很长时，把更早的内容压缩成提要，省字数也不忘事') + '<div class="drm-row"><div><b>保留最近原文</b><small>最近这么多段会原样发给 TA</small></div><div class="drm-step"><button data-k="-4">－</button><em>' + cfg.keep + ' 段</em><button data-k="4">＋</button></div></div>' +
-                tg('optSend', '点选项直接发送') + rg('temp', '创意度', 0.6, 1.4, 0.05, '') + '<label class="drm-f"><span>快捷短语（一行一个）</span><textarea data-q="1" rows="4">' + esc(cfg.quick.join('\n')) + '</textarea></label><div class="xa-btns"><button class="dan" data-reset="1">还原所有美化</button></div>'
+                tg('optSend', '点选项直接发送') + rg('temp', '创意度', 0.6, 1.4, 0.05, '') + rg('kbl', '键盘上方留白', 0, 100, 4, 'px') + '<p class="drm-desc">键盘弹出后，输入栏会自动贴着键盘上方的可见区域，不同机型高度不同也能适应。若键盘上方还有空白，就把它往左调；若输入栏被键盘上那条「∧ ∨ ✓」盖住，就往右调。</p>' + '<div class="drm-gt"></div>' + '<label class="drm-f"><span>快捷短语（一行一个）</span><textarea data-q="1" rows="4">' + esc(cfg.quick.join('\n')) + '</textarea></label><div class="xa-btns"><button class="dan" data-reset="1">还原所有美化</button></div>'
         };
         function tg2(k, l, sub) { return dt(k, l, sub); }
         const html = '<div class="drm-pv" id="drmPvW"><div class="drm-bg"></div><div class="drm-fx" id="drmPvFx"></div><div class="drm-read" id="drmPvR"></div></div><div class="drm-lt" id="drmLt"></div><div id="drmLk"></div>';
         sheet('美化', html, (b) => {
             const wrap = b.querySelector('#drmPvW'), box = b.querySelector('#drmLk'), bar = b.querySelector('#drmLt');
-            const pvr = () => { const fs = { scene: { seal: '雨' }, setup: { cast: [] }, charName: 'TA' }; b.querySelector('#drmPvR').innerHTML = turnHtml({ id: 'pv1', role: 'ai', text: SAMPLE }, 0, fs, '我', { name: 'TA' }) + turnHtml({ id: 'pv2', role: 'user', text: '「那我陪你走一段吧。」' }, 1, fs, '我', null); };
+            const compact = () => lt === 'fta' || lt === 'fme' || lt === 'flay';
+            const pvr = () => { const fs = { scene: { seal: '雨' }, setup: { cast: [] }, charName: 'TA' }; wrap.dataset.focus = lt === 'fta' ? 'ai' : lt === 'fme' ? 'me' : ''; b.querySelector('#drmPvR').innerHTML = turnHtml({ id: 'pv1', role: 'ai', text: compact() ? SAMPLE_S : SAMPLE }, 0, fs, '我', { name: 'TA' }) + turnHtml({ id: 'pv2', role: 'user', text: '「那我陪你走一段吧。」' }, 1, fs, '我', null); bar.style.top = wrap.offsetHeight + 'px'; };
             const apply = () => { applyLook(wrap); applyScene(wrap, SAMPLE_SC); const pl = $('drmPlay'); if (pl && cur) { applyLook(pl); applyScene(pl, cur.scene); refreshFx(); renderRead(); } applyApp(); paintFx(b.querySelector('#drmPvFx'), !cfg.fx ? 'none' : (cfg.fxm === 'scene' || !cfg.fxm ? 'snow' : cfg.fxm)); pvr(); };
-            const draw = () => { const top = b.scrollTop; bar.innerHTML = LTABS.map((t) => '<button data-lt="' + t[0] + '" class="' + (lt === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join(''); box.innerHTML = tabs[lt](); b.scrollTop = top; };
+            const draw = () => { const top = b.scrollTop; if (!tabs[lt]) lt = 'theme'; bar.innerHTML = LTABS.map((t) => '<button data-lt="' + t[0] + '" class="' + (lt === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join(''); box.innerHTML = tabs[lt](); pvr(); b.scrollTop = top; };
             const upd = () => { saveCfg(); apply(); };
             draw(); apply();
             bar.addEventListener('click', (e) => { const x = e.target.closest('[data-lt]'); if (x) { lt = x.dataset.lt; draw(); } });

@@ -295,7 +295,7 @@ em.ac{font-style:normal;color:var(--h)}
 [data-skin="mist"] .drm-t header::before{content:none}
 
 /* —— 阅读细节：字间距 / 段距 / 宽度 —— */
-.drm-read{max-width:var(--pw,640px);--fbg:color-mix(in srgb,var(--pp) var(--fop,55%),transparent)}
+.drm-read{max-width:var(--pw,100%);--fbg:color-mix(in srgb,var(--pp) var(--fop,55%),transparent)}
 .drm-tx{letter-spacing:var(--ls,0)}
 .drm-tx p{margin:0 0 var(--ps,.75em)}.drm-tx p:last-child{margin-bottom:0}
 
@@ -315,7 +315,7 @@ em.ac{font-style:normal;color:var(--h)}
 [data-frame="line"] .drm-t.me header,[data-frame="soft"] .drm-t.me header,[data-frame="plain"] .drm-t.me header{justify-content:flex-end}
 [data-frame="line"][data-nm="tag"] .drm-t.ai header{position:absolute;top:-.95em;left:12px;margin:0;padding:0 10px;font-size:.68em;line-height:1.9;background:var(--tagc,var(--pp));border:var(--fw,.5px) solid var(--s-rule);border-radius:999px;letter-spacing:.14em;color:var(--s-sub)}
 [data-frame="line"][data-nm="tag"] .drm-t.ai header::after{display:none}
-[data-nm="none"] .drm-t header{display:none}
+[data-nm="none"] .drm-t.ai header{display:none}
 
 /* —— 对白突出方式 —— */
 [data-dqs="tone"] .dq{background:none!important;border:none!important;font-weight:500!important;text-decoration:none!important}
@@ -381,7 +381,7 @@ em.ac{font-style:normal;color:var(--h)}
 
 /* —— v91：线条极简阅读版式 / 简洁场景标签 —— */
 [data-frame="plain"] .drm-read,[data-frame="line"] .drm-read,[data-frame="soft"] .drm-read{padding-left:var(--ins,22px)!important;padding-right:var(--ins,22px)!important}
-[data-frame="plain"] .drm-t.ai{padding:2px 0 26px;border-bottom:none;margin-bottom:22px;background:linear-gradient(var(--s-rule),var(--s-rule)) bottom center/34% 1px no-repeat}
+[data-frame="plain"] .drm-t.ai{padding:2px 0 26px;border-bottom:none;margin-bottom:22px;background:linear-gradient(var(--s-rule),var(--s-rule)) bottom center/34% var(--fw,1px) no-repeat}
 [data-frame="plain"] .drm-t.ai:last-child{background:none;padding-bottom:6px}
 [data-frame="plain"] .drm-t.me{margin-left:12%}
 [data-frame="plain"] .drm-t.me .drm-tx{background:none;border-radius:0;padding:2px 0 2px 12px;border-left:1px solid var(--s-ac)}
@@ -394,5 +394,36 @@ em.ac{font-style:normal;color:var(--h)}
 /* —— v92：剧场字体不被全局字体盖掉 / 美化预览框更矮 —— */
 html .ownfont .drm-read,html .ownfont .drm-read *:not(svg):not(.dc),html .ownfont .drm-in textarea,html .ownfont .drm-tt b{font-family:var(--ff)!important}
 html.font-all .ownfont .drm-read,html.font-all .ownfont .drm-read *:not(svg):not(svg *):not(.dc),html.font-all .ownfont .drm-in textarea,html.font-all .ownfont .drm-tt b{font-family:var(--ff)!important}
-.drm-pv{max-height:150px}
-.drm-lt{top:150px}
+
+/* —— v93：TA 的框 / 我的框 分开设置 —— */
+[data-unm="none"] .drm-t.me header{display:none}
+[data-uml]:not([data-skin="film"]) .drm-t.me{margin-left:var(--uml,14%)}
+[data-me="left"] .drm-t.me{margin-left:0!important}
+[data-uink] .drm-t.me .drm-tx{color:var(--uink)}
+[data-uframe] .drm-t.me .drm-tx{box-sizing:border-box;background:none;border:none;border-radius:0;box-shadow:none;padding:2px 0;opacity:1;font-style:normal}
+[data-uframe="bar"] .drm-t.me .drm-tx{padding:2px 0 2px 12px;border-left:var(--ufw,1px) solid var(--s-ac)}
+[data-uframe="block"] .drm-t.me .drm-tx{padding:9px 13px;border-radius:var(--urad,10px);background:color-mix(in srgb,var(--k) var(--ufp,11%),transparent)}
+[data-uframe="line"] .drm-t.me .drm-tx{padding:13px 14px 10px;border:var(--ufw,.5px) solid var(--s-rule);border-radius:var(--urad,8px);background:color-mix(in srgb,var(--pp) var(--ufo,55%),transparent)}
+[data-uframe="bubble"] .drm-t.me{display:flex;flex-direction:column;align-items:flex-end}
+[data-me="left"][data-uframe="bubble"] .drm-t.me{align-items:flex-start}
+[data-uframe="bubble"] .drm-t.me header{align-self:stretch}
+[data-uframe="bubble"] .drm-t.me .drm-tx{width:fit-content;max-width:100%;padding:9px 14px;border-radius:var(--urad,16px) var(--urad,16px) 4px var(--urad,16px);background:color-mix(in srgb,var(--s-ac) var(--ufq,30%),transparent)}
+[data-me="left"][data-uframe="bubble"] .drm-t.me .drm-tx{border-radius:var(--urad,16px) var(--urad,16px) var(--urad,16px) 4px}
+[data-uframe="none"] .drm-t.me .drm-tx{padding:2px 0}
+[data-uframe="line"][data-unm="tag"] .drm-t.me header{position:absolute;top:-.95em;right:12px;left:auto;margin:0;padding:0 10px;font-size:.68em;line-height:1.9;background:var(--tagc,var(--pp));border:var(--ufw,.5px) solid var(--s-rule);border-radius:999px;letter-spacing:.14em;color:var(--s-sub);z-index:1}
+[data-uframe="line"][data-unm="tag"] .drm-t.me header::before,[data-uframe="line"][data-unm="tag"] .drm-t.me header::after{display:none}
+[data-me="left"][data-uframe="line"][data-unm="tag"] .drm-t.me header{right:auto;left:12px}
+/* 正在调的那一边提亮，另一边淡一点 */
+.drm-pv[data-focus="ai"] .drm-t.me,.drm-pv[data-focus="me"] .drm-t.ai{opacity:.42}
+
+/* —— v93：美化预览框随内容长高（不再把我的框切掉），标签栏吸在它下面 —— */
+.drm-pv{max-height:250px;overflow-y:auto;overscroll-behavior:contain}
+.drm-pv .drm-read{--lh:1.7}
+.drm-pv .drm-t{margin-bottom:12px!important}.drm-pv .drm-t:last-child{margin-bottom:0!important}
+.drm-lt{top:0}
+
+/* —— v93：键盘弹出时自适应可视高度 ——
+   全局会把手机再「抬」一截（给 iOS 键盘上那条 ∧∨✓ 留位置），在有的系统上键盘上方就多出一片空白。
+   剧场演出页改成：手机容器刚好等于可视区域高度，只留「美化 → 行为 → 键盘上方留白」里设的那一点。 */
+html.xfull.kb .phone:has(#dramaApp.playing:not(.hidden)){height:calc(var(--vvh,100%) - var(--drm-lift,0px))}
+html.tkb .drm-dock,html.kb .drm-dock{padding-bottom:10px}
