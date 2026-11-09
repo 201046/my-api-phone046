@@ -390,3 +390,9 @@ em.ac{font-style:normal;color:var(--h)}
 .drm-sn i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--p2);filter:saturate(var(--sat,.5))}
 .drm-sn.on{border-color:var(--text-main);background:color-mix(in srgb,var(--text-main) 6%,transparent)}
 .drm-sn.add{border-style:dashed;color:var(--text-sub)}
+
+/* —— v92：剧场字体不被全局字体盖掉 / 美化预览框更矮 —— */
+html .ownfont .drm-read,html .ownfont .drm-read *:not(svg):not(.dc),html .ownfont .drm-in textarea,html .ownfont .drm-tt b{font-family:var(--ff)!important}
+html.font-all .ownfont .drm-read,html.font-all .ownfont .drm-read *:not(svg):not(svg *):not(.dc),html.font-all .ownfont .drm-in textarea,html.font-all .ownfont .drm-tt b{font-family:var(--ff)!important}
+.drm-pv{max-height:150px}
+.drm-lt{top:150px}

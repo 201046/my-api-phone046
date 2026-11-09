@@ -149,9 +149,9 @@
         if (!el) return; const set = (k, v) => { if (v === '' || v == null) el.style.removeProperty(k); else el.style.setProperty(k, v); }, d = el.dataset;
         d.skin = cfg.skin; d.frame = effFrame(); d.nm = cfg.nm; d.me = cfg.me; d.dqs = cfg.dqs === 'auto' ? '' : cfg.dqs;
         d.indent = cfg.indent ? '1' : '0'; d.drop = cfg.drop ? '1' : '0'; d.fade = cfg.fade ? '1' : '0'; d.align = cfg.align;
-        set('--fs', cfg.size + 'px'); set('--lh', String(cfg.lh)); set('--ff', fontStack());
+        set('--fs', cfg.size + 'px'); set('--lh', String(cfg.lh)); set('--ff', fontStack()); el.classList.toggle('ownfont', !!fontStack());
         set('--ink', cfg.ink); set('--dq', cfg.dq); set('--act', cfg.act); set('--paper', cfg.paper);
-        set('--fdt', cfg.fdt + 's'); set('--rad', cfg.rad + 'px'); set('--fw', cfg.fw + 'px'); set('--fop', cfg.fo + '%'); set('--ls', cfg.ls + 'em'); set('--pw', cfg.pw + 'px'); set('--ins', cfg.ins + 'px'); set('--ps', cfg.ps + 'em');
+        set('--fdt', cfg.fdt + 's'); set('--rad', cfg.rad + 'px'); set('--fw', cfg.fw + 'px'); set('--fop', cfg.fo + '%'); set('--ls', cfg.ls + 'em'); set('--pw', cfg.pw + 'px'); set('--ins', (parseFloat(cfg.ins) || 0) + 'px'); set('--ps', cfg.ps + 'em');
         applyBg(el);
     }
     function applyScene(el, sc) {
@@ -903,7 +903,7 @@
             theme: () => '<div class="drm-gt">低饱和主题（点一下套用）</div><div class="xa-chips">' + THEMES.map((t, i) => '<button data-th="a" data-i="' + i + '">' + t[0] + '</button>').join('') + '</div>' +
                 '<div class="drm-gt">我的主题</div>' + (lib.themes.length ? lib.themes.map((t) => '<div class="drm-row"><div><b>' + esc(t.name) + '</b></div><div class="drm-colr"><button class="drm-mini" data-th="m" data-id="' + t.id + '">套用</button><button class="drm-mini dan" data-th="x" data-id="' + t.id + '">删除</button></div></div>').join('') : '<p class="drm-desc">把调好的外观整套存下来，下次一键套用。</p>') +
                 '<div class="xa-btns"><button data-th="s">把当前外观存为我的主题</button></div>' +
-                '<div class="drm-gt">版式</div>' + chipC('skin', SKINS) + '<div class="drm-gt">场景卡片样式（开场页）</div>' + chipC('card', [['chip', '简洁标签'], ['soft', '柔和渐变'], ['flat', '纯色'], ['line', '线框']]) + rg('sat', '场景色彩饱和度', 0, 1.2, 0.05, ''),
+                '<div class="drm-gt">版式</div>' + chipC('skin', SKINS) + '<div class="drm-gt">场景卡片样式（开场页）</div>' + chipC('card', [['chip', '简洁标签'], ['soft', '柔和渐变'], ['flat', '纯色'], ['line', '线框']]) + (cur ? '<p class="drm-desc">这个只影响「开场页」的场景选择，退回开场页才看得到。</p>' : '') + rg('sat', '场景色彩饱和度', 0, 1.2, 0.05, ''),
             frame: () => '<div class="drm-gt">对话框样式</div>' + chipC('frame', [['auto', '跟随版式'], ['line', '细线框'], ['soft', '柔雾块'], ['plain', '无框分隔线'], ['card', '大卡片']]) +
                 '<div class="drm-gt">名字怎么显示</div>' + chipC('nm', [['tag', '压在边框上的小标签'], ['top', '上方小字'], ['none', '不显示']]) +
                 '<div class="drm-gt">还没开场时的提示</div>' + chipC('empty', [['none', '不显示'], ['mini', '一行小字'], ['full', '完整卡片']]) + '<div class="drm-gt">我说的话</div>' + chipC('me', [['right', '靠右'], ['left', '靠左']]) +
@@ -961,7 +961,7 @@
                 if (d.nomo) { cfg.fx = false; cfg.fade = false; upd(); draw(); uiAlert('已关闭所有动态效果', 1400); return; }
                 if (d.bgimg === 'pick') { const u = await pickBgImage(); if (u) { if (!jset(KB, u.url)) return; bgImg = u.url; cfg.bgm = 'image'; cfg.bgLum = u.lum; if (!cfg.dim) cfg.dim = 20; upd(); draw(); } return; }
                 if (d.bgimg === 'clear') { bgImg = ''; jset(KB, ''); if (cfg.bgm === 'image') cfg.bgm = 'solid'; upd(); draw(); return; }
-                if (d.c) { cfg[d.c] = num(d.v); upd(); draw(); } else if (d.t) { cfg[d.t] = !cfg[d.t]; upd(); draw(); } else if (d.clr) { cfg[d.clr] = ''; upd(); draw(); }
+                if (d.c) { cfg[d.c] = num(d.v); upd(); draw(); if (d.c === 'card' && !cur) render(); } else if (d.t) { cfg[d.t] = !cfg[d.t]; upd(); draw(); } else if (d.clr) { cfg[d.clr] = ''; upd(); draw(); }
                 else if (d.dt) { cfg.deco[d.dt] = !cfg.deco[d.dt]; upd(); draw(); } else if (d.dset) { cfg.deco[d.dset] = d.v; upd(); draw(); }
                 else if (d.sw) { cfg.bgc = d.sw; if (cfg.bgm !== 'grad') cfg.bgm = 'solid'; upd(); draw(); }
                 else if (d.k) { cfg.keep = Math.max(8, Math.min(40, cfg.keep + (+d.k))); saveCfg(); draw(); }
