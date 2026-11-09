@@ -73,9 +73,9 @@
 
     /* ================= 默认值与状态 ================= */
     const DEF_CFG = {
-        v: 3, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 640, ps: 0.75, ls: 0, dqs: 'auto',
+        v: 4, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 640, ps: 0.75, ls: 0, dqs: 'auto',
         font: 'inherit', fontCustom: '', size: 15, lh: 1.95, indent: true, drop: false, fade: true,
-        bgm: 'solid', bgc: '#ebe8e4', bgc2: '#dcd8d3', bga: 160, bgblur: 0, bgLum: 0.3, dim: 0, dimc: 'dark', sat: 0.5, empty: 'mini', fx: false, fxm: 'scene', fxd: 16, fxs: 1, fxz: 1, fxo: 0.7, fxw: 0, fxc: '', fxsym: '♡ ✧ ⋆ ˚', fxv: 'fall', fdt: 0.32, card: 'soft',
+        bgm: 'solid', bgc: '#ebe8e4', bgc2: '#dcd8d3', bga: 160, bgblur: 0, bgLum: 0.3, dim: 0, dimc: 'dark', sat: 0.5, empty: 'mini', fx: false, fxm: 'scene', fxd: 16, fxs: 1, fxz: 1, fxo: 0.7, fxw: 0, fxc: '', fxsym: '♡ ✧ ⋆ ˚', fxv: 'fall', fdt: 0.32, card: 'chip', ins: 22,
         ink: '', dq: '', act: '', paper: '', align: 'left', temp: 1, keep: 16, autoSum: true, optSend: false,
         deco: { on: true, pack: 'heart', mode: 'rand', wrap: 'none', head: true, tail: false, brk: true, corner: false, busy: true, pool: [] },
         quick: ['沉默地看着 TA', '点点头', '靠近一点', '先不说话，等 TA 开口', '换个话题']
@@ -90,7 +90,7 @@
     let cfg = (function () {
         const o = jget(KC, {}), d = clone(DEF_CFG);
         if ((o.v || 0) < 2) { ['font', 'fontCustom', 'size', 'lh', 'indent', 'quick', 'keep', 'temp', 'autoSum', 'optSend'].forEach((k) => { if (o[k] !== undefined) d[k] = o[k]; }); return d; }
-        const c = Object.assign(d, o); c.deco = Object.assign({}, DEF_CFG.deco, o.deco || {}); if ((o.v || 0) < 3) c.fx = false; c.v = 3; return c;
+        const c = Object.assign(d, o); c.deco = Object.assign({}, DEF_CFG.deco, o.deco || {}); if ((o.v || 0) < 3) c.fx = false; if ((o.v || 0) < 4 && (!o.card || o.card === 'soft')) c.card = 'chip'; c.v = 4; return c;
     })();
     let bgImg = jget(KB, ''), fxImgs = jget(KP, []); if (!Array.isArray(fxImgs)) fxImgs = [];
     let form = Object.assign({}, clone(DEF_FORM), jget(KF, {}));
@@ -137,7 +137,7 @@
         if (cfg.font === 'custom') { const v = String(cfg.fontCustom || '').replace(/[;{}<>\\]/g, '').trim(); return v ? v + ',serif' : ''; }
         const f = FONTS.find((x) => x[0] === cfg.font) || FONTS[1]; return f[2];
     }
-    const effFrame = () => cfg.frame === 'auto' ? (cfg.skin === 'mist' ? 'line' : 'auto') : cfg.frame;
+    const effFrame = () => cfg.frame === 'auto' ? (cfg.skin === 'mist' ? 'plain' : 'auto') : cfg.frame;
     function applyBg(el) {
         if (!el) return; const d = el.dataset, set = (k, v) => { if (v === '' || v == null) el.style.removeProperty(k); else el.style.setProperty(k, v); };
         d.bgm = cfg.bgm; set('--bgc', cfg.bgc); set('--bgc2', cfg.bgc2); set('--bga', String(cfg.bga)); set('--blur', cfg.bgblur + 'px'); set('--dim', String(cfg.dim / 100)); set('--dimc', cfg.dimc === 'light' ? '255,255,255' : '0,0,0'); set('--sat', String(cfg.sat));
@@ -151,7 +151,7 @@
         d.indent = cfg.indent ? '1' : '0'; d.drop = cfg.drop ? '1' : '0'; d.fade = cfg.fade ? '1' : '0'; d.align = cfg.align;
         set('--fs', cfg.size + 'px'); set('--lh', String(cfg.lh)); set('--ff', fontStack());
         set('--ink', cfg.ink); set('--dq', cfg.dq); set('--act', cfg.act); set('--paper', cfg.paper);
-        set('--fdt', cfg.fdt + 's'); set('--rad', cfg.rad + 'px'); set('--fw', cfg.fw + 'px'); set('--fop', cfg.fo + '%'); set('--ls', cfg.ls + 'em'); set('--pw', cfg.pw + 'px'); set('--ps', cfg.ps + 'em');
+        set('--fdt', cfg.fdt + 's'); set('--rad', cfg.rad + 'px'); set('--fw', cfg.fw + 'px'); set('--fop', cfg.fo + '%'); set('--ls', cfg.ls + 'em'); set('--pw', cfg.pw + 'px'); set('--ins', cfg.ins + 'px'); set('--ps', cfg.ps + 'em');
         applyBg(el);
     }
     function applyScene(el, sc) {
@@ -197,16 +197,25 @@
     }
     function dcSpan(slot, key, cls) { const d = cfg.deco; if (!d.on || !d[slot]) return ''; const t = decoPick(key + slot); return t ? '<i class="dc ' + (cls || '') + '">' + esc(t) + '</i>' : ''; }
     function wrapName(n) { const w = (DWRAPS.find((x) => x[0] === cfg.deco.wrap) || DWRAPS[0])[2]; return w.replace('%', () => n); }
-    function pickFxImage() {
+    function chooseImgFile() {
         return new Promise((res) => {
-            const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
-            f.onchange = () => {
-                const file = f.files && f.files[0]; if (!file) return res(null); const r = new FileReader();
-                r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 128 / Math.max(im.width, im.height, 1)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/png')); }; im.onerror = () => res(null); im.src = r.result; };
-                r.onerror = () => res(null); r.readAsDataURL(file);
-            };
-            f.click();
+            const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0'; let done = false;
+            const fin = (v) => { if (done) return; done = true; setTimeout(() => { try { f.remove(); } catch (e) { } }, 300); res(v); };
+            f.addEventListener('change', () => fin((f.files && f.files[0]) || null)); f.addEventListener('cancel', () => fin(null));
+            document.body.appendChild(f); f.click();
         });
+    }
+    function readImgFile(file, build) {
+        return new Promise((res) => {
+            const bad = () => { uiAlert('这张图没读出来，换一张试试'); res(null); };
+            const url = URL.createObjectURL(file), im = new Image();
+            im.onload = () => { try { res(build(im)); } catch (e) { bad(); } finally { URL.revokeObjectURL(url); } };
+            im.onerror = () => { URL.revokeObjectURL(url); bad(); }; im.src = url;
+        });
+    }
+    async function pickFxImage() {
+        const file = await chooseImgFile(); if (!file) return null;
+        return readImgFile(file, (im) => { const k = Math.min(1, 128 / Math.max(im.width, im.height, 1)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL('image/png'); });
     }
     function addFxImg(url) { if (fxImgs.length >= 12) { uiAlert('最多放 12 个，先删掉几个吧'); return false; } fxImgs.push({ id: uid('f'), url }); jset(KP, fxImgs); return true; }
     function drawSheet(done) {
@@ -228,15 +237,12 @@
             };
         });
     }
-    function pickBgImage() {
-        return new Promise((res) => {
-            const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
-            f.onchange = () => {
-                const file = f.files && f.files[0]; if (!file) return res(null); const r = new FileReader();
-                r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); let lum = 0.5; try { const t = document.createElement('canvas'); t.width = t.height = 16; const tc = t.getContext('2d'); tc.drawImage(im, 0, 0, 16, 16); const px = tc.getImageData(0, 0, 16, 16).data; let sum = 0; for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; lum = sum / (px.length / 4) / 255; } catch (e) { } res({ url: cv.toDataURL('image/jpeg', 0.75), lum }); }; im.onerror = () => res(null); im.src = r.result; };
-                r.onerror = () => res(null); r.readAsDataURL(file);
-            };
-            f.click();
+    async function pickBgImage() {
+        const file = await chooseImgFile(); if (!file) return null;
+        return readImgFile(file, (im) => {
+            const k = Math.min(1, 1280 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+            let lum = 0.5; try { const t = document.createElement('canvas'); t.width = t.height = 16; const tc = t.getContext('2d'); tc.drawImage(im, 0, 0, 16, 16); const px = tc.getImageData(0, 0, 16, 16).data; let sum = 0; for (let q = 0; q < px.length; q += 4) sum += 0.299 * px[q] + 0.587 * px[q + 1] + 0.114 * px[q + 2]; lum = sum / (px.length / 4) / 255; } catch (e) { }
+            return { url: cv.toDataURL('image/jpeg', 0.75), lum };
         });
     }
 
@@ -459,10 +465,12 @@
     }
     function secScene(T, withAI) {
         const all = allScenes(), chosen = sceneOf(T);
-        const cards = all.map((s) => '<button class="drm-sc' + (T.scene === s.id ? ' on' : '') + '" data-scene="' + esc(s.id) + '" style="--p1:' + s.pal[0] + ';--p2:' + s.pal[1] + ';--p3:' + s.pal[2] + '"><i class="seal">' + esc(s.seal) + '</i><span>' + esc(s.name) + '</span></button>').join('')
-            + (T.scene === 'tmp' && T.tmpScene ? '<button class="drm-sc on" data-scene="tmp" style="--p1:' + T.tmpScene.pal[0] + ';--p2:' + T.tmpScene.pal[1] + ';--p3:' + T.tmpScene.pal[2] + '"><i class="seal">' + esc(T.tmpScene.seal) + '</i><span>' + esc(T.tmpScene.name) + '</span></button>' : '')
-            + '<button class="drm-sc add" data-sceneadd="1"><i class="seal">＋</i><span>自己设计</span></button>';
-        return sec('scene', '场景', chosen.name, (withAI ? '<button class="drm-ai" data-ai="pick">让 TA 按人设挑一挑</button>' : '') + '<div class="drm-sg">' + cards + '</div><p class="drm-desc">' + esc(chosen.desc || '') + '</p>' + area(T, 'sceneNote', '补充场景细节（可空）', '例如：靠窗第二张桌子，桌上有一盆小多肉；老板在放爵士乐', 2), true);
+        const chip = cfg.card === 'chip';
+        const one = (s, on, id) => chip ? '<button class="drm-sn' + (on ? ' on' : '') + '" data-scene="' + esc(id) + '" style="--p2:' + s.pal[1] + '"><i></i>' + esc(s.name) + '</button>' : '<button class="drm-sc' + (on ? ' on' : '') + '" data-scene="' + esc(id) + '" style="--p1:' + s.pal[0] + ';--p2:' + s.pal[1] + ';--p3:' + s.pal[2] + '"><i class="seal">' + esc(s.seal) + '</i><span>' + esc(s.name) + '</span></button>';
+        const cards = all.map((s) => one(s, T.scene === s.id, s.id)).join('')
+            + (T.scene === 'tmp' && T.tmpScene ? one(T.tmpScene, true, 'tmp') : '')
+            + (chip ? '<button class="drm-sn add" data-sceneadd="1">＋ 自己设计</button>' : '<button class="drm-sc add" data-sceneadd="1"><i class="seal">＋</i><span>自己设计</span></button>');
+        return sec('scene', '场景', chosen.name, (withAI ? '<button class="drm-ai" data-ai="pick">让 TA 按人设挑一挑</button>' : '') + '<div class="' + (chip ? 'drm-sn-wrap' : 'drm-sg') + '">' + cards + '</div><p class="drm-desc">' + esc(chosen.desc || '') + '</p>' + area(T, 'sceneNote', '补充场景细节（可空）', '例如：靠窗第二张桌子，桌上有一盆小多肉；老板在放爵士乐', 2), true);
     }
     function secEvent(T) {
         let h = EVENTS.map((g) => '<div class="drm-gt">' + g[0] + '</div>' + chipSet(T, 'event', g[1], { tog: true })).join('');
@@ -492,7 +500,7 @@
             lv('dia', '对白占比') + lv('inner', '心理描写') + lv('env', '环境描写') +
             '<div class="drm-gt">对白引号</div>' + '<div class="xa-chips">' + QUOTES.map((q) => '<button data-set="quote" data-v="' + q + '" class="' + (T.quote === q ? 'on' : '') + '">' + q.charAt(0) + '对白' + q.charAt(1) + '</button>').join('') + '</div>' +
             '<div class="drm-gt">亲密尺度</div>' + '<div class="drm-mem">' + INTIM.map((m) => '<button data-set="intim" data-v="' + m[0] + '" class="' + (T.intim === m[0] ? 'on' : '') + '"><b>' + m[0] + '</b><small>' + m[1] + '</small></button>').join('') + '</div>' +
-            (T.intim === '自定义' ? area(T, 'intimCustom', '我的尺度（自己写）', '例如：可以有很浓的暧昧和缠绵的亲吻，多写心跳、呼吸和体温；再往后用转场带到第二天清晨', 4) + '<p class="drm-desc">你可以自由写想要的氛围和走向。不过露骨的性描写 TA 不会写，到那一步会用留白或转场带过。</p>' : ''));
+            (T.intim === '自定义' ? area(T, 'intimCustom', '我的尺度（自己写）', '例如：可以有很浓的暧昧和缠绵的亲吻，多写心跳、呼吸和体温；再往后用转场带到第二天清晨', 4) : ''));
     }
     function secExtra(T, withOpener) {
         return sec('extra', '更多要求', '都可以不填',
@@ -895,12 +903,12 @@
             theme: () => '<div class="drm-gt">低饱和主题（点一下套用）</div><div class="xa-chips">' + THEMES.map((t, i) => '<button data-th="a" data-i="' + i + '">' + t[0] + '</button>').join('') + '</div>' +
                 '<div class="drm-gt">我的主题</div>' + (lib.themes.length ? lib.themes.map((t) => '<div class="drm-row"><div><b>' + esc(t.name) + '</b></div><div class="drm-colr"><button class="drm-mini" data-th="m" data-id="' + t.id + '">套用</button><button class="drm-mini dan" data-th="x" data-id="' + t.id + '">删除</button></div></div>').join('') : '<p class="drm-desc">把调好的外观整套存下来，下次一键套用。</p>') +
                 '<div class="xa-btns"><button data-th="s">把当前外观存为我的主题</button></div>' +
-                '<div class="drm-gt">版式</div>' + chipC('skin', SKINS) + '<div class="drm-gt">场景卡片样式（开场页）</div>' + chipC('card', [['soft', '柔和渐变'], ['flat', '纯色'], ['line', '线框']]) + rg('sat', '场景色彩饱和度', 0, 1.2, 0.05, ''),
+                '<div class="drm-gt">版式</div>' + chipC('skin', SKINS) + '<div class="drm-gt">场景卡片样式（开场页）</div>' + chipC('card', [['chip', '简洁标签'], ['soft', '柔和渐变'], ['flat', '纯色'], ['line', '线框']]) + rg('sat', '场景色彩饱和度', 0, 1.2, 0.05, ''),
             frame: () => '<div class="drm-gt">对话框样式</div>' + chipC('frame', [['auto', '跟随版式'], ['line', '细线框'], ['soft', '柔雾块'], ['plain', '无框分隔线'], ['card', '大卡片']]) +
                 '<div class="drm-gt">名字怎么显示</div>' + chipC('nm', [['tag', '压在边框上的小标签'], ['top', '上方小字'], ['none', '不显示']]) +
                 '<div class="drm-gt">还没开场时的提示</div>' + chipC('empty', [['none', '不显示'], ['mini', '一行小字'], ['full', '完整卡片']]) + '<div class="drm-gt">我说的话</div>' + chipC('me', [['right', '靠右'], ['left', '靠左']]) +
                 '<div class="drm-gt">线条粗细</div>' + chipC('fw', [['0.5', '极细'], ['1', '细'], ['1.5', '中']]) + '<div class="drm-gt">阅读宽度</div>' + chipC('pw', [['520', '窄'], ['640', '标准'], ['760', '宽'], ['900', '满']]) +
-                rg('rad', '圆角', 0, 28, 1, 'px') + rg('fo', '框内底色浓度', 0, 100, 5, '%') + rg('ps', '段落间距', 0.2, 1.6, 0.05, ''),
+                rg('ins', '左右留白', 0, 60, 2, 'px') + rg('rad', '圆角', 0, 28, 1, 'px') + rg('fo', '框内底色浓度', 0, 100, 5, '%') + rg('ps', '段落间距', 0.2, 1.6, 0.05, ''),
             bg: () => '<div class="drm-gt">背景类型</div>' + chipC('bgm', [['solid', '纯色'], ['grad', '渐变'], ['scene', '场景色'], ['image', '我的图片'], ['none', '跟随手机']]) +
                 (cfg.bgm === 'solid' || cfg.bgm === 'grad' ? '<div class="drm-gt">低饱和色卡</div><div class="drm-sws">' + SWATCH.map((c) => '<button data-sw="' + c + '" style="background:' + c + '"></button>').join('') + '</div>' + colr('bgc', cfg.bgm === 'grad' ? '起始色' : '背景色') + (cfg.bgm === 'grad' ? colr('bgc2', '结束色') + rg('bga', '渐变角度', 0, 360, 5, '°') : '') : '') +
                 (cfg.bgm === 'image' ? '<div class="xa-btns"><button data-bgimg="pick">' + (bgImg ? '换一张图片' : '选择图片') + '</button>' + (bgImg ? '<button class="dan" data-bgimg="clear">清除</button>' : '') + '</div>' + rg('bgblur', '模糊', 0, 24, 1, 'px') + rg('dim', '遮罩浓度', 0, 80, 5, '%') + chipC('dimc', [['dark', '深色遮罩'], ['light', '浅色遮罩']]) : '') +
@@ -951,7 +959,7 @@
                 if (d.fximg === 'draw') { drawSheet(() => { upd(); draw(); }); return; }
                 if (d.fxdel) { fxImgs = fxImgs.filter((q) => q.id !== d.fxdel); jset(KP, fxImgs); upd(); draw(); return; }
                 if (d.nomo) { cfg.fx = false; cfg.fade = false; upd(); draw(); uiAlert('已关闭所有动态效果', 1400); return; }
-                if (d.bgimg === 'pick') { const u = await pickBgImage(); if (u) { bgImg = u.url; jset(KB, u.url); cfg.bgm = 'image'; cfg.bgLum = u.lum; if (!cfg.dim) cfg.dim = 20; upd(); draw(); } return; }
+                if (d.bgimg === 'pick') { const u = await pickBgImage(); if (u) { if (!jset(KB, u.url)) return; bgImg = u.url; cfg.bgm = 'image'; cfg.bgLum = u.lum; if (!cfg.dim) cfg.dim = 20; upd(); draw(); } return; }
                 if (d.bgimg === 'clear') { bgImg = ''; jset(KB, ''); if (cfg.bgm === 'image') cfg.bgm = 'solid'; upd(); draw(); return; }
                 if (d.c) { cfg[d.c] = num(d.v); upd(); draw(); } else if (d.t) { cfg[d.t] = !cfg[d.t]; upd(); draw(); } else if (d.clr) { cfg[d.clr] = ''; upd(); draw(); }
                 else if (d.dt) { cfg.deco[d.dt] = !cfg.deco[d.dt]; upd(); draw(); } else if (d.dset) { cfg.deco[d.dset] = d.v; upd(); draw(); }
