@@ -17,7 +17,7 @@
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id), esc = (s) => escapeHtml(String(s == null ? '' : s));
-    const KF = 'drmForm', KC = 'drmCfg', KI = 'drmIdx', KL = 'drmLib', KQ = 'drmQuotes', KS = 'drmS:';
+    const KP = 'drmFxImgs', KB = 'drmBgImg', KF = 'drmForm', KC = 'drmCfg', KI = 'drmIdx', KL = 'drmLib', KQ = 'drmQuotes', KS = 'drmS:';
     const uid = (p) => (p || 'd') + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     const p2 = (n) => String(n).padStart(2, '0');
     function jget(k, d) { try { const v = JSON.parse(store.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
@@ -67,14 +67,17 @@
     const INTIM = [['清水', '只有友情与关心，没有任何亲密接触'], ['暧昧', '心动、脸红、不经意的肢体小接触（碰手、靠近、对视）'], ['亲昵', '可以有拥抱、牵手、轻吻等含蓄的亲昵，更进一步用留白或转场带过'], ['自定义', '你自己写：想要什么样的亲密氛围、写到哪一步为止']];
     const QUOTES = ['「」', '“”', '『』'];
     const FIELDS = ['时间', '地点', '天气', 'TA 在做什么', 'TA 的心情', 'TA 的心跳', '好感度', '气氛', 'TA 的穿着', 'TA 手里拿着', 'TA 的小心思'];
-    const SKINS = [['follow', '跟随主题'], ['book', '旧书页'], ['letter', '信纸'], ['diary', '手账'], ['ink', '水墨'], ['film', '电影'], ['night', '夜幕'], ['glass', '毛玻璃']];
+    const SKINS = [['mist', '韩系素净'], ['follow', '跟随主题'], ['book', '旧书页'], ['letter', '信纸'], ['diary', '手账'], ['ink', '水墨'], ['film', '电影'], ['night', '夜幕'], ['glass', '毛玻璃']];
     const FONTS = [['inherit', '跟随手机字体', ''], ['song', '宋体', '"Songti SC","STSong","Noto Serif SC","SimSun",serif'], ['kai', '楷体', '"Kaiti SC","STKaiti","KaiTi","Noto Serif SC",serif'], ['fang', '仿宋', '"STFangsong","FangSong","Songti SC",serif'], ['xing', '行楷', '"Xingkai SC","STXingkai","Kaiti SC",cursive'], ['hand', '手札体', '"Hannotate SC","Yuppy SC","Kaiti SC",cursive'], ['yuan', '圆体', '"Yuanti SC","Hiragino Maru Gothic ProN",sans-serif'], ['custom', '自己填', '']];
     const MEMS = [['rw', '连接聊天记忆 · 写回', 'TA 记得你们聊过的事；结束本章时，小结会存进 TA 的近期记忆册（标【线下】）'], ['ro', '连接聊天记忆 · 只读', 'TA 记得聊天，但这场戏不会改动任何聊天记忆'], ['none', '完全独立 · 平行时空', 'TA 只带人设和世界书，不知道你们聊过什么，演完也不留痕迹']];
 
     /* ================= 默认值与状态 ================= */
     const DEF_CFG = {
-        skin: 'follow', font: 'song', fontCustom: '', size: 16, lh: 1.95, indent: true, drop: false, fade: true, fx: true, bg: true,
+        v: 3, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 640, ps: 0.75, ls: 0, dqs: 'auto',
+        font: 'inherit', fontCustom: '', size: 15, lh: 1.95, indent: true, drop: false, fade: true,
+        bgm: 'solid', bgc: '#ebe8e4', bgc2: '#dcd8d3', bga: 160, bgblur: 0, bgLum: 0.3, dim: 0, dimc: 'dark', sat: 0.5, empty: 'mini', fx: false, fxm: 'scene', fxd: 16, fxs: 1, fxz: 1, fxo: 0.7, fxw: 0, fxc: '', fxsym: '♡ ✧ ⋆ ˚', fxv: 'fall', fdt: 0.32, card: 'soft',
         ink: '', dq: '', act: '', paper: '', align: 'left', temp: 1, keep: 16, autoSum: true, optSend: false,
+        deco: { on: true, pack: 'heart', mode: 'rand', wrap: 'none', head: true, tail: false, brk: true, corner: false, busy: true, pool: [] },
         quick: ['沉默地看着 TA', '点点头', '靠近一点', '先不说话，等 TA 开口', '换个话题']
     };
     const DEF_FORM = {
@@ -84,7 +87,12 @@
         must: '', avoid: '', rules: '', intimCustom: '', opener: 'ta', title: '',
         status: true, fields: ['时间', '地点', '天气', 'TA 在做什么', 'TA 的心情'], opts: true, optN: 3
     };
-    let cfg = Object.assign({}, DEF_CFG, jget(KC, {}));
+    let cfg = (function () {
+        const o = jget(KC, {}), d = clone(DEF_CFG);
+        if ((o.v || 0) < 2) { ['font', 'fontCustom', 'size', 'lh', 'indent', 'quick', 'keep', 'temp', 'autoSum', 'optSend'].forEach((k) => { if (o[k] !== undefined) d[k] = o[k]; }); return d; }
+        const c = Object.assign(d, o); c.deco = Object.assign({}, DEF_CFG.deco, o.deco || {}); if ((o.v || 0) < 3) c.fx = false; c.v = 3; return c;
+    })();
+    let bgImg = jget(KB, ''), fxImgs = jget(KP, []); if (!Array.isArray(fxImgs)) fxImgs = [];
     let form = Object.assign({}, clone(DEF_FORM), jget(KF, {}));
     let lib = Object.assign({ scenes: [], chips: {}, presets: [] }, jget(KL, {}));
     let idx = jget(KI, []);
@@ -93,7 +101,7 @@
         if (!Array.isArray(form.cast)) form.cast = [];
         ['tones', 'fields'].forEach((k) => { if (!Array.isArray(form[k])) form[k] = clone(DEF_FORM[k]); });
         if (!Array.isArray(cfg.quick)) cfg.quick = clone(DEF_CFG.quick);
-        if (!Array.isArray(lib.scenes)) lib.scenes = []; if (!lib.chips || typeof lib.chips !== 'object') lib.chips = {}; if (!Array.isArray(lib.presets)) lib.presets = [];
+        if (!Array.isArray(lib.scenes)) lib.scenes = []; if (!Array.isArray(lib.evGroups)) lib.evGroups = []; if (!Array.isArray(lib.themes)) lib.themes = []; if (!cfg.deco || typeof cfg.deco !== 'object') cfg.deco = clone(DEF_CFG.deco); if (!Array.isArray(cfg.deco.pool)) cfg.deco.pool = []; if (!lib.chips || typeof lib.chips !== 'object') lib.chips = {}; if (!Array.isArray(lib.presets)) lib.presets = [];
         if (!Array.isArray(idx)) idx = [];
     }
     fixShape();
@@ -124,27 +132,112 @@
     }
 
     /* ================= 外观 ================= */
+    const lumOf = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); if (!m) return 0.8; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
     function fontStack() {
         if (cfg.font === 'custom') { const v = String(cfg.fontCustom || '').replace(/[;{}<>\\]/g, '').trim(); return v ? v + ',serif' : ''; }
         const f = FONTS.find((x) => x[0] === cfg.font) || FONTS[1]; return f[2];
     }
+    const effFrame = () => cfg.frame === 'auto' ? (cfg.skin === 'mist' ? 'line' : 'auto') : cfg.frame;
+    function applyBg(el) {
+        if (!el) return; const d = el.dataset, set = (k, v) => { if (v === '' || v == null) el.style.removeProperty(k); else el.style.setProperty(k, v); };
+        d.bgm = cfg.bgm; set('--bgc', cfg.bgc); set('--bgc2', cfg.bgc2); set('--bga', String(cfg.bga)); set('--blur', cfg.bgblur + 'px'); set('--dim', String(cfg.dim / 100)); set('--dimc', cfg.dimc === 'light' ? '255,255,255' : '0,0,0'); set('--sat', String(cfg.sat));
+        set('--bgimg', cfg.bgm === 'image' && bgImg ? 'url("' + bgImg + '")' : '');
+        const l = cfg.bgm === 'solid' ? lumOf(cfg.bgc) : cfg.bgm === 'grad' ? (lumOf(cfg.bgc) + lumOf(cfg.bgc2)) / 2 : cfg.bgm === 'none' ? 0.9 : cfg.bgm === 'image' ? (cfg.dimc === 'light' ? (+cfg.bgLum || 0.3) + (1 - (+cfg.bgLum || 0.3)) * cfg.dim / 100 : (+cfg.bgLum || 0.3) * (1 - cfg.dim / 100)) : 0.6;
+        d.lum = l > 0.55 ? 'l' : 'd';
+    }
     function applyLook(el) {
-        if (!el) return;
-        const set = (k, v) => { if (v === '' || v == null) el.style.removeProperty(k); else el.style.setProperty(k, v); };
-        el.dataset.skin = cfg.skin; el.dataset.indent = cfg.indent ? '1' : '0'; el.dataset.drop = cfg.drop ? '1' : '0'; el.dataset.fade = cfg.fade ? '1' : '0'; el.dataset.align = cfg.align;
+        if (!el) return; const set = (k, v) => { if (v === '' || v == null) el.style.removeProperty(k); else el.style.setProperty(k, v); }, d = el.dataset;
+        d.skin = cfg.skin; d.frame = effFrame(); d.nm = cfg.nm; d.me = cfg.me; d.dqs = cfg.dqs === 'auto' ? '' : cfg.dqs;
+        d.indent = cfg.indent ? '1' : '0'; d.drop = cfg.drop ? '1' : '0'; d.fade = cfg.fade ? '1' : '0'; d.align = cfg.align;
         set('--fs', cfg.size + 'px'); set('--lh', String(cfg.lh)); set('--ff', fontStack());
         set('--ink', cfg.ink); set('--dq', cfg.dq); set('--act', cfg.act); set('--paper', cfg.paper);
+        set('--fdt', cfg.fdt + 's'); set('--rad', cfg.rad + 'px'); set('--fw', cfg.fw + 'px'); set('--fop', cfg.fo + '%'); set('--ls', cfg.ls + 'em'); set('--pw', cfg.pw + 'px'); set('--ps', cfg.ps + 'em');
+        applyBg(el);
     }
     function applyScene(el, sc) {
         if (!el || !sc) return; const p = sc.pal || SCENES[0].pal;
-        el.style.setProperty('--p1', p[0]); el.style.setProperty('--p2', p[1]); el.style.setProperty('--p3', p[2]);
-        el.dataset.bg = cfg.bg ? '1' : '0';
+        el.style.setProperty('--p1', p[0]); el.style.setProperty('--p2', p[1]); el.style.setProperty('--p3', p[2]); applyBg(el);
+        if (cfg.bgm === 'scene') el.dataset.lum = (lumOf(p[1]) * 0.7 + 0.3 * 0.95) > 0.55 ? 'l' : 'd';
     }
+    function applyApp() { const a = $('dramaApp'); if (!a) return; a.style.setProperty('--sat', String(cfg.sat)); a.dataset.card = cfg.card; }
+    const normKind = (k) => (k === 'img' && !fxImgs.length ? 'sym' : k);
     function fxHtml(kind) {
-        if (!kind || kind === 'none') return '';
-        const n = kind === 'rain' ? 26 : kind === 'star' ? 30 : 16; let h = '';
-        for (let i = 0; i < n; i++) h += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--y:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (kind === 'rain' ? 0.9 + Math.random() * 0.9 : 7 + Math.random() * 9).toFixed(1) + 's;--dl:-' + (Math.random() * 12).toFixed(1) + 's;--s:' + (0.55 + Math.random() * 0.9).toFixed(2) + '"></i>';
+        kind = normKind(kind); if (!kind || kind === 'none') return '';
+        const base = kind === 'rain' ? 26 : kind === 'star' ? 30 : 16, n = Math.max(2, Math.min(70, Math.round(base * (+cfg.fxd || 16) / 16))), sp = Math.max(0.2, +cfg.fxs || 1), z = +cfg.fxz || 1;
+        const raw = String(cfg.fxsym || ''), syms = (raw.indexOf('\n') >= 0 ? raw.split('\n') : raw.split(/\s+/)).map((x) => x.trim()).filter(Boolean); let h = '';
+        for (let i = 0; i < n; i++) {
+            const dur = (kind === 'rain' ? 0.9 + Math.random() * 0.9 : 7 + Math.random() * 9) / sp, g = kind === 'sym' ? esc(syms.length ? syms[Math.floor(Math.random() * syms.length)] : '♡') : kind === 'img' ? '<img alt="" draggable="false" src="' + fxImgs[Math.floor(Math.random() * fxImgs.length)].url + '">' : '';
+            h += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--y:' + (Math.random() * 100).toFixed(1) + '%;--d:' + dur.toFixed(1) + 's;--dl:-' + (Math.random() * 12 / sp).toFixed(1) + 's;--s:' + ((0.55 + Math.random() * 0.9) * z).toFixed(2) + '">' + g + '</i>';
+        }
         return h;
+    }
+    function paintFx(el, kind) {
+        if (!el) return; kind = normKind(kind); const sig = [kind, cfg.fxd, cfg.fxs, cfg.fxz, cfg.fxsym, fxImgs.map((x) => x.id).join(',')].join('|');
+        if (el.dataset.sig !== sig) { el.innerHTML = fxHtml(kind); el.dataset.sig = sig; }
+        el.dataset.fx = kind; el.dataset.mv = cfg.fxv; el.classList.toggle('has-c', !!cfg.fxc);
+        el.style.setProperty('--fxo', String(cfg.fxo)); el.style.setProperty('--wx', (+cfg.fxw || 0) + 'px');
+        if (cfg.fxc) el.style.setProperty('--fxc', cfg.fxc); else el.style.removeProperty('--fxc');
+    }
+    function fxKind(sc) { if (!cfg.fx) return 'none'; return !cfg.fxm || cfg.fxm === 'scene' ? (sc && sc.fx) || 'none' : cfg.fxm; }
+
+    /* ================= 颜文字 / 符号装饰 ================= */
+    const DECOS = {
+        heart: ['⁺˚.♡', '˖°♡', '♡·˖˚', '♡*.+˚', '˚₊·♡', '₊˚⊹♡', '⋆｡°♡', '♡ ˖ ࣪', '𐙚 ♡', '·˚ ༘♡'],
+        star: ['✧˖°', '⋆˚✿˖°', '✦ ₊ ˚', '₊˚✧', '˖ ݁✧', '⋆｡˚✩', '⁺₊✧', '✶ ‧₊˚', '˚₊‧✦', '·✧ ₊'],
+        pet: ['ᐢ..ᐢ', '₍ᐢ.ˬ.ᐢ₎', '૮ ˶ᵔ ᵕ ᵔ˶ ა', '₍˄·͈༝·͈˄₎', 'ᓚᘏᗢ', 'ʕ•ᴥ•ʔ', '(˶ᵔ ᵕ ᵔ˶)', 'ᵔ ᵕ ᵔ', 'ᕱ ᕱ ‧'],
+        flower: ['✿', '❀˖°', '˚୨୧˚', '𓂃 𓈒𓏸', '⸝⸝ ♡', '꒰ ˘͈ᵕ˘͈ ꒱', '❁', '⚘˖°', '˖ ࣪⊹ ✿'],
+        mini: ['·', '· · ·', '—', '˙˙˙', '⌒', '‧̍̊', 'ˎˊ˗']
+    };
+    const DPACKS = [['heart', '爱心'], ['star', '星星'], ['pet', '小动物'], ['flower', '花朵'], ['mini', '极简'], ['none', '只用我自己的']];
+    const DWRAPS = [['none', '无', '%'], ['kk', '꒰ 名字 ꒱', '꒰ % ꒱'], ['sp', '˖ 名字 ˖', '˖ % ˖'], ['hh', '♡ 名字 ♡', '♡ % ♡'], ['dt', '· 名字 ·', '· % ·']];
+    function decoPool() { const d = cfg.deco, base = d.pack === 'none' ? [] : (DECOS[d.pack] || []); return base.concat((d.pool || []).filter(Boolean)); }
+    function decoPick(key) {
+        const d = cfg.deco; if (!d.on) return ''; const pl = decoPool(); if (!pl.length) return ''; if (d.mode === 'fixed') return pl[0];
+        let h = 0; const k = String(key); for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return pl[h % pl.length];
+    }
+    function dcSpan(slot, key, cls) { const d = cfg.deco; if (!d.on || !d[slot]) return ''; const t = decoPick(key + slot); return t ? '<i class="dc ' + (cls || '') + '">' + esc(t) + '</i>' : ''; }
+    function wrapName(n) { const w = (DWRAPS.find((x) => x[0] === cfg.deco.wrap) || DWRAPS[0])[2]; return w.replace('%', () => n); }
+    function pickFxImage() {
+        return new Promise((res) => {
+            const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+            f.onchange = () => {
+                const file = f.files && f.files[0]; if (!file) return res(null); const r = new FileReader();
+                r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 128 / Math.max(im.width, im.height, 1)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/png')); }; im.onerror = () => res(null); im.src = r.result; };
+                r.onerror = () => res(null); r.readAsDataURL(file);
+            };
+            f.click();
+        });
+    }
+    function addFxImg(url) { if (fxImgs.length >= 12) { uiAlert('最多放 12 个，先删掉几个吧'); return false; } fxImgs.push({ id: uid('f'), url }); jset(KP, fxImgs); return true; }
+    function drawSheet(done) {
+        sheet('手绘一个粒子', '<div class="drm-cv"><canvas id="drCv" width="256" height="256"></canvas></div><div class="drm-row"><div><b>颜色</b></div><input type="color" id="drCol" value="#b89aa8"></div><div class="drm-row rg"><div><b>笔刷</b><em id="drSzv">6px</em></div><input type="range" id="drSz" min="2" max="30" value="6"></div><div class="xa-chips"><button id="drEr">橡皮</button><button id="drUn">撤销</button><button id="drCl">清空</button></div><div class="xa-btns"><button class="pri" id="drOk">存为粒子</button></div>', (b, api) => {
+            const cv = $('drCv'), ctx = cv.getContext('2d'), st = []; let draw = false, erase = false, lx = 0, ly = 0;
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+            const line = (x, y) => { ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over'; ctx.strokeStyle = $('drCol').value; ctx.lineWidth = +$('drSz').value; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x, y); ctx.stroke(); lx = x; ly = y; };
+            cv.addEventListener('pointerdown', (e) => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { } st.push(ctx.getImageData(0, 0, 256, 256)); if (st.length > 20) st.shift(); draw = true; [lx, ly] = pos(e); line(lx + 0.01, ly + 0.01); });
+            cv.addEventListener('pointermove', (e) => { if (!draw) return; e.preventDefault(); const [x, y] = pos(e); line(x, y); });
+            ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => cv.addEventListener(n, () => { draw = false; }));
+            $('drSz').oninput = (e) => { $('drSzv').textContent = e.target.value + 'px'; };
+            $('drEr').onclick = (e) => { erase = !erase; e.target.classList.toggle('on', erase); };
+            $('drUn').onclick = () => { const x = st.pop(); if (x) ctx.putImageData(x, 0, 0); };
+            $('drCl').onclick = () => { st.push(ctx.getImageData(0, 0, 256, 256)); ctx.clearRect(0, 0, 256, 256); };
+            $('drOk').onclick = () => {
+                const d = ctx.getImageData(0, 0, 256, 256).data; let any = false; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) { any = true; break; } if (!any) { uiAlert('先画点什么吧'); return; }
+                const o = document.createElement('canvas'); o.width = o.height = 128; o.getContext('2d').drawImage(cv, 0, 0, 128, 128); if (addFxImg(o.toDataURL('image/png'))) { api.close(); done && done(); }
+            };
+        });
+    }
+    function pickBgImage() {
+        return new Promise((res) => {
+            const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+            f.onchange = () => {
+                const file = f.files && f.files[0]; if (!file) return res(null); const r = new FileReader();
+                r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); let lum = 0.5; try { const t = document.createElement('canvas'); t.width = t.height = 16; const tc = t.getContext('2d'); tc.drawImage(im, 0, 0, 16, 16); const px = tc.getImageData(0, 0, 16, 16).data; let sum = 0; for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; lum = sum / (px.length / 4) / 255; } catch (e) { } res({ url: cv.toDataURL('image/jpeg', 0.75), lum }); }; im.onerror = () => res(null); im.src = r.result; };
+                r.onerror = () => res(null); r.readAsDataURL(file);
+            };
+            f.click();
+        });
     }
 
     /* ================= 提示词 ================= */
@@ -373,6 +466,7 @@
     }
     function secEvent(T) {
         let h = EVENTS.map((g) => '<div class="drm-gt">' + g[0] + '</div>' + chipSet(T, 'event', g[1], { tog: true })).join('');
+        lib.evGroups.forEach((g) => { h += '<div class="drm-gt">' + esc(g.name) + '</div>' + chipSet(T, 'event', g.items, { tog: true }); });
         const ex = lib.chips.event || []; if (ex.length) h += '<div class="drm-gt">我的</div>' + chipSet(T, 'event', ex, { tog: true });
         h += '<div class="xa-chips"><button class="add" data-add="event" data-list="event">＋自己写一个事件</button></div>' + area(T, 'eventFree', '补充事件细节（可空）', '例如：TA 其实早就知道我今天要来，在门口等了十分钟却装作刚到', 2);
         return sec('event', '事件', T.event || clip(T.eventFree, 12) || '自然发生', h, true);
@@ -476,7 +570,7 @@
         const el = document.createElement('div'); el.id = 'dramaApp'; el.className = 'app-screen hidden'; el.style.position = 'absolute';
         el.innerHTML = '<div class="app-header"><button id="drmBack">‹ 返回</button><span>剧场</span><button class="hdr-btn" id="drmLook">美化</button></div><div class="drm-tabs" id="drmTabs"></div><div class="scroll-area xa-body drm-body" id="drmBody"></div><div class="drm-bar" id="drmBar"></div>';
         ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
-        $('drmBack').onclick = () => goHome();
+        applyApp(); $('drmBack').onclick = () => goHome();
         $('drmLook').onclick = () => lookSheet();
         $('drmTabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; view = b.dataset.tab; render(); };
         new MutationObserver(() => { if (!el.classList.contains('hidden') && !cur) render(); }).observe(el, { attributes: true, attributeFilter: ['class'] });
@@ -524,7 +618,7 @@
         try {
             const fake = { setup: form, turns: [], scene: sceneOf(form), charId: c.id };
             const cs0 = castOf(fake), grp0 = cs0.length > 1;
-            const sys = (grp0 ? '你们是「' + cs0.map((x) => x.name).join('」「') + '」几位角色，要一起和我演一场戏。请站在整个群体的角度，根据每个人的人设和彼此、与我的关系，挑出 4 个「最适合你们几位同时出现的场景 + 事件」，要让每个人都有发挥的空间。\n只输出 JSON 数组，不要任何别的文字：[{"scene":"场景名(8字内)","desc":"一句话场景描述(40字内)","event":"事件(16字内)","why":"为什么适合你们(24字内)"}]\n\n' + cs0.map((x) => '===角色资料：' + x.name + '===\n' + buildCharacterCard(x, 'offline')).join('\n\n') : '你是「' + c.name + '」本人。请根据你的人设（性格、爱好、生活习惯、与我的关系）和你对我的了解，挑出 4 个「最像你会和我一起出现的场景 + 事件」。必须贴合人设、各有不同，不要千篇一律。\n只输出 JSON 数组，不要任何别的文字：[{"scene":"场景名(8字内)","desc":"一句话场景描述(40字内)","event":"事件(16字内)","why":"为什么这么贴合你(24字内)"}]\n\n===角色资料===\n' + buildCharacterCard(c, 'offline') + memText(c, fake));
+            const sys = (grp0 ? '你们是「' + cs0.map((x) => x.name).join('」「') + '」几位角色，要一起和我演一场戏。请站在整个群体的角度，根据每个人的人设和彼此、与我的关系，挑出 4 个「最适合你们几位同时出现的场景 + 事件」，要让每个人都有发挥的空间。\n只输出 JSON 数组，不要任何别的文字：[{"scene":"场景名(8字内)","desc":"一句话场景描述(40字内)","event":"事件(16字内)","why":"为什么适合你们(24字内)"}]\n\n' + cs0.map((x) => '===角色资料：' + x.name + '===\n' + String(buildCharacterCard(x, 'offline')).slice(0, 1200)).join('\n\n') : '你是「' + c.name + '」本人。请根据你的人设（性格、爱好、生活习惯、与我的关系）和你对我的了解，挑出 4 个「最像你会和我一起出现的场景 + 事件」。必须贴合人设、各有不同，不要千篇一律。\n只输出 JSON 数组，不要任何别的文字：[{"scene":"场景名(8字内)","desc":"一句话场景描述(40字内)","event":"事件(16字内)","why":"为什么这么贴合你(24字内)"}]\n\n===角色资料===\n' + buildCharacterCard(c, 'offline') + memText(c, fake));
             const raw = await chatCompletion([{ role: 'system', content: sys }, { role: 'user', content: '我是「' + me + '」。给我 4 个选择吧。' }], 1.0);
             if (my !== token) return; const m = /\[[\s\S]*\]/.exec(String(raw)); list = JSON.parse(m ? m[0] : '[]').filter((x) => x && x.scene).slice(0, 4);
         } catch (e) { uiAlert('没挑成：' + (e && e.message || '格式不对，再试一次')); }
@@ -599,10 +693,20 @@
         const LN = { event: '事件', weather: '天气', rel: '关系', style: '文风', tone: '基调', field: '状态栏字段' };
         body.innerHTML = '<div class="xa-title">我的场景</div>' + (lib.scenes.length ? '<div class="drm-sg">' + lib.scenes.map((s) => '<button class="drm-sc" data-esc="' + s.id + '" style="--p1:' + s.pal[0] + ';--p2:' + s.pal[1] + ';--p3:' + s.pal[2] + '"><i class="seal">' + esc(s.seal) + '</i><span>' + esc(s.name) + '</span></button>').join('') + '</div>' : '<p class="drm-desc">还没有自己设计的场景。</p>') + '<div class="xa-btns"><button data-new="1">＋设计一个场景</button></div>' +
             '<div class="xa-title">我的开场模板</div>' + (lib.presets.length ? lib.presets.map((p) => '<div class="drm-hr" data-p="' + p.id + '"><div class="l"><b>' + esc(p.name) + '</b><span>' + esc(sceneOf(p.form).name + (evText(p.form) ? ' · ' + evText(p.form) : '')) + '</span></div><button class="drm-mini" data-use="1">载入</button><button class="drm-mini dan" data-rmp="1">删除</button></div>').join('') : '<p class="drm-desc">在「开场」页底部点「存为模板」。</p>') +
+            '<div class="xa-title">我的事件分组</div>' + (lib.evGroups.length ? lib.evGroups.map((g) => '<div class="drm-hr" data-eg="' + g.id + '"><div class="l"><b>' + esc(g.name) + '</b><span>' + esc(g.items.join('、')) + '</span></div><button class="drm-mini" data-ege="1">编辑</button><button class="drm-mini dan" data-egd="1">删除</button></div>').join('') : '<p class="drm-desc">把常用事件按类别收成一组，开场页会单独显示这一组。</p>') + '<div class="xa-btns"><button data-egn="1">＋新建事件分组</button></div>' +
             '<div class="xa-title">我加的选项词</div>' + (chipsAll.length ? '<div class="xa-chips">' + chipsAll.map((c) => '<button data-rmc="' + c[0] + '|' + esc(c[1]) + '">' + (LN[c[0]] || c[0]) + '：' + esc(c[1]) + ' ×</button>').join('') + '</div>' : '<p class="drm-desc">在开场页点「＋自己写」加的词会收在这里，点一下可删除。</p>') +
             '<div class="xa-title">数据</div><div class="xa-btns"><button data-exp="1">导出素材（复制）</button><button data-imp="1">导入素材</button></div><div class="drm-gap"></div>';
         body.onclick = async (e) => {
             const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+            if (d.egn !== undefined || d.ege !== undefined) {
+                const g = d.ege !== undefined ? lib.evGroups.find((x) => x.id === b.closest('[data-eg]').dataset.eg) : null;
+                const name = await uiPrompt('分组名字：', g ? g.name : '', { placeholder: '例如：我们的小日常' }); if (!name || !String(name).trim()) return;
+                const items = await uiPrompt('这一组有哪些事件？一行一个：', g ? g.items.join('\n') : '', { multiline: true }); if (items === null) return;
+                const arr = String(items).split(/[\n，,、]/).map((x) => x.trim()).filter(Boolean).slice(0, 30); if (!arr.length) { uiAlert('至少写一个事件'); return; }
+                if (g) { g.name = String(name).trim().slice(0, 12); g.items = arr; } else lib.evGroups.push({ id: uid('eg'), name: String(name).trim().slice(0, 12), items: arr });
+                saveLib(); render(); return;
+            }
+            if (d.egd !== undefined) { if (await uiConfirm('删除这个分组吗？')) { lib.evGroups = lib.evGroups.filter((x) => x.id !== b.closest('[data-eg]').dataset.eg); saveLib(); render(); } return; }
             if (d.esc) { const s = lib.scenes.find((x) => x.id === d.esc); const r = await sceneEditor(s); if (r) render(); else if (s && await uiConfirm('要删除场景「' + s.name + '」吗？')) { lib.scenes = lib.scenes.filter((x) => x.id !== s.id); saveLib(); render(); } return; }
             if (d.new) { await sceneEditor(null); render(); return; }
             if (d.use) { const p = lib.presets.find((q) => q.id === b.closest('[data-p]').dataset.p); if (p) { form = Object.assign({}, clone(DEF_FORM), clone(p.form)); fixShape(); saveForm(); view = 'new'; render(); } return; }
@@ -642,21 +746,26 @@
         $('drmCont').onclick = () => { if (!busy) gen('cont'); }; $('drmSend').onclick = send;
         renderHead(); renderRead('bottom'); renderDock(); renderStat();
     }
-    function refreshFx() { const p = $('drmPlay'); if (!p || !cur) return; const f = p.querySelector('.drm-fx'); f.innerHTML = cfg.fx ? fxHtml(cur.scene.fx) : ''; f.dataset.fx = cur.scene.fx; applyScene(p, cur.scene); }
+    function refreshFx() { const p = $('drmPlay'); if (!p || !cur) return; paintFx(p.querySelector('.drm-fx'), fxKind(cur.scene)); applyScene(p, cur.scene); }
     function closePlay() { const p = $('drmPlay'); if (p) p.remove(); const app = $('dramaApp'); if (app) app.classList.remove('playing'); cur = null; render(); }
     function renderHead() { const s = cur; if (!s || !$('drmTitle')) return; $('drmTitle').textContent = s.title; $('drmSub').textContent = s.charName + ' · ' + s.scene.name + ' · ' + memLabel(s); }
     function kindAfter(s) { const l = s.turns[s.turns.length - 1]; if (!l) return 'open'; return l.role === 'brk' && l.ask ? 'brk' : 'reroll'; }
     function turnHtml(t, i, s, me, c) {
-        if (t.role === 'brk') return '<div class="drm-brk' + (t.kind === 'chapter' ? ' ch' : '') + '" data-i="' + i + '"><i class="orn"></i><span>' + esc(t.text) + '</span><i class="orn"></i></div>';
-        const isMe = t.role === 'user';
-        return '<section class="drm-t ' + (isMe ? 'me' : 'ai') + '" data-i="' + i + '"><header data-seal="' + esc(s.scene.seal) + '"><em>' + esc(isMe ? me : (s.setup.cast && s.setup.cast.length ? s.charName.replace(/、/g, ' · ') : (c ? c.name : s.charName))) + '</em></header><div class="drm-tx">' + fmt(t.text) + '</div></section>';
+        const key = t.id || ('i' + i);
+        if (t.role === 'brk') return '<div class="drm-brk' + (t.kind === 'chapter' ? ' ch' : '') + '" data-i="' + i + '"><i class="orn"></i><span>' + dcSpan('brk', key) + esc(t.text) + dcSpan('brk', key + 'b') + '</span><i class="orn"></i></div>';
+        const isMe = t.role === 'user', label = s.setup && s.setup.cast && s.setup.cast.length ? String(s.charName).replace(/、/g, ' · ') : (c ? c.name : s.charName);
+        return '<section class="drm-t ' + (isMe ? 'me' : 'ai') + '" data-i="' + i + '"><header data-seal="' + esc(s.scene.seal) + '"><em>' + esc(isMe ? me : wrapName(label)) + '</em>' + (isMe ? '' : dcSpan('head', key)) + '</header>' + (isMe ? '' : dcSpan('corner', key, 'corner')) + '<div class="drm-tx">' + fmt(t.text) + '</div>' + (isMe ? '' : dcSpan('tail', key, 'tail')) + '</section>';
     }
     function renderRead(mode) {
         const p = $('drmPlay'), s = cur; if (!p || !s) return; const rd = $('drmRead'), sc = $('drmScroll'), c = getChar(s.charId), me = c ? myName(c) : '我';
         let h = s.turns.map((t, i) => turnHtml(t, i, s, me, c)).join('');
-        if (!s.turns.length && !(busy && busyS === s)) h = '<div class="drm-empty"><i class="seal">' + esc(s.scene.seal) + '</i><b>' + esc(s.scene.name) + '</b><p>' + esc(s.scene.desc || '') + '</p><small>' + (s.setup.opener === 'me' ? '由你先开场：写下第一个动作或对白吧' : '点下面的按钮，让 TA 写开场') + '</small></div>';
-        if (busy && busyS === s) h += '<div class="drm-busy"><span><i></i><i></i><i></i></span><em>' + esc(s.charName) + ' 正在写…</em><button data-cancel="1">取消</button></div>';
-        rd.innerHTML = h;
+        if (!s.turns.length && !(busy && busyS === s) && cfg.empty !== 'none') {
+            const hint = s.setup.opener === 'me' ? '由你先开场：写下第一个动作或对白吧' : '点下面的按钮，让 TA 写开场';
+            h = cfg.empty === 'full' ? '<div class="drm-empty">' + dcSpan('busy', 'e') + '<i class="seal">' + esc(s.scene.seal) + '</i><b>' + esc(s.scene.name) + '</b><p>' + esc(s.scene.desc || '') + '</p><small>' + hint + '</small></div>'
+                : '<div class="drm-empty mini">' + dcSpan('busy', 'e') + '<b>' + esc(s.scene.name) + '</b><span>' + esc(s.scene.desc || '') + '</span><small>' + hint + '</small></div>';
+        }
+        if (busy && busyS === s) h += '<div class="drm-busy">' + dcSpan('busy', 'b' + busy) + '<span><i></i><i></i><i></i></span><em>' + esc(s.charName) + ' 正在写…</em><button data-cancel="1">取消</button></div>';
+        rd.innerHTML = h; rd.classList.toggle('empty', !s.turns.length);
         if (mode === 'bottom') sc.scrollTop = sc.scrollHeight;
         else if (mode === 'lastai') { const els = rd.querySelectorAll('.drm-t.ai'), el = els[els.length - 1]; if (el) el.classList.add('fresh'); if (el) sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 12; }
     }
@@ -756,38 +865,105 @@
             });
     }
 
-    /* ================= 美化面板 ================= */
+    /* ================= 美化面板（分页） ================= */
     const SAMPLE = '雨还没停。TA 把伞往你这边偏了偏，自己的肩膀湿了一半也不说。\n「走吧，再站下去你要感冒了。」\n（其实，是我自己想多待一会儿。）';
+    const SAMPLE_SC = { pal: ['#e6e1da', '#cfc7bd', '#a89f95'], seal: '雨', fx: 'none' };
+    const THEMES = [
+        ['奶茶', { skin: 'mist', bgm: 'solid', bgc: '#ebe5dd' }],
+        ['雾灰', { skin: 'mist', bgm: 'solid', bgc: '#e7e9eb', ink: '#454a4f', paper: '#f7f8f9' }],
+        ['豆沙', { skin: 'mist', bgm: 'solid', bgc: '#eadfdf', ink: '#52464b', paper: '#faf6f6' }],
+        ['抹茶', { skin: 'mist', bgm: 'solid', bgc: '#e1e6dc', ink: '#444b42', paper: '#f7f9f4' }],
+        ['雾蓝', { skin: 'mist', bgm: 'solid', bgc: '#dfe5ec', ink: '#414852', paper: '#f6f8fb' }],
+        ['燕麦渐变', { skin: 'mist', bgm: 'grad', bgc: '#efe9df', bgc2: '#dcd3c7', bga: 170 }],
+        ['夜读', { skin: 'mist', bgm: 'solid', bgc: '#2a292d', ink: '#d8d4cf', paper: '#38363b', dq: '#f2ede7', act: '#9a958f' }],
+        ['旧书页', { skin: 'book', frame: 'auto', bgm: 'solid', bgc: '#e4dccd' }],
+        ['玻璃', { skin: 'glass', frame: 'auto', bgm: 'scene' }]
+    ];
+    const SWATCH = ['#ebe5dd', '#e7e9eb', '#eadfdf', '#e1e6dc', '#dfe5ec', '#e6e0ea', '#f1ece3', '#d9d4cf', '#2a292d', '#1f2430'];
+    const THEME_KEYS = ['skin', 'frame', 'rad', 'fw', 'fo', 'nm', 'me', 'dqs', 'bgm', 'bgc', 'bgc2', 'bga', 'bgblur', 'dim', 'dimc', 'sat', 'ink', 'dq', 'act', 'paper'];
+    const MY_KEYS = THEME_KEYS.concat(['bgLum', 'font', 'fontCustom', 'size', 'lh', 'ls', 'ps', 'pw', 'align', 'indent', 'drop', 'fade', 'card', 'fx', 'fxm', 'fxd', 'fxs', 'fxz', 'fxo', 'fxw', 'fxc', 'fxsym', 'fxv', 'fdt']);
+    let lt = 'theme';
+    const LTABS = [['theme', '主题'], ['frame', '对话框'], ['bg', '背景'], ['fx', '动效'], ['deco', '装饰'], ['text', '文字'], ['more', '行为']];
     function lookSheet() {
-        const colorRow = (k, label) => '<div class="drm-row"><div><b>' + label + '</b></div><div class="drm-colr"><input type="color" data-col="' + k + '" value="' + (cfg[k] || '#888888') + '"><button class="drm-mini" data-clr="' + k + '">' + (cfg[k] ? '还原' : '默认') + '</button></div></div>';
+        const num = (v) => (/^-?\d+(\.\d+)?$/.test(v) ? parseFloat(v) : v);
+        const chipC = (k, pairs) => '<div class="xa-chips">' + pairs.map((p) => '<button data-c="' + k + '" data-v="' + p[0] + '" class="' + (String(cfg[k]) === String(p[0]) ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>';
         const tg = (k, l, sub) => '<div class="drm-row"><div><b>' + l + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><button class="drm-sw' + (cfg[k] ? ' on' : '') + '" data-t="' + k + '"><i></i></button></div>';
+        const dt = (k, l, sub) => '<div class="drm-row"><div><b>' + l + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><button class="drm-sw' + (cfg.deco[k] ? ' on' : '') + '" data-dt="' + k + '"><i></i></button></div>';
         const rg = (k, l, mn, mx, st, unit) => '<div class="drm-row rg"><div><b>' + l + '</b><em id="rv_' + k + '">' + cfg[k] + (unit || '') + '</em></div><input type="range" data-r="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + cfg[k] + '" data-u="' + (unit || '') + '"></div>';
-        const ctl = () => '<div class="drm-gt">版式</div><div class="xa-chips">' + SKINS.map((x) => '<button data-c="skin" data-v="' + x[0] + '" class="' + (cfg.skin === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
-            '<div class="drm-gt">字体</div><div class="xa-chips">' + FONTS.map((x) => '<button data-c="font" data-v="' + x[0] + '" class="' + (cfg.font === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
-            (cfg.font === 'custom' ? '<label class="drm-f"><span>字体名（用「字体」里导入过的，或系统里有的）</span><input data-ci="fontCustom" value="' + esc(cfg.fontCustom) + '" placeholder="例如：LXGW WenKai"></label>' : '') +
-            rg('size', '字号', 13, 24, 1, 'px') + rg('lh', '行距', 1.5, 2.6, 0.05, '') +
-            '<div class="drm-gt">对齐</div><div class="drm-seg"><button data-c="align" data-v="left" class="' + (cfg.align === 'left' ? 'on' : '') + '">靠左</button><button data-c="align" data-v="justify" class="' + (cfg.align === 'justify' ? 'on' : '') + '">两端对齐</button></div>' +
-            tg('indent', '首行缩进') + tg('drop', '首字下沉', '每段回复的第一个字放大') + tg('fade', '逐段浮现', '新内容一段一段淡入') + tg('bg', '场景渐变背景') + tg('fx', '场景氛围特效', '雨、雪、花瓣、萤火……') + tg('optSend', '点选项直接发送') +
-            '<div class="drm-gt">颜色（默认跟随版式）</div>' + colorRow('ink', '正文') + colorRow('dq', '对白') + colorRow('act', '内心 / 括号') + colorRow('paper', '纸面') +
-            '<div class="drm-gt">行为</div>' + tg('autoSum', '自动整理前情提要', '演得很长时，把更早的内容压缩成提要，省字数也不忘事') + '<div class="drm-row"><div><b>保留最近原文</b><small>最近这么多段会原样发给 TA</small></div><div class="drm-step"><button data-k="-4">－</button><em>' + cfg.keep + ' 段</em><button data-k="4">＋</button></div></div>' +
-            rg('temp', '创意度', 0.6, 1.4, 0.05, '') +
-            '<label class="drm-f"><span>快捷短语（一行一个）</span><textarea data-q="1" rows="4">' + esc(cfg.quick.join('\n')) + '</textarea></label><div class="xa-btns"><button class="dan" data-reset="1">还原所有美化</button></div>';
-        const pvHtml = '<div class="drm-pv" id="drmPvW"><div class="drm-read" id="drmPv"><section class="drm-t ai"><header data-seal="雨"><em>TA</em></header><div class="drm-tx">' + fmt(SAMPLE) + '</div></section></div></div>';
-        sheet('美化', pvHtml + '<div id="drmLk">' + ctl() + '</div>', (b) => {
-            const box = b.querySelector('#drmLk'), pv = b.querySelector('#drmPv'), apply = () => { applyLook(pv); pv.parentNode.dataset.skin = cfg.skin; applyLook($('drmPlay')); const pl = $('drmPlay'); if (pl && cur) { applyScene(pl, cur.scene); refreshFx(); } };
-            const wrap = pv.parentNode; wrap.dataset.bg = '1'; applyLook(pv); wrap.style.setProperty('--p1', '#cfe8f5'); wrap.style.setProperty('--p2', '#7fb7da'); wrap.style.setProperty('--p3', '#3f7fae'); apply();
-            const draw = () => { const top = b.scrollTop; box.innerHTML = ctl(); b.scrollTop = top; }, upd = () => { saveCfg(); apply(); };
+        const colr = (k, l) => '<div class="drm-row"><div><b>' + l + '</b></div><div class="drm-colr"><input type="color" data-col="' + k + '" value="' + (cfg[k] || '#888888') + '"><button class="drm-mini" data-clr="' + k + '">' + (cfg[k] ? '还原' : '默认') + '</button></div></div>';
+        const tabs = {
+            theme: () => '<div class="drm-gt">低饱和主题（点一下套用）</div><div class="xa-chips">' + THEMES.map((t, i) => '<button data-th="a" data-i="' + i + '">' + t[0] + '</button>').join('') + '</div>' +
+                '<div class="drm-gt">我的主题</div>' + (lib.themes.length ? lib.themes.map((t) => '<div class="drm-row"><div><b>' + esc(t.name) + '</b></div><div class="drm-colr"><button class="drm-mini" data-th="m" data-id="' + t.id + '">套用</button><button class="drm-mini dan" data-th="x" data-id="' + t.id + '">删除</button></div></div>').join('') : '<p class="drm-desc">把调好的外观整套存下来，下次一键套用。</p>') +
+                '<div class="xa-btns"><button data-th="s">把当前外观存为我的主题</button></div>' +
+                '<div class="drm-gt">版式</div>' + chipC('skin', SKINS) + '<div class="drm-gt">场景卡片样式（开场页）</div>' + chipC('card', [['soft', '柔和渐变'], ['flat', '纯色'], ['line', '线框']]) + rg('sat', '场景色彩饱和度', 0, 1.2, 0.05, ''),
+            frame: () => '<div class="drm-gt">对话框样式</div>' + chipC('frame', [['auto', '跟随版式'], ['line', '细线框'], ['soft', '柔雾块'], ['plain', '无框分隔线'], ['card', '大卡片']]) +
+                '<div class="drm-gt">名字怎么显示</div>' + chipC('nm', [['tag', '压在边框上的小标签'], ['top', '上方小字'], ['none', '不显示']]) +
+                '<div class="drm-gt">还没开场时的提示</div>' + chipC('empty', [['none', '不显示'], ['mini', '一行小字'], ['full', '完整卡片']]) + '<div class="drm-gt">我说的话</div>' + chipC('me', [['right', '靠右'], ['left', '靠左']]) +
+                '<div class="drm-gt">线条粗细</div>' + chipC('fw', [['0.5', '极细'], ['1', '细'], ['1.5', '中']]) + '<div class="drm-gt">阅读宽度</div>' + chipC('pw', [['520', '窄'], ['640', '标准'], ['760', '宽'], ['900', '满']]) +
+                rg('rad', '圆角', 0, 28, 1, 'px') + rg('fo', '框内底色浓度', 0, 100, 5, '%') + rg('ps', '段落间距', 0.2, 1.6, 0.05, ''),
+            bg: () => '<div class="drm-gt">背景类型</div>' + chipC('bgm', [['solid', '纯色'], ['grad', '渐变'], ['scene', '场景色'], ['image', '我的图片'], ['none', '跟随手机']]) +
+                (cfg.bgm === 'solid' || cfg.bgm === 'grad' ? '<div class="drm-gt">低饱和色卡</div><div class="drm-sws">' + SWATCH.map((c) => '<button data-sw="' + c + '" style="background:' + c + '"></button>').join('') + '</div>' + colr('bgc', cfg.bgm === 'grad' ? '起始色' : '背景色') + (cfg.bgm === 'grad' ? colr('bgc2', '结束色') + rg('bga', '渐变角度', 0, 360, 5, '°') : '') : '') +
+                (cfg.bgm === 'image' ? '<div class="xa-btns"><button data-bgimg="pick">' + (bgImg ? '换一张图片' : '选择图片') + '</button>' + (bgImg ? '<button class="dan" data-bgimg="clear">清除</button>' : '') + '</div>' + rg('bgblur', '模糊', 0, 24, 1, 'px') + rg('dim', '遮罩浓度', 0, 80, 5, '%') + chipC('dimc', [['dark', '深色遮罩'], ['light', '浅色遮罩']]) : '') +
+                (cfg.bgm === 'scene' ? rg('sat', '场景色彩饱和度', 0, 1.2, 0.05, '') : '') +
+                '<p class="drm-desc">飘雪、粒子这类动态效果在「动效」页，默认是关的。</p>',
+            fx: () => tg('fx', '背景动态效果', '雪、雨、花瓣、萤火、符号……默认关闭') + (cfg.fx ? '<div class="drm-gt">类型</div>' + chipC('fxm', [['scene', '跟随场景']].concat(FXS.filter((f) => f[0] !== 'none')).concat([['sym', '我的符号'], ['img', '我的图片 / 手绘']])) +
+                rg('fxd', '数量', 4, 60, 2, '') + rg('fxs', '速度', 0.3, 2.5, 0.1, '×') + rg('fxz', '大小', 0.5, 2.5, 0.1, '×') + rg('fxo', '透明度', 0.1, 1, 0.05, '') + rg('fxw', '风向（左 ← → 右）', -150, 150, 10, 'px') + colr('fxc', '颜色（默认自动）') +
+                (cfg.fxm === 'sym' ? '<label class="drm-f"><span>用哪些符号当粒子（空格分隔；颜文字里有空格就一行一个）</span><textarea data-fxsym="1" rows="3">' + esc(cfg.fxsym) + '</textarea></label>' : '') +
+                (cfg.fxm === 'img' ? '<div class="drm-gt">我的图片粒子（' + fxImgs.length + '/12）</div><div class="drm-fxg">' + fxImgs.map((x) => '<div class="drm-fxi"><img alt="" src="' + x.url + '"><button data-fxdel="' + x.id + '">×</button></div>').join('') + '</div><div class="xa-btns"><button data-fximg="up">上传图片</button><button data-fximg="draw">手绘一个</button></div><p class="drm-desc">图片会缩成小图并保留透明背景（PNG 最好）；GIF 只用第一帧。随机混着飘，颜色设置对图片无效。</p>' : '') +
+                (cfg.fxm === 'sym' || cfg.fxm === 'img' ? '<div class="drm-gt">运动方式</div>' + chipC('fxv', [['fall', '飘落'], ['rise', '上升'], ['float', '漂浮']]) : '') : '') +
+                '<div class="drm-gt">文字动效</div>' + tg('fade', '逐段浮现', '新内容一段一段淡入') + (cfg.fade ? rg('fdt', '每段间隔', 0.1, 0.8, 0.05, 's') : '') +
+                '<div class="xa-btns"><button data-nomo="1">一键关闭所有动态</button></div>',
+            deco: () => tg2('on', '颜文字 / 符号装饰', '给对话加一点可爱的小点缀') + (cfg.deco.on ? '<div class="drm-gt">装饰风格</div><div class="xa-chips">' + DPACKS.map((p) => '<button data-dset="pack" data-v="' + p[0] + '" class="' + (cfg.deco.pack === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div><p class="drm-desc">' + esc(decoPool().slice(0, 8).join('   ')) + '</p>' +
+                '<div class="drm-gt">出现方式</div><div class="xa-chips">' + [['rand', '每处随机'], ['fixed', '固定用第一个']].map((p) => '<button data-dset="mode" data-v="' + p[0] + '" class="' + (cfg.deco.mode === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>' +
+                '<div class="drm-gt">名字两边</div><div class="xa-chips">' + DWRAPS.map((p) => '<button data-dset="wrap" data-v="' + p[0] + '" class="' + (cfg.deco.wrap === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>' +
+                dt('head', '回复署名旁') + dt('tail', '回复结尾') + dt('brk', '转场与章节') + dt('corner', '对话框角标') + dt('busy', '等待与空白页') +
+                '<label class="drm-f"><span>我自己的颜文字 / 符号（一行一个，会和上面的风格一起随机）</span><textarea data-pool="1" rows="4" placeholder="例如：\n₊˚⊹♡\n(˶ᵔ ᵕ ᵔ˶)">' + esc((cfg.deco.pool || []).join('\n')) + '</textarea></label>' : ''),
+            text: () => '<div class="drm-gt">字体</div>' + chipC('font', FONTS.map((f) => [f[0], f[1]])) + (cfg.font === 'custom' ? '<label class="drm-f"><span>字体名（用「字体」里导入过的，或系统里有的）</span><input data-ci="fontCustom" value="' + esc(cfg.fontCustom) + '" placeholder="例如：LXGW WenKai"></label>' : '') +
+                rg('size', '字号', 12, 24, 1, 'px') + rg('lh', '行距', 1.4, 2.6, 0.05, '') + rg('ls', '字间距', 0, 0.2, 0.01, 'em') + '<div class="drm-gt">对齐</div>' + chipC('align', [['left', '靠左'], ['justify', '两端对齐']]) +
+                tg('indent', '首行缩进') + tg('drop', '首字下沉', '每段回复的第一个字放大') + tg('fade', '逐段浮现', '新内容一段一段淡入') +
+                '<div class="drm-gt">对白怎么突出</div>' + chipC('dqs', [['auto', '跟随版式'], ['tone', '只变深色'], ['line', '细下划线'], ['mark', '荧光笔'], ['bold', '加粗'], ['none', '不突出']]) +
+                '<div class="drm-gt">颜色（默认跟随版式）</div>' + colr('ink', '正文') + colr('dq', '对白') + colr('act', '内心 / 括号') + colr('paper', '框内纸色'),
+            more: () => tg('autoSum', '自动整理前情提要', '演得很长时，把更早的内容压缩成提要，省字数也不忘事') + '<div class="drm-row"><div><b>保留最近原文</b><small>最近这么多段会原样发给 TA</small></div><div class="drm-step"><button data-k="-4">－</button><em>' + cfg.keep + ' 段</em><button data-k="4">＋</button></div></div>' +
+                tg('optSend', '点选项直接发送') + rg('temp', '创意度', 0.6, 1.4, 0.05, '') + '<label class="drm-f"><span>快捷短语（一行一个）</span><textarea data-q="1" rows="4">' + esc(cfg.quick.join('\n')) + '</textarea></label><div class="xa-btns"><button class="dan" data-reset="1">还原所有美化</button></div>'
+        };
+        function tg2(k, l, sub) { return dt(k, l, sub); }
+        const html = '<div class="drm-pv" id="drmPvW"><div class="drm-bg"></div><div class="drm-fx" id="drmPvFx"></div><div class="drm-read" id="drmPvR"></div></div><div class="drm-lt" id="drmLt"></div><div id="drmLk"></div>';
+        sheet('美化', html, (b) => {
+            const wrap = b.querySelector('#drmPvW'), box = b.querySelector('#drmLk'), bar = b.querySelector('#drmLt');
+            const pvr = () => { const fs = { scene: { seal: '雨' }, setup: { cast: [] }, charName: 'TA' }; b.querySelector('#drmPvR').innerHTML = turnHtml({ id: 'pv1', role: 'ai', text: SAMPLE }, 0, fs, '我', { name: 'TA' }) + turnHtml({ id: 'pv2', role: 'user', text: '「那我陪你走一段吧。」' }, 1, fs, '我', null); };
+            const apply = () => { applyLook(wrap); applyScene(wrap, SAMPLE_SC); const pl = $('drmPlay'); if (pl && cur) { applyLook(pl); applyScene(pl, cur.scene); refreshFx(); renderRead(); } applyApp(); paintFx(b.querySelector('#drmPvFx'), !cfg.fx ? 'none' : (cfg.fxm === 'scene' || !cfg.fxm ? 'snow' : cfg.fxm)); pvr(); };
+            const draw = () => { const top = b.scrollTop; bar.innerHTML = LTABS.map((t) => '<button data-lt="' + t[0] + '" class="' + (lt === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join(''); box.innerHTML = tabs[lt](); b.scrollTop = top; };
+            const upd = () => { saveCfg(); apply(); };
+            draw(); apply();
+            bar.addEventListener('click', (e) => { const x = e.target.closest('[data-lt]'); if (x) { lt = x.dataset.lt; draw(); } });
             box.addEventListener('input', (e) => {
-                const t = e.target; if (t.dataset.r) { cfg[t.dataset.r] = parseFloat(t.value); const lab = b.querySelector('#rv_' + t.dataset.r); if (lab) lab.textContent = cfg[t.dataset.r] + (t.dataset.u || ''); upd(); }
+                const t = e.target;
+                if (t.dataset.r) { cfg[t.dataset.r] = parseFloat(t.value); const lab = b.querySelector('#rv_' + t.dataset.r); if (lab) lab.textContent = cfg[t.dataset.r] + (t.dataset.u || ''); upd(); }
                 else if (t.dataset.col) { cfg[t.dataset.col] = t.value; upd(); } else if (t.dataset.ci) { cfg[t.dataset.ci] = t.value; upd(); }
+                else if (t.dataset.fxsym) { cfg.fxsym = t.value; upd(); }
+                else if (t.dataset.pool) { cfg.deco.pool = t.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40); upd(); }
                 else if (t.dataset.q) { cfg.quick = t.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 12); saveCfg(); }
             });
             box.addEventListener('change', (e) => { if (e.target.dataset.col) draw(); });
             box.addEventListener('click', async (e) => {
                 const x = e.target.closest('button'); if (!x) return; const d = x.dataset;
-                if (d.c) { cfg[d.c] = d.v; upd(); draw(); } else if (d.t) { cfg[d.t] = !cfg[d.t]; upd(); draw(); } else if (d.clr) { cfg[d.clr] = ''; upd(); draw(); }
+                if (d.fximg === 'up') { const u = await pickFxImage(); if (u && addFxImg(u)) { upd(); draw(); } return; }
+                if (d.fximg === 'draw') { drawSheet(() => { upd(); draw(); }); return; }
+                if (d.fxdel) { fxImgs = fxImgs.filter((q) => q.id !== d.fxdel); jset(KP, fxImgs); upd(); draw(); return; }
+                if (d.nomo) { cfg.fx = false; cfg.fade = false; upd(); draw(); uiAlert('已关闭所有动态效果', 1400); return; }
+                if (d.bgimg === 'pick') { const u = await pickBgImage(); if (u) { bgImg = u.url; jset(KB, u.url); cfg.bgm = 'image'; cfg.bgLum = u.lum; if (!cfg.dim) cfg.dim = 20; upd(); draw(); } return; }
+                if (d.bgimg === 'clear') { bgImg = ''; jset(KB, ''); if (cfg.bgm === 'image') cfg.bgm = 'solid'; upd(); draw(); return; }
+                if (d.c) { cfg[d.c] = num(d.v); upd(); draw(); } else if (d.t) { cfg[d.t] = !cfg[d.t]; upd(); draw(); } else if (d.clr) { cfg[d.clr] = ''; upd(); draw(); }
+                else if (d.dt) { cfg.deco[d.dt] = !cfg.deco[d.dt]; upd(); draw(); } else if (d.dset) { cfg.deco[d.dset] = d.v; upd(); draw(); }
+                else if (d.sw) { cfg.bgc = d.sw; if (cfg.bgm !== 'grad') cfg.bgm = 'solid'; upd(); draw(); }
                 else if (d.k) { cfg.keep = Math.max(8, Math.min(40, cfg.keep + (+d.k))); saveCfg(); draw(); }
-                else if (d.reset) { if (await uiConfirm('把外观和行为都还原成默认吗？')) { cfg = Object.assign({}, DEF_CFG, { quick: DEF_CFG.quick.slice() }); upd(); draw(); } }
+                else if (d.th) {
+                    if (d.th === 'a') { THEME_KEYS.forEach((k) => { cfg[k] = DEF_CFG[k]; }); Object.assign(cfg, THEMES[+d.i][1]); upd(); draw(); }
+                    else if (d.th === 'm') { const t = lib.themes.find((q) => q.id === d.id); if (t) { MY_KEYS.forEach((k) => { if (t.c[k] !== undefined) cfg[k] = t.c[k]; }); cfg.deco = Object.assign({}, DEF_CFG.deco, t.c.deco || {}); upd(); draw(); } }
+                    else if (d.th === 'x') { if (await uiConfirm('删除这个主题吗？')) { lib.themes = lib.themes.filter((q) => q.id !== d.id); saveLib(); draw(); } }
+                    else if (d.th === 's') { const n = await uiPrompt('给这套外观起个名字：', '', { placeholder: '例如：雨天奶茶' }); if (n && String(n).trim()) { const c = {}; MY_KEYS.forEach((k) => { c[k] = cfg[k]; }); c.deco = clone(cfg.deco); lib.themes.push({ id: uid('th'), name: String(n).trim().slice(0, 14), c }); saveLib(); draw(); uiAlert('已存为我的主题', 1400); } }
+                }
+                else if (d.reset) { if (await uiConfirm('把外观和行为都还原成默认吗？')) { cfg = Object.assign(clone(DEF_CFG), { quick: cfg.quick }); upd(); draw(); } }
             });
         });
     }
