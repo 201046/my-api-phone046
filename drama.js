@@ -73,7 +73,7 @@
 
     /* ================= 默认值与状态 ================= */
     const DEF_CFG = {
-        v: 5, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 100, uframe: 'auto', unm: 'top', ufw: 1, urad: 10, ufo: 55, uink: '', uml: 14, kbl: 0, ps: 0.75, ls: 0, dqs: 'auto',
+        v: 5, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 100, uframe: 'auto', unm: 'top', ufw: 1, urad: 10, ufo: 55, uink: '', uml: 14, ual: 'left', kbl: 0, ps: 0.75, ls: 0, dqs: 'auto',
         font: 'inherit', fontCustom: '', size: 15, lh: 1.95, indent: true, drop: false, fade: true,
         bgm: 'solid', bgc: '#ebe8e4', bgc2: '#dcd8d3', bga: 160, bgblur: 0, bgLum: 0.3, dim: 0, dimc: 'dark', sat: 0.5, empty: 'mini', fx: false, fxm: 'scene', fxd: 16, fxs: 1, fxz: 1, fxo: 0.7, fxw: 0, fxc: '', fxsym: '♡ ✧ ⋆ ˚', fxv: 'fall', fdt: 0.32, card: 'chip', ins: 22,
         ink: '', dq: '', act: '', paper: '', align: 'left', temp: 1, keep: 16, autoSum: true, optSend: false,
@@ -151,7 +151,7 @@
         if (!el) return; const set = (k, v) => { if (v === '' || v == null) el.style.removeProperty(k); else el.style.setProperty(k, v); }, d = el.dataset;
         d.skin = cfg.skin; d.frame = effFrame(); d.nm = cfg.nm; d.me = cfg.me; d.dqs = cfg.dqs === 'auto' ? '' : cfg.dqs;
         if (cfg.uframe && cfg.uframe !== 'auto') d.uframe = cfg.uframe; else delete d.uframe;
-        d.unm = cfg.unm; d.uml = '1'; if (cfg.uink) d.uink = '1'; else delete d.uink;
+        d.unm = cfg.unm; d.uml = '1'; if (cfg.ual === 'right') d.ual = 'right'; else delete d.ual; if (cfg.uink) d.uink = '1'; else delete d.uink;
         d.indent = cfg.indent ? '1' : '0'; d.drop = cfg.drop ? '1' : '0'; d.fade = cfg.fade ? '1' : '0'; d.align = cfg.align;
         set('--fs', cfg.size + 'px'); set('--lh', String(cfg.lh)); set('--ff', fontStack()); el.classList.toggle('ownfont', !!fontStack());
         set('--ink', cfg.ink); set('--dq', cfg.dq); set('--act', cfg.act); set('--paper', cfg.paper);
@@ -899,7 +899,7 @@
         ['玻璃', { skin: 'glass', frame: 'auto', bgm: 'scene' }]
     ];
     const SWATCH = ['#ebe5dd', '#e7e9eb', '#eadfdf', '#e1e6dc', '#dfe5ec', '#e6e0ea', '#f1ece3', '#d9d4cf', '#2a292d', '#1f2430'];
-    const THEME_KEYS = ['skin', 'frame', 'rad', 'fw', 'fo', 'nm', 'me', 'uframe', 'unm', 'ufw', 'urad', 'ufo', 'uink', 'uml', 'dqs', 'bgm', 'bgc', 'bgc2', 'bga', 'bgblur', 'dim', 'dimc', 'sat', 'ink', 'dq', 'act', 'paper'];
+    const THEME_KEYS = ['skin', 'frame', 'rad', 'fw', 'fo', 'nm', 'me', 'uframe', 'unm', 'ufw', 'urad', 'ufo', 'uink', 'uml', 'ual', 'dqs', 'bgm', 'bgc', 'bgc2', 'bga', 'bgblur', 'dim', 'dimc', 'sat', 'ink', 'dq', 'act', 'paper'];
     const MY_KEYS = THEME_KEYS.concat(['bgLum', 'font', 'fontCustom', 'size', 'lh', 'ls', 'ps', 'pw', 'align', 'indent', 'drop', 'fade', 'card', 'fx', 'fxm', 'fxd', 'fxs', 'fxz', 'fxo', 'fxw', 'fxc', 'fxsym', 'fxv', 'fdt']);
     let lt = 'theme';
     const LTABS = [['theme', '主题'], ['fta', 'TA 的框'], ['fme', '我的框'], ['flay', '版面'], ['bg', '背景'], ['fx', '动效'], ['deco', '装饰'], ['text', '文字'], ['more', '行为']];
@@ -937,6 +937,7 @@
                     (!hasU ? '<p class="drm-desc">现在跟随 TA 的框，线条、圆角、底色都和 TA 用同一套。想单独调，就选一种样式。</p>' : '') +
                     '<div class="drm-gt">名字怎么显示</div>' + nmChips +
                     '<div class="drm-gt">我说的话放哪边</div>' + chipC('me', [['right', '靠右'], ['left', '靠左']]) + (cfg.me === 'right' ? rg('uml', '左边留白（越大越窄）', 0, 40, 2, '%') : '') +
+                    '<div class="drm-gt">我的文字在框里怎么排</div>' + chipC('ual', [['left', '靠左'], ['right', '靠右（贴着我这一侧）']]) +
                     (hasU && showFw ? '<div class="drm-gt">线条粗细</div>' + chipC('ufw', [['0.5', '极细'], ['1', '细'], ['2', '中'], ['3', '粗']]) : '') +
                     (hasU && showRad ? rg('urad', '圆角', 0, 28, 1, 'px') : '') + (hasU && showFo ? rg('ufo', u === 'bubble' ? '气泡底色浓度' : '框内底色浓度', 0, 100, 5, '%') : '') +
                     colr('uink', '我的文字颜色');

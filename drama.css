@@ -427,3 +427,7 @@ html.font-all .ownfont .drm-read,html.font-all .ownfont .drm-read *:not(svg):not
    剧场演出页改成：手机容器刚好等于可视区域高度，只留「美化 → 行为 → 键盘上方留白」里设的那一点。 */
 html.xfull.kb .phone:has(#dramaApp.playing:not(.hidden)){height:calc(var(--vvh,100%) - var(--drm-lift,0px))}
 html.tkb .drm-dock,html.kb .drm-dock{padding-bottom:10px}
+
+/* —— v94：我的文字靠右（竖线也换到右边） —— */
+[data-ual="right"] .drm-t.me .drm-tx{text-align:right}
+[data-ual="right"]:not([data-uframe]):not([data-frame="line"]):not([data-frame="soft"]) .drm-t.me .drm-tx,[data-ual="right"][data-uframe="bar"] .drm-t.me .drm-tx{border-left:none;border-right:var(--ufw,1px) solid var(--s-ac);padding:2px 12px 2px 0}
