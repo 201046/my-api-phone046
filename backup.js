@@ -4,7 +4,7 @@
  * API Key 默认不放进备份文件（发给别人/内测时更安全）。只新增，不改动其他功能。 */
 (function () {
     'use strict';
-    var SECRET = ['customApiKey', 'apiPresets', 'xt_mcp'], LS_KEYS = ['xsj_boot', 'xsj_splash'], SNAP_DB = 'xsj-snap', SNAP_ST = 'snaps';
+    var SECRET = ['customApiKey', 'apiPresets', 'xt_mcp'], LS_KEYS = ['xsj_boot', 'xsj_bootcfg'], SNAP_DB = 'xsj-snap', SNAP_ST = 'snaps';
     function $(i) { return document.getElementById(i); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function toast(m, ms) { try { uiAlert(m, ms); } catch (e) { alert(m); } }

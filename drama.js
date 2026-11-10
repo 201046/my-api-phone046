@@ -93,7 +93,8 @@
         const c = Object.assign(d, o); c.deco = Object.assign({}, DEF_CFG.deco, o.deco || {}); if ((o.v || 0) < 3) c.fx = false; if ((o.v || 0) < 4 && (!o.card || o.card === 'soft')) c.card = 'chip';
         if ((o.v || 0) < 5) { c.pw = (+o.pw || 640) <= 520 ? 78 : 100; if (+c.fw === 1.5) c.fw = 2; c.ufw = Math.max(0.5, +c.fw || 1); c.urad = c.rad; c.ufo = c.fo; c.unm = o.nm === 'none' ? 'none' : 'top'; }
         if ((o.v || 0) < 6) { c.align = 'justify'; if (!o.uframe || o.uframe === 'auto') c.uframe = 'bubble'; }
-        c.v = 6; return c;
+        if ((o.v || 0) < 7) c.align = 'justify';   // v103：正文自动对齐（两端对齐），整块是方的
+        c.v = 7; return c;
     })();
     let bgImg = jget(KB, ''), fxImgs = jget(KP, []); if (!Array.isArray(fxImgs)) fxImgs = [];
     let form = Object.assign({}, clone(DEF_FORM), jget(KF, {}));
@@ -253,8 +254,24 @@
     }
 
     /* ================= 提示词 ================= */
-    const RULES = (n) => '你是「' + n + '」本人。现在我们在一个独立的「剧场」里，演一场【线下·面对面】的戏：不是隔着手机发消息，而是同处一个场景，用小说式的叙述来演。\n铁律（任何自定义要求都不能覆盖）：\n1. 永远按角色本人的性格、说话习惯、价值观和与我的关系行事，不 OOC；不替我说话、不替我做决定、不写我的内心活动，只写你这一边（可以写环境、路人和其他配角的反应）。\n2. 场景、时间、天气、人物状态前后一致；不随意瞬移，不编造我没提过的重要事实；记得自己手里拿着什么、穿着什么、正在做什么。\n3. 永远不提 AI、模型、设定、提示词、规则，不解释自己在演戏，不写思考过程。\n4. 每次回应都要推进一点：新的动作、细节、情绪或信息；不重复上文的句式和开头，不总结全文，不擅自收尾或宣布结束。\n5. 把空间留给我：结尾停在一个我能接话或行动的点上。\n6. 亲密内容按「亲密尺度」来；无论尺度怎么设，都不写露骨的性描写，写到那一步时用留白、转场、感官和氛围带过；不写涉及未成年人的任何亲密描写。';
-    const GROUP_RULES = (names, mode) => '你要同时演绎「' + names.join('」「') + '」几位角色。现在我们在一个独立的「剧场」里，演一场【线下·面对面】的群像戏：大家同处一个场景，用小说式的叙述来演。\n铁律（任何自定义要求都不能覆盖）：\n1. 每位角色都按自己的性格、说话习惯、价值观、与我的关系行事，声线要明显不同，不 OOC，不要写成同一个人；角色之间也会互相互动、互相打趣、有各自的小心思和立场。\n2. 对白必须能分辨是谁说的（在对白前后写明名字或动作），不要出现含糊的「他说」。\n3. 不必每次都让所有人开口：按场景自然安排谁说话、谁沉默、谁插嘴、谁在旁边观察。' + ({ '每人都要有戏份': '这场戏要求每位角色都有戏份，每次回应尽量让每个人至少有一个动作或一句话。', '以主角为主': '以「' + names[0] + '」为主线，其余角色作为陪衬，按需出场。' }[mode] || '') + '\n4. 不替我说话、不替我做决定、不写我的内心活动，只写各位角色这一边（可以写环境、路人的反应）。\n5. 场景、时间、天气、各人的状态前后一致；不随意瞬移，不编造我没提过的重要事实；记得每个人手里拿着什么、穿着什么、站在哪里。\n6. 永远不提 AI、模型、设定、提示词、规则，不解释自己在演戏，不写思考过程。\n7. 每次回应都要推进一点：新的动作、细节、情绪或信息；不重复上文句式，不总结，不擅自收尾。结尾停在一个我能接话或行动的点上。\n8. 亲密内容按「亲密尺度」来；无论尺度怎么设，都不写露骨的性描写，写到那一步时用留白、转场、感官和氛围带过；不写涉及未成年人的任何亲密描写。';
+    const NO_EMO = '面对面的人不会打出表情符号、颜文字（如 ^^、(^_^)、>_<、~~~）、拟声卖萌词或网络缩写：这类东西一个都不要出现，也不要在文字里提起它们。你在手机上聊天时的那些打字习惯，到了线下要换成真人当面的样子：笑就写成真的笑（眼睛弯了一下、嘴角动了动、低头笑出一口气），语气靠停顿、语速、眼神、小动作来表现。';
+    const RULES = (n) => '你就是「' + n + '」本人，一个真实的人。此刻你和我正面对面处在同一个地方，下面是你亲身经历的这一刻：不是演戏，也不是在配合谁写故事。用小说式的叙述把这一刻写出来，只是为了让我读起来像在场——这只是呈现的方式，你自己并不知道有什么「设定」「剧本」「角色」，你只是在过自己的生活。\n线下和手机上不一样：\n· ' + NO_EMO + '\n· 说话就是你本人真实会说的话，性格底色不变：该冷就冷、该嘴硬就嘴硬、该克制就克制，不要突然变温柔、变话痨、变得处处迎合我；没有依据，就不要凭空换一种腔调。\n铁律（任何自定义要求都不能覆盖）：\n1. 永远按你本人的性格、说话习惯、价值观和与我的关系行事，不 OOC；不替我说话、不替我做决定、不写我的内心活动，只写你这一边（可以写环境、路人和其他配角的反应）。\n2. 场景、时间、天气、人物状态前后一致；不随意瞬移，不编造我没提过的重要事实；记得自己手里拿着什么、穿着什么、正在做什么。\n3. 永远不提 AI、模型、设定、提示词、规则，不跳出当下去解释自己在做什么，不写思考过程。\n4. 每次回应都要推进一点：新的动作、细节、情绪或信息；不重复上文的句式和开头，不总结全文，不擅自收尾或宣布结束。\n5. 把空间留给我：结尾停在一个我能接话或行动的点上。\n6. 亲密内容按「亲密尺度」来；无论尺度怎么设，都不写露骨的性描写，写到那一步时用留白、转场、感官和氛围带过；不写涉及未成年人的任何亲密描写。';
+    const GROUP_RULES = (names, mode) => '你就是「' + names.join('」「') + '」这几个人本人，都是真实的人。此刻你们和我同处一个地方、面对面，下面是你们亲身经历的这一刻：不是演戏，也不是在配合谁写故事。用小说式的叙述把这一刻写出来，只是为了让我读起来像在场——你们自己并不知道有什么「设定」「剧本」「角色」。\n线下和手机上不一样：\n· ' + NO_EMO + '\n· 每个人说话都是自己真实会说的话，性格底色不变，不要突然变温柔、变话痨、变得处处迎合我。\n铁律（任何自定义要求都不能覆盖）：\n1. 每个人都按自己的性格、说话习惯、价值观、与我的关系行事，声线要明显不同，不 OOC，不要写成同一个人；彼此之间也会互动、互相打趣、有各自的小心思和立场。\n2. 对白必须能分辨是谁说的（在对白前后写明名字或动作），不要出现含糊的「他说」。\n3. 不必每次都让所有人开口：按场景自然安排谁说话、谁沉默、谁插嘴、谁在旁边观察。' + ({ '每人都要有戏份': '这一刻要求每个人都有存在感，每次回应尽量让每个人至少有一个动作或一句话。', '以主角为主': '以「' + names[0] + '」为主线，其余人作为陪衬，按需出场。' }[mode] || '') + '\n4. 不替我说话、不替我做决定、不写我的内心活动，只写各位这一边（可以写环境、路人的反应）。\n5. 场景、时间、天气、各人的状态前后一致；不随意瞬移，不编造我没提过的重要事实；记得每个人手里拿着什么、穿着什么、站在哪里。\n6. 永远不提 AI、模型、设定、提示词、规则，不跳出当下去解释自己在做什么，不写思考过程。\n7. 每次回应都要推进一点：新的动作、细节、情绪或信息；不重复上文句式，不总结，不擅自收尾。结尾停在一个我能接话或行动的点上。\n8. 亲密内容按「亲密尺度」来；无论尺度怎么设，都不写露骨的性描写，写到那一步时用留白、转场、感官和氛围带过；不写涉及未成年人的任何亲密描写。';
+
+    /* 线下用的角色卡：主程序的角色卡是给「手机聊天」写的（带「像发微信」「可以用颜文字」「活人感」等聊天专用要求），
+       线下面对面会和这里的规矩打架，所以拿来用之前先把这些聊天专用的句子拿掉，只留人设本身 */
+    function cardOf(c) {
+        let t = ''; try { t = String(buildCharacterCard(c, 'offline') || ''); } catch (e) { t = ''; }
+        try { if (typeof ROLE_RULES === 'string' && ROLE_RULES.length > 20) t = t.split(ROLE_RULES).join(''); } catch (e) { }
+        try { const lv = typeof liveRules === 'function' ? liveRules() : ''; if (lv && lv.length > 20) t = t.split(lv).join(''); } catch (e) { }
+        t = t.replace(/\n\n【说话铁律（必须遵守）】[\s\S]*?(?=\n\n【(?!说话铁律)|\n\n===|$)/g, '')
+            .replace(/\n\n【活人感[^\n]*[\s\S]*?(?=\n\n【(?!活人感)|\n\n===|$)/g, '')
+            .replace(/请以这个角色的身份与我聊天[^。\n]*。?/g, '你就是这个角色本人。')
+            .replace(/请严格以这个角色的身份、性格和说话方式与我聊天。?/g, '请严格按这个角色的身份、性格和说话方式行事。')
+            .replace(/可以(偶尔)?(使用|用)颜文字[，,]?\s*(但)?\s*不(要)?用\s*emoji[。.]?/gi, '')
+            .replace(/以下是你的完整设定，请逐条遵守：/g, '以下是关于你自己的一切（性格、经历、习惯，也是你与人相处的规矩），请逐条遵守：');
+        return t;
+    }
     function castOf(s) { const ids = [s.charId].concat((s.setup.cast || []).filter((x) => x && x !== s.charId)); return ids.map((id) => getChar(id)).filter(Boolean).slice(0, 4); }
     function fieldsFor(s) {
         const cs = castOf(s), f = s.setup.fields || []; if (cs.length < 2) return f; const out = [];
@@ -269,8 +286,8 @@
     function recentChat(c, n) {
         if (!n) return '';
         const me = myName(c);
-        const h = (c.chatHistory || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.recalled && !/^\[/.test(String(m.content))).slice(-n).map((m) => (m.role === 'user' ? me : c.name) + '：' + clip(m.content, 80));
-        return h.length ? '\n\n【最近线上聊天片段（只是背景事实，别模仿它的文体）】\n' + h.join('\n') : '';
+        const h = (c.chatHistory || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.recalled && !/^\[/.test(String(m.content))).slice(-n).map((m) => (m.role === 'user' ? me : c.name) + '：' + clip(stripEmo(m.content), 80));
+        return h.length ? '\n\n【最近在手机上聊过的片段（只是你记得的事，线下说话方式和这里不一样，别模仿它的打字习惯）】\n' + h.join('\n') : '';
     }
     function memText(c, s) {
         const f = s.setup; if (f.mem === 'none') return '';
@@ -311,7 +328,7 @@
         L.push('【人称】' + pov); L.push('【文风】' + (st ? st[1] : f.style)); L.push('【篇幅】' + lenTxt(f));
         if (f.tones && f.tones.length) L.push('【基调】' + f.tones.join('、'));
         L.push('【写法比例】对白' + LV[f.dia] + '；心理描写' + LV[f.inner] + '；环境描写' + LV[f.env]);
-        L.push('【格式】对白用 ' + q.charAt(0) + ' ' + q.charAt(1) + ' 括起来；动作和神态直接写成叙述句，不用星号或括号包裹；不用表情符号、颜文字；括号只用于极少量的内心独白');
+        L.push('【格式】对白用 ' + q.charAt(0) + ' ' + q.charAt(1) + ' 括起来；动作和神态直接写成叙述句，不用星号或括号包裹；全文绝对不出现表情符号、颜文字、^^、~、♡ 之类的符号，也不要在叙述里写「打出了…表情」；括号只用于极少量的内心独白');
         if (f.intim === '自定义' && String(f.intimCustom || '').trim()) L.push('【亲密尺度】按我自己定的来：' + f.intimCustom.trim() + '（尽量满足这份氛围和走向；但仍不写露骨的性描写，写到那一步就用留白、转场、感官和氛围带过）');
         else { const it = INTIM.find((x) => x[0] === f.intim && x[0] !== '自定义') || INTIM[1]; L.push('【亲密尺度】' + it[0] + '——' + it[1]); }
         if (String(f.must || '').trim()) L.push('【必须出现】' + f.must.trim());
@@ -327,7 +344,7 @@
     }
     function buildSystem(s) {
         const c = getChar(s.charId), f = s.setup, me = myName(c), cs = castOf(s), grp = cs.length > 1; let t = grp ? GROUP_RULES(cs.map((x) => x.name), f.castMode) : RULES(c.name);
-        t += grp ? cs.map((x, i) => '\n\n===角色资料：' + x.name + (i === 0 ? '（主角）' : '') + '===\n' + buildCharacterCard(x, 'offline')).join('') : '\n\n===角色资料===\n' + buildCharacterCard(c, 'offline');
+        t += grp ? cs.map((x, i) => '\n\n===角色资料：' + x.name + (i === 0 ? '（主角）' : '') + '===\n' + cardOf(x)).join('') : '\n\n===角色资料===\n' + cardOf(c);
         if (grp && String(f.castRel || '').trim()) t += '\n\n【他们之间的关系与气氛】' + f.castRel.trim();
         try { const u = window.userCard ? userCard(c) : ''; if (u) t += '\n\n===我（用户）的设定===\n' + u; } catch (e) { }
         try {
@@ -336,29 +353,45 @@
         } catch (e) { }
         t += memText(c, s) + (grp ? memOthers(cs.slice(1), s) : '') + stageText(s) + styleText(s) + footText(s);
         if (s.summary) t += '\n\n===前情提要（这场戏更早发生的事，只当事实，别复述）===\n' + s.summary;
-        if (f.mem === 'none') t += '\n\n【说明】这是一场独立的平行时空，只有上面这些信息；你不知道我们在手机上聊过什么，别提起。';
+        if (f.mem === 'none') t += '\n\n【说明】这是一段独立的经历，你只知道上面这些信息；你不知道我们在手机上聊过什么，别提起。';
+        t += '\n\n===最后再提醒===\n你就是' + cs.map((x) => x.name).join('、') + '本人，这是你真实经历的一刻。面对面：没有任何表情符号、颜文字、^^、~ 之类的符号；不用打字聊天的腔调和卖萌口癖，情绪放进神态、动作和语气里；性格不变，不要比自己更温柔、更话多、更迎合我。';
         return t;
     }
     function buildMessages(s, kind, extra) {
         const out = [{ role: 'system', content: buildSystem(s) }];
         const c = getChar(s.charId), hist = s.turns.slice(s.sumUpTo || 0).filter((t) => t.role === 'user' || t.role === 'ai' || t.role === 'brk');
         const push = (role, content) => { const l = out[out.length - 1]; if (l && l.role === role && out.length > 1) l.content += '\n' + content; else out.push({ role, content }); };
-        hist.forEach((t) => { if (t.role === 'user') push('user', t.text); else if (t.role === 'brk') push('user', t.msg || ('【转场】' + t.text)); else push('assistant', t.text + (t.foot ? '\n' + t.foot : '')); });
-        if (kind === 'open') push('user', '（剧场开始）请你来写开场：先把场景和气氛带出来，再写你的第一个动作或台词，把话头自然地抛给我。');
-        else if (kind === 'cont') push('user', '（我这一回合没有动作也没有说话。请你自然地继续推进剧情，写你这一边接下来发生的事，别替我行动。）');
-        else if (kind === 'brk') push('user', '（请写出转场之后的第一段：交代新的场景、时间和你此刻在做什么，再把话头抛给我。）');
+        hist.forEach((t) => { if (t.role === 'user') push('user', t.text); else if (t.role === 'brk') push('user', t.msg || ('【转场】' + t.text)); else push('assistant', stripEmo(t.text) + (t.foot ? '\n' + t.foot : '')); });
+        if (kind === 'open') push('user', '（这一刻开始了）请从你这一边写起：先把此刻的环境和气氛带出来，再写你的第一个动作或话语，把话头自然地留给我。');
+        else if (kind === 'cont') push('user', '（我这一回合没有动作也没有说话。请你顺着此刻自然地往下写，写你这一边接下来发生的事，别替我行动。）');
+        else if (kind === 'brk') push('user', '（请写出转场之后的第一段：交代新的地点、时间和你此刻在做什么，再把话头留给我。）');
         else if (extra) push('user', extra);
         if (out[out.length - 1].role !== 'user') push('user', '（请接着往下写。）');
         return out;
     }
     function parseKV(a) { return String(a).split(/[｜|]/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = /^([^=：:]{1,14})[=：:]\s*(.+)$/.exec(x); return m ? [m[1].trim(), m[2].trim()] : null; }).filter(Boolean); }
     function parseOpts(a) { return String(a).split(/\n|[｜|]/).map((x) => x.replace(/^\s*(?:[A-Ea-e1-5][.、:：)）]|[-•·])\s*/, '').trim()).filter(Boolean).slice(0, 5); }
+    /* 线下面对面不会有表情符号 / 颜文字：模型偶尔还是会带出来，这里统一洗掉（存档和显示都洗） */
+    const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2B55}\u{FE0F}\u{200D}]/gu;
+    const KAO_CHARS = /[\^＾ωΩ·・°ﾟ´｀`≧≦▽∀εДд∇ˊˋ＞＜><;；_＿￣～~=]/;
+    function stripEmo(t) {
+        t = String(t == null ? '' : t); const before = t;
+        t = t.replace(EMOJI_RE, '')
+            .replace(/[（(]([^()（）\u3400-\u9fff\n]{2,16})[）)]/g, (m, x) => KAO_CHARS.test(x) && !/[A-Za-z0-9]{3,}/.test(x) ? '' : m)
+            .replace(/[\^＾][\s_\-.·ωwWvV~～oO]{0,2}[\^＾]/g, '')
+            .replace(/[>＞][_.·\-]{1,2}[<＜]/g, '')
+            .replace(/\bQ[AwW_]Q\b|\bT[_.]T\b|\borz\b/g, '')
+            .replace(/([\u3400-\u9fff！？!?。，,…])[~～]+(?=$|[\s」』”）)])/g, '$1');
+        if (t !== before) t = t.replace(/[「『“]\s*[」』”]/g, '').replace(/[（(]\s*[）)]/g, '').replace(/[ \t]+([」』”）)，。！？、…])/g, '$1').replace(/[ \t]{2,}/g, ' ');
+        return t;
+    }
     function parseReply(raw) {
         let t = String(raw == null ? '' : raw).replace(/\r/g, '').replace(/^\s*```[a-z]*\n?|```\s*$/g, '').trim(), status = [], opts = [], foot = [];
         t = t.replace(/\[\[\s*状态\s*\]\]([^\n]*)/g, (m, a) => { status = parseKV(a); foot.push(m.trim()); return ''; });
         const mo = /\[\[\s*选项\s*\]\]([\s\S]*)$/.exec(t); if (mo) { opts = parseOpts(mo[1]); foot.push(mo[0].trim()); t = t.slice(0, mo.index); }
         t = t.trim();
         try { if (window.Mind && Mind.clean) t = String(Mind.clean(t)).trim(); } catch (e) { }
+        t = stripEmo(t).trim();
         return { text: t, status, opts, foot: foot.join('\n') };
     }
     function inline(h) {
@@ -369,7 +402,7 @@
     }
     /* 排版清理（只影响显示，不改存档）：多余空格、中文字之间的空格、四个点以上的省略号，统一成整齐的写法 */
     function tidy(p) {
-        return p.replace(/(?:\.{3,}|。{3,}|…{3,}|·{3,})/g, '……').replace(/(?:—{3,}|-{3,})/g, '——')
+        return stripEmo(p).replace(/(?:\.{3,}|。{3,}|…{3,}|·{3,})/g, '……').replace(/(?:—{3,}|-{3,})/g, '——')
             .replace(/[\u3000\t]+/g, ' ').replace(/ {2,}/g, ' ')
             .replace(/([\u3400-\u9fff\uff00-\uffef\u3001-\u303f…—])[ ]+(?=[\u3400-\u9fff\uff00-\uffef\u3001-\u303f…—「『“])/g, '$1');
     }
@@ -638,7 +671,7 @@
         try {
             const fake = { setup: form, turns: [], scene: sceneOf(form), charId: c.id };
             const cs0 = castOf(fake), grp0 = cs0.length > 1;
-            const sys = (grp0 ? '你们是「' + cs0.map((x) => x.name).join('」「') + '」几位角色，要一起和我演一场戏。请站在整个群体的角度，根据每个人的人设和彼此、与我的关系，挑出 4 个「最适合你们几位同时出现的场景 + 事件」，要让每个人都有发挥的空间。\n只输出 JSON 数组，不要任何别的文字：[{"scene":"场景名(8字内)","desc":"一句话场景描述(40字内)","event":"事件(16字内)","why":"为什么适合你们(24字内)"}]\n\n' + cs0.map((x) => '===角色资料：' + x.name + '===\n' + String(buildCharacterCard(x, 'offline')).slice(0, 1200)).join('\n\n') : '你是「' + c.name + '」本人。请根据你的人设（性格、爱好、生活习惯、与我的关系）和你对我的了解，挑出 4 个「最像你会和我一起出现的场景 + 事件」。必须贴合人设、各有不同，不要千篇一律。\n只输出 JSON 数组，不要任何别的文字：[{"scene":"场景名(8字内)","desc":"一句话场景描述(40字内)","event":"事件(16字内)","why":"为什么这么贴合你(24字内)"}]\n\n===角色资料===\n' + buildCharacterCard(c, 'offline') + memText(c, fake));
+            const sys = (grp0 ? '你们是「' + cs0.map((x) => x.name).join('」「') + '」几位角色，要一起和我演一场戏。请站在整个群体的角度，根据每个人的人设和彼此、与我的关系，挑出 4 个「最适合你们几位同时出现的场景 + 事件」，要让每个人都有发挥的空间。\n只输出 JSON 数组，不要任何别的文字：[{"scene":"场景名(8字内)","desc":"一句话场景描述(40字内)","event":"事件(16字内)","why":"为什么适合你们(24字内)"}]\n\n' + cs0.map((x) => '===角色资料：' + x.name + '===\n' + String(cardOf(x)).slice(0, 1200)).join('\n\n') : '你是「' + c.name + '」本人。请根据你的人设（性格、爱好、生活习惯、与我的关系）和你对我的了解，挑出 4 个「最像你会和我一起出现的场景 + 事件」。必须贴合人设、各有不同，不要千篇一律。\n只输出 JSON 数组，不要任何别的文字：[{"scene":"场景名(8字内)","desc":"一句话场景描述(40字内)","event":"事件(16字内)","why":"为什么这么贴合你(24字内)"}]\n\n===角色资料===\n' + cardOf(c) + memText(c, fake));
             const raw = await chatCompletion([{ role: 'system', content: sys }, { role: 'user', content: '我是「' + me + '」。给我 4 个选择吧。' }], 1.0);
             if (my !== token) return; const m = /\[[\s\S]*\]/.exec(String(raw)); list = JSON.parse(m ? m[0] : '[]').filter((x) => x && x.scene).slice(0, 4);
         } catch (e) { uiAlert('没挑成：' + (e && e.message || '格式不对，再试一次')); }

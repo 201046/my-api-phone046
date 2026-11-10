@@ -1,0 +1,9 @@
+.lc-lab{font-size:12px;color:var(--text-sub);margin:10px 2px 4px}
+.lc-chips{display:flex;gap:8px;margin-bottom:6px}
+.lc-chips button{flex:1;border:1px solid var(--border-color);background:var(--card-bg);color:var(--theme-dark);border-radius:999px;padding:8px 0;font-size:13px}
+.lc-chips button.on{background:var(--theme-color);color:var(--on-accent);border-color:transparent}
+.lc-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:13px}
+.lc-row label{display:inline-flex;gap:6px;align-items:center}
+.lc-row input[type=color]{width:34px;height:26px;border:1px solid var(--border-color);border-radius:6px;padding:0;background:none}
+.lc-row .btn-secondary{width:auto;padding:0 16px}
+#lcSet .input-text{margin-bottom:6px}

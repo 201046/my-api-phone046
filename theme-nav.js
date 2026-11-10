@@ -2,7 +2,7 @@
  * 1) 把原来散乱的块按「大标题 → 子选项」分成 6 个可折叠板块（手风琴：一次只开一个）
  * 2) 顶部预览改成「镜像真实聊天」：同样的 DOM、同样的风格 / 头像显示方式 / 背景 / 字体，
  *    并且把聊天页的 #chatRoomApp 样式规则实时复制给预览，所以预览和聊天里一定一样
- * 3) 把设置 app 里纯外观的三块（屏幕与桌面 / 卡片美化 / 开屏画面）搬进来，设置里只留接口 / 聊天 / 照片 / 通用
+ * 3) 把设置 app 里纯外观的三块（屏幕与桌面 / 卡片美化 / 加载动画）搬进来，设置里只留接口 / 聊天 / 照片 / 通用
  * 只做「搬家」：所有原有控件、id、事件都原样保留，其它脚本照常按 id 找到它们。 */
 (function () {
   'use strict';
@@ -25,7 +25,7 @@
       i: I('<path d="M5 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-5l-4 3.500V16H8a3 3 0 0 1-3-3V7z"/>') },
     { k: 'font', t: '字体与字距', s: '全局字体 · 导入字体 · 字间距 / 行高', c: '#a493c9',
       i: I('<path d="M5 18l5-13 5 13M7 13.500h6M17 8h3M18.500 8v10"/>') },
-    { k: 'home', t: '桌面与屏幕', s: '图标圆角 · 状态栏 · 屏幕适配 · 开屏画面', c: '#c9a063',
+    { k: 'home', t: '桌面与屏幕', s: '图标圆角 · 状态栏 · 屏幕适配 · 加载动画', c: '#c9a063',
       i: I('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>') },
     { k: 'adv', t: '高级：自定义 CSS 与主题工坊', s: '粘贴 / 导入别人分享的整套美化', c: '#8c8f99',
       i: I('<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14"/>') }
@@ -318,9 +318,9 @@
       var nodes = [cs, $('csReset')], nx = ($('csReset') || cs).nextElementSibling; if (nx && nx.classList.contains('hint-line')) nodes.push(nx);
       sub('chat', '卡片美化（转账 / 红包 / 位置 / 语音条）', nodes);
     }
-    if (!homeDone.splash && $('bsSet')) {
-      homeDone.splash = true; var bs = $('bsSet'), bt = bs.querySelector('.section-title'); if (bt) bt.classList.add('tn-src-title');
-      sub(host, '开屏画面（打开小手机时的第一眼）', [bs]);
+    if (!homeDone.splash && $('lcSet')) {
+      homeDone.splash = true; var bs = $('lcSet'), bt = bs.querySelector('.section-title'); if (bt) bt.classList.add('tn-src-title');
+      sub(host, '加载动画（打开小手机时的第一眼）', [bs]);
     }
   }
 
@@ -354,7 +354,7 @@
         var l = sx.querySelector('.sx-list');
         if (l) {
           var n = document.createElement('button'); n.type = 'button'; n.id = 'tnMoved'; n.className = 'tn-moved';
-          n.innerHTML = '<span>🎨 外观相关的设置（屏幕 · 卡片 · 开屏）已经搬到「主题」里了</span><i>›</i>';
+          n.innerHTML = '<span>🎨 外观相关的设置（屏幕 · 卡片 · 加载动画）已经搬到「主题」里了</span><i>›</i>';
           n.onclick = function () { safe(function () { openApp('theme'); }); };
           l.insertBefore(n, l.firstChild);
         }

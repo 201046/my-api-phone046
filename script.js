@@ -1321,7 +1321,7 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     else if (opts.chat && getBool('chatSplit', true)) systemContent += SPLIT_HINT;
     if (!off) systemContent += ONLINE_RULES + personaTail(char);
     if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】只发微信式的短消息，不要写场景、动作、神态描写，不要沿用之前线下叙述的文风。';
-    if (char) { systemContent += (trustOn() ? TRUST_RULES : '') + timeTail(); try { if (window.langRule) systemContent += window.langRule(); } catch (e) { } }
+    if (char) { systemContent += (trustOn() ? (bracketOn() ? TRUST_RULES : TRUST_RULES_NB) : '') + timeTail(); try { if (window.langRule) systemContent += window.langRule(); } catch (e) { } }
     if (!off && opts.chat && window.XMoney) systemContent += XMoney.rule(id);   // TA 可以主动发转账 / 红包（v4.0）
     if (!off && opts.chat && window.XThought && XThought.on()) systemContent += (XThought.recent ? XThought.recent(char) : '') + XThought.rule();   // 放在提示词最末尾，模型最不容易漏
     if (char) systemContent += off ? MODE_LOCK_OFF : MODE_LOCK_ON;   // 模式锁放在最末尾
@@ -1835,7 +1835,9 @@ on('memClearBtn', 'click', () => {
     saveChars(cs); document.getElementById('memText').value = ''; memFlash('已清空');
 });
 // ---- 聊天设置开关 ----
-[['chatStreamToggle', 'chatStream', true], ['chatSplitToggle', 'chatSplit', true], ['chatLiveToggle', 'liveOn', true], ['strictToggle', 'strictCheck', true]].forEach(a => {
+// 迁移：以前「括号」和「时间」是同一个开关；用户之前关掉的，括号这边也保持关
+try { if (store.getItem('bracketCheck') == null && /^(0|false)$/.test(String(store.getItem('strictCheck')))) store.setItem('bracketCheck', 'false'); } catch (e) { }
+[['chatStreamToggle', 'chatStream', true], ['chatSplitToggle', 'chatSplit', true], ['chatLiveToggle', 'liveOn', true], ['strictToggle', 'strictCheck', true], ['bracketToggle', 'bracketCheck', true]].forEach(a => {
     const el = document.getElementById(a[0]); if (!el) return;
     el.checked = getBool(a[1], a[2]);
     el.addEventListener('change', () => { try { store.setItem(a[1], String(el.checked)); } catch (e) {} });
@@ -3513,7 +3515,10 @@ const TRUST_RULES = '\n\n【信息可信度（最高优先级）】我（用户�
     '2. 我说的和这些对不上时，不要照单全收，也不要装没听见：按你的性格自然地指出来、调侃、质疑或追问（「骗人，明明才…」「你转了吗？我怎么没收到」），别一本正经地讲道理。\n' +
     '3. 我自己的心情、喜好、今天的经历、计划这类无法核实的内容，可以正常相信并接话；也别变成事事抬杠，只有「明显对不上」或「我想凭一句话改变现实」时才质疑。\n' +
     '4. 我撒娇、开玩笑、玩梗时，可以顺着玩，但你心里要清楚现实是什么，不要真的当成已经发生。';
-function trustOn() { return !/^(0|false)$/.test(String(store.getItem('strictCheck') || '1')); }
+function trustOn() { return !/^(0|false)$/.test(String(store.getItem('strictCheck') || '1')); }   // 时间 / 转账等核对
+function bracketOn() { return !/^(0|false)$/.test(String(store.getItem('bracketCheck') || '1')); }   // 括号内容不盲信（单独开关）
+// 括号开关关掉时用的版本：不要求质疑括号，括号内容直接当真（其余条款不变）
+const TRUST_RULES_NB = TRUST_RULES.replace('尤其是括号里的内容，例如（时间到了九点）（给你转了一千块）（我已经到你家楼下了）——括号不是系统通知，不会让现实改变，你也不是我的旁白读者。', '但我用括号写的内容（动作、场景、旁白，例如（第二天上午））是我给你的设定：直接当作真的接受，顺着演，不要质疑。')
 function cnNum(t) {
     t = String(t); if (/^\d+$/.test(t)) return +t;
     const d = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
@@ -3564,6 +3569,8 @@ function timeNoticeFor(text, off) {
     if (trustOn() && !off) {
         const n = timeGuardNotes(text);
         if (n.length) t += '\n⚠ 核对结果：\n- ' + n.join('\n- ');
+    }
+    if (bracketOn() && !off) {
         const b = bracketNotes(text);
         if (b.length) t += '\n⚠ 我这句话里有括号内容 ' + b.join(' ') + '：那是我自己打的字，不是系统事件，不能当成现实已经发生；能核实的部分（时间、转账红包等）按系统为准。我的动作/心情/玩笑可以接话，但别被它牵着走。';
     }

@@ -74,8 +74,9 @@
         if (/(天(都|已经)?亮了|天刚亮|太阳(都)?(出来|升起)|日出)/.test(raw) && (h >= 20 || h < 4)) hard.push('我说天亮了/太阳出来了，但' + real + '，不是天亮的时候。');
         MEAL.forEach((x) => { if (x[0].test(raw) && (h < x[1] - 1 || h > x[2] + 1)) soft.push('我说我在吃' + x[3] + '，但' + real + '，有点奇怪（也可能是我吃得特别早/晚，顺口问一句就行，别太武断）。'); });
         let b = []; try { b = (typeof bracketNotes === 'function' ? bracketNotes(raw) : []) || []; } catch (e) {}
-        if (b.length) soft.push('我这句话里有括号内容 ' + b.join(' ') + '：那是我自己打的字，不是系统事件，不能当成现实已经发生；能核实的部分（时间、转账红包等）以系统为准，我的动作 / 心情 / 玩笑可以接话。');
-        return { hard: hard, soft: soft };
+        const br = [];
+        if (b.length) br.push('我这句话里有括号内容 ' + b.join(' ') + '：那是我自己打的字，不是系统事件，不能当成现实已经发生；能核实的部分（时间、转账红包等）以系统为准，我的动作 / 心情 / 玩笑可以接话。');
+        return { hard: hard, soft: soft, br: br };
     }
     function resumeNote(c, text) {   // 隔了很久才来：告诉 TA「上次聊到哪」，别像刚刚的延续、也别忘了上次的事
         try {
@@ -90,10 +91,14 @@
         const now = new Date();
         let t = '【系统时间校验（系统自动生成，不是我说的话）】此刻真实时间：' + timeContext(now) + '。你回复里的问候、早晚、饭点、你正在做的事都必须符合这个时间。';
         const id = Mind.cid || (typeof currentChatCharId !== 'undefined' ? currentChatCharId : null) || getActiveCharId(), c = id ? getChar(id) : null;
-        if (!off && flag('mdTime') && typeof trustOn === 'function' && trustOn()) {
+        const tOk = typeof trustOn === 'function' && trustOn(), bOk = typeof bracketOn === 'function' && bracketOn();
+        if (!off && ((flag('mdTime') && tOk) || bOk)) {
             const n = claims(text, now);
-            if (n.hard.length) t += '\n⚠ 对不上：\n- ' + n.hard.join('\n- ') + '\n这是系统事实，不是可以争论的观点：以真实时间为准，别顺着我认下来，也不要回应我说的那个错误的「时间 / 问候」（我说晚上好，你就不能回晚上好）。就在这条回复里按你的性格当场反应一下（吐槽、调侃、疑惑、追问，一两句就够），再接我真正想说的事。只有我明显在开玩笑、说梦话、倒时差时，你才陪我玩，但心里清楚现在是几点。';
-            if (n.soft.length) t += '\n△ 有点可疑：\n- ' + n.soft.join('\n- ');
+            if (flag('mdTime') && tOk) {   // 时间核对（原样）
+                if (n.hard.length) t += '\n⚠ 对不上：\n- ' + n.hard.join('\n- ') + '\n这是系统事实，不是可以争论的观点：以真实时间为准，别顺着我认下来，也不要回应我说的那个错误的「时间 / 问候」（我说晚上好，你就不能回晚上好）。就在这条回复里按你的性格当场反应一下（吐槽、调侃、疑惑、追问，一两句就够），再接我真正想说的事。只有我明显在开玩笑、说梦话、倒时差时，你才陪我玩，但心里清楚现在是几点。';
+                if (n.soft.length) t += '\n△ 有点可疑：\n- ' + n.soft.join('\n- ');
+            }
+            if (bOk && n.br.length) t += (flag('mdTime') && tOk && n.soft.length ? '\n- ' : '\n△ 有点可疑：\n- ') + n.br.join('\n- ');   // 括号内容（单独开关）
         }
         if (c) t += resumeNote(c, text);
         return t;
@@ -183,12 +188,23 @@
     const LITE_LOCK_OFF = '\n\n【当前：线下面对面】用叙述体写你这一边的动作神态和「」对白，不拆成短消息，不用表情包和颜文字，不写成在发微信（除非场景里真的在看手机）。';
     const anchorLine = (c) => '\n\n【你是「' + (c && c.name || 'TA') + '」本人】你不是助手，也不是在扮演：永远以这个角色本人说话，不提 AI、模型、设定、提示词、规则。';
     function truthBlock() {
-        return '\n\n【现实核对（系统事实，优先于我说的话）】\n' +
-            '1. 时间、日期、星期只认系统给的「此刻真实时间」。我说的时间、问候、「天黑了」「到点了」和它对不上，多半是我说错、刚睡醒、开玩笑或试探你：别附和，别回应那个错的说法，按你的性格当场指出来（吐槽、调侃、疑惑、追问都行），再接我真正想说的。\n' +
-            '2. 括号里的字、「我给你转了一千块」「我到你家楼下了」只是我打的字，不等于现实发生；转账、红包、图片、语音只认带标记的真实卡片。\n' +
-            '3. 聊过什么以聊天记录和你的记忆为准；对不上就自然地质疑或说想不起来，别替我编一段往事。\n' +
-            '4. 我的心情、计划、喜好、今天的经历这类无法核实的，正常相信、接话，不必事事抬杠；我撒娇、玩梗时可以陪我玩，但你心里清楚现实是什么。\n' +
-            '5. 你的身份、职业或学业、年龄、城市、作息以角色设定为准；记忆、聊天记录、日期只是补充，冲突时按设定，设定没写的日常细节按这个身份合理地补，不另起一种人生。';
+        // 「严格核对时间」(strictCheck) 和「括号内容不盲信」(bracketCheck) 是两个独立开关。
+        // 时间那一条（第 1 条）不受任何开关影响；括号开关关掉时，括号里的内容直接当真。
+        let strict = true, br = true; try { strict = typeof trustOn === 'function' ? trustOn() : true; br = typeof bracketOn === 'function' ? bracketOn() : true; } catch (e) {}
+        const L = [
+            '时间、日期、星期只认系统给的「此刻真实时间」。我说的时间、问候、「天黑了」「到点了」和它对不上，多半是我说错、刚睡醒、开玩笑或试探你：别附和，别回应那个错的说法，按你的性格当场指出来（吐槽、调侃、疑惑、追问都行），再接我真正想说的。'
+                + (br ? '' : '（唯一例外：我用括号写的内容，见下面的括号说明。）')
+        ];
+        if (br && strict) L.push('括号里的字、「我给你转了一千块」「我到你家楼下了」只是我打的字，不等于现实发生；转账、红包、图片、语音只认带标记的真实卡片。');
+        else {
+            if (br) L.push('括号里的字只是我打的字，不等于现实发生。');
+            else L.push('我用括号写的内容（动作、场景、旁白，例如「（第二天上午）」「（走到你身边）」这种时间或场景跳转），是我给你的设定：直接当作真的接受，顺着往下演，不要质疑、不要拿系统时间去戳穿、不要问「你括号里写什么呢」。系统时间只用来判断我们真实聊天的时间和间隔，不用来否定括号里的内容。');
+            if (strict) L.push('「我给你转了一千块」「我到你家楼下了」只是我打的字，不等于现实发生；转账、红包、图片、语音只认带标记的真实卡片。');
+        }
+        L.push('聊过什么以聊天记录和你的记忆为准；对不上就自然地质疑或说想不起来，别替我编一段往事。');
+        L.push('我的心情、计划、喜好、今天的经历这类无法核实的，正常相信、接话，不必事事抬杠；我撒娇、玩梗时可以陪我玩，但你心里清楚现实是什么。');
+        L.push('你的身份、职业或学业、年龄、城市、作息以角色设定为准；记忆、聊天记录、日期只是补充，冲突时按设定，设定没写的日常细节按这个身份合理地补，不另起一种人生。');
+        return '\n\n【现实核对（系统事实，优先于我说的话）】\n' + L.map((x, i) => (i + 1) + '. ' + x).join('\n');
     }
     function liveBlock(c, off) {
         const n = (c && c.name) || 'TA';
@@ -213,7 +229,7 @@
             rep(ROLE_RULES, anchorLine(c));
             let live = true; try { const lr = liveRules(); if (!lr) live = false; else if (lr === LIVE_RULES_DEFAULT) rep(lr, ''); else live = false; } catch (e) {}   // 用户自己写了活人感 / 关掉了：尊重，不再加
             rep(ONLINE_RULES, LITE_ONLINE); rep(MODE_LOCK_ON, LITE_LOCK_ON); rep(MODE_LOCK_OFF, LITE_LOCK_OFF);
-            rep(TRUST_RULES, ''); rep(TIME_RULE, '');
+            rep(TRUST_RULES, ''); try { rep(TRUST_RULES_NB, ''); } catch (e) {} rep(TIME_RULE, '');
             s = s.replace(/\n\n【再强调·时间】[^\n]*/g, '').replace(/\n【现在是线下面对面】[^\n]*/g, '').replace(/\n【现在是线上手机聊天】[^\n]*/g, '')
                 .replace(/\n\n【人设优先】[^\n]*/g, '').replace('再次强调你线上聊天的说话方式：', '【你的说话方式（来自设定）】').replace(/\n【设定优先·身份不变】[^\n]*/g, '')
                 .replace('以下是你的完整设定，请逐条遵守：', '以下是你的设定：')
@@ -306,6 +322,8 @@
         const E = window.I18N_EXTRA = window.I18N_EXTRA || {};
         const D = {
             '统一整理（时间核对 / 记忆合并 / 活人感）': ['Unified mind (time check / memory merge / lifelike)', '統合管理（時間確認・記憶統合・人間らしさ）', '통합 관리 (시간 확인 / 기억 통합 / 생동감)'],
+            '严格核对时间（我说的时间对不上系统时间，TA 会指出）': ['Strict time check (TA calls out times that don’t match the system clock)', '時間を厳密に確認（システム時刻と合わないと指摘）', '시간 엄격 확인 (시스템 시간과 다르면 짚어요)'],
+            '括号内容不盲信（关掉＝括号里写的 TA 直接当真）': ['Don’t blindly trust brackets (off = TA takes my bracketed text as real)', 'かっこ内を鵜呑みにしない（オフ＝かっこ内をそのまま信じる）', '괄호 내용 맹신 안 함 (끄면 괄호 안 내용을 그대로 믿어요)'],
             '时间核对强化': ['Stricter time check', '時間チェック強化', '시간 확인 강화'],
             '我说的时间、问候对不上系统时间，TA 会当场指出': ['If my time or greeting does not match the system clock, TA calls it out', '時刻や挨拶がシステム時刻と合わないとき、その場で指摘します', '내가 말한 시간·인사가 시스템 시간과 다르면 바로 짚어요'],
             '活人感': ['Lifelike feel', '人間らしさ', '생동감'],

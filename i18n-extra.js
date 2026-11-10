@@ -45,3 +45,11 @@ window.I18N_EXTRA = {
     "当前": ["Current", "現在", "현재"], "更换": ["Change", "変更", "변경"],
     "设置的字体需要联网": ["Fonts need an internet connection", "フォントはネット接続が必要です", "글꼴은 인터넷 연결이 필요해요"]
 };
+
+window.I18N_EXTRA = Object.assign(window.I18N_EXTRA || {}, {
+    "加载动画": ["Loading animation", "ローディングアニメ", "로딩 애니메이션"], "打开小手机时显示加载动画": ["Show loading animation when opening the phone", "スマホを開くときにローディングを表示", "폰을 열 때 로딩 애니메이션 표시"],
+    "显示进度文字": ["Show progress text", "進捗テキストを表示", "진행 문구 표시"], "标题": ["Title", "タイトル", "제목"], "跟随主题色": ["Follow theme color", "テーマ色に合わせる", "테마 색상 따르기"],
+    "最短停留时间": ["Minimum display time", "最短表示時間", "최소 표시 시간"], "不等待": ["No wait", "待たない", "대기 없음"], "预览": ["Preview", "プレビュー", "미리보기"]
+});
+
+Object.assign(window.I18N_EXTRA, {"标题字体": ["Title font", "タイトルのフォント", "제목 글꼴"], "内置花体（离线，默认）": ["Built-in script (offline, default)", "内蔵スクリプト体（オフライン・既定）", "내장 필기체 (오프라인, 기본)"]});

@@ -22,12 +22,13 @@
 
     <script>try{var __d=document.documentElement,__a=+localStorage.getItem('xsj_sbadd')||0,__h=+localStorage.getItem('xsj_hdh')||0;if(__a>0&&__a<=40)__d.style.setProperty('--sb-add',__a+'px');if(__h>=40&&__h<=72)__d.style.setProperty('--hd-h',__h+'px');}catch(e){}</script>
     <meta http-equiv="Cache-Control" content="no-cache">
+    <script>try{var __g=JSON.parse(localStorage.getItem('xsj_bootcfg')||'null');if(__g&&__g.on===0)document.documentElement.classList.add('bc-off');}catch(e){}</script>
     <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}window.__xsjRetryUI=function(){var c=document.getElementById('bootCover');if(!c||c.__retry)return;c.__retry=1;c.innerHTML='<div style="text-align:center;color:#8a6f7c;font-size:14px;line-height:1.8;padding:0 32px;max-width:100%">网络有点不稳，页面没加载完整<br><button type="button" onclick="location.reload()" style="margin-top:14px;padding:9px 28px;border:0;border-radius:999px;background:var(--theme-color,#e8a0b8);color:#fff;font-size:14px;font-family:inherit">重新加载</button></div>';};
 setTimeout(function(){var d=document.documentElement;if(d.classList.contains('app-ready'))return;if(typeof window.openApp==='function'&&typeof window.getChars==='function')d.classList.add('app-ready');else window.__xsjRetryUI();},30000);try{var __pc=+(localStorage.getItem('xsj_fontpend')||0);if(__pc>=2){localStorage.removeItem('xsj_font');localStorage.removeItem('xsj_fontpend');localStorage.setItem('xsj_font_bad','1');}var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){localStorage.setItem('xsj_fontpend',String(__pc+1));var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.setAttribute('data-xfont','1');__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
     <style>
     /* 加载期间：整个小手机内容先藏起来，只显示一块干净的底色 + 小圆点，绝不会露出还没渲染好的占位页面 */
     html:not(.app-ready) .phone>*{visibility:hidden}
-    html:not(.app-ready) .phone>#bootSplash,html:not(.app-ready) .phone>#bootCover{visibility:visible}
+    html:not(.app-ready) .phone>#bootCover{visibility:visible}
     /* —— 登录加载动画「软糯小手机」：猫耳小手机在云上弹跳眨眼，花边丝带随加载进度一颗一颗点亮，完成时啵地撒星星 —— */
     #bootCover{position:absolute;inset:0;z-index:99990;overflow:hidden;display:flex;align-items:center;justify-content:center;
       background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--theme-color,#e8a0b8) 17%,var(--bg-color,#f7f2f4)),var(--bg-color,#f7f2f4) 72%);
@@ -104,7 +105,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     #bootCover.ok .bc-km{font-size:17px}
     #bootCover .bc-stat u{margin:0 -2px 0 0}
     /* v97b：Rinrin 逐字弹出 + 闪星；状态文字缩小 */
-    #bootCover .bc-wt2{display:flex;justify-content:center;font-family:"Snell Roundhand","SnellRoundhand","Apple Chancery","Lucida Handwriting","Segoe Script","Brush Script MT","Savoye LET",cursive;font-style:italic;font-size:60px;line-height:1.15;color:var(--theme-color,#e8a0b8);text-shadow:0 3px 14px color-mix(in srgb,var(--theme-color,#e8a0b8) 35%,transparent)}
+    #bootCover .bc-wt2{display:flex;justify-content:center;font-family:"XSJ Chorus","Snell Roundhand","SnellRoundhand","Apple Chancery","Lucida Handwriting","Segoe Script","Brush Script MT","Savoye LET",cursive;font-style:italic;font-size:60px;line-height:1.15;color:var(--theme-color,#e8a0b8);text-shadow:0 3px 14px color-mix(in srgb,var(--theme-color,#e8a0b8) 35%,transparent)}
     #bootCover .bc-wt2 span{position:relative;display:inline-block;opacity:0;animation:bcLand .75s cubic-bezier(.3,1.7,.5,1) both,bcWave 2.8s ease-in-out infinite;animation-delay:calc(.25s + var(--i)*.14s),calc(1.5s + var(--i)*.13s)}
     #bootCover .bc-wt2 span::after{content:"✦";position:absolute;right:-.08em;top:.02em;font-size:.26em;font-style:normal;font-family:system-ui,-apple-system,"Apple Symbols",sans-serif;opacity:0;transform:scale(0);animation:bcGlint .8s ease-out both;animation-delay:calc(.55s + var(--i)*.14s)}
     @keyframes bcLand{0%{opacity:0;transform:translateY(26px) scale(.3) rotate(-14deg)}60%{opacity:1}100%{opacity:1;transform:none}}
@@ -114,53 +115,72 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     #bootCover .bc-stat{gap:7px;margin-top:14px}
     #bootCover .bc-stat #bcTx{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:11.5px;letter-spacing:.1em;text-indent:0;opacity:.8}
     #bootCover .bc-km{font-size:15px}
+    @font-face{font-family:"XSJ Chorus";font-style:italic;font-weight:400;font-display:block;src:url(bc-chorus.woff?v=20261110v105) format("woff")}
+    #bootCover .bc-wt2{font-weight:400;letter-spacing:.01em;line-height:1.25}
+    /* 排版：标题偏上、颜文字在中下、丝带和状态文字贴近底部，整屏错落分布 */
+    #bootCover .bc-st{position:absolute;inset:0;margin:0;display:block}
+    #bootCover .bc-wm{position:absolute;left:0;right:0;top:25%;margin:0}
+    #bootCover .bc-km{position:absolute;left:0;right:0;top:57%;display:block;text-align:center;overflow:hidden;font-size:11px;line-height:1.3;letter-spacing:.04em;font-weight:400;animation:none;color:color-mix(in srgb,var(--theme-color,#e8a0b8) 78%,#7a6470);opacity:.8}
+    #bootCover.ok .bc-km{font-size:11px}
+    #bootCover .bc-rb{position:absolute;left:0;right:0;margin:0;bottom:calc(env(safe-area-inset-bottom,0px) + 15%);font-size:14px}
+    #bootCover .bc-stat{position:absolute;left:0;right:0;margin:0;min-height:0;bottom:calc(env(safe-area-inset-bottom,0px) + 9%);display:flex;justify-content:center;max-width:none;text-indent:0;letter-spacing:0}
+    #bootCover .bc-stat .bc-ln{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+    #bootCover .bc-stat #bcTx{font-size:11px;letter-spacing:.14em;opacity:.7}
+    #bootCover .bc-stat u{margin:0 0 0 3px;width:.3em;height:.3em}
+    #bootCover.bc-notx .bc-km{visibility:hidden}
+    /* 加载动画开关 / 预览 */
+    html.bc-off #bootCover:not(.pv) .bc-sky,html.bc-off #bootCover:not(.pv) .bc-st{display:none}
+    html.bc-off #bootCover:not(.pv){transition:opacity .3s ease,visibility 0s linear .3s}
+    #bootCover.bc-notx .bc-stat{visibility:hidden}
+    html.app-ready #bootCover.pv{opacity:1;visibility:visible;pointer-events:auto;cursor:pointer;transition:opacity .45s ease}
+    html.app-ready #bootCover.pv.out{opacity:0;pointer-events:none}
     @media (prefers-reduced-motion:reduce){#bootCover *{animation-duration:.01s!important;animation-iteration-count:1!important}#bootCover .bc-b{opacity:.5}#bootCover .bc-b.on{opacity:1}#bootCover .bc-wt2 span{opacity:1}#bootCover .bc-ws{opacity:.85}}
     </style>
 
-    <link rel="stylesheet" href="style.css?v=20261109v98">
-    <link rel="stylesheet" href="homeland.css?v=20261109v98">
-    <link rel="stylesheet" href="forum-x.css?v=20261109v98">
-    <link rel="stylesheet" href="splash.css?v=20261109v98">
-    <link rel="stylesheet" href="match.css?v=20261109v98">
-    <link rel="stylesheet" href="apps-extra.css?v=20261109v98">
-    <link rel="stylesheet" href="flight.css?v=20261109v98">
-    <link rel="stylesheet" href="v28.css?v=20261109v98">
-    <link rel="stylesheet" href="v29.css?v=20261109v98">
-    <link rel="stylesheet" href="v32.css?v=20261109v98">
-    <link rel="stylesheet" href="v35.css?v=20261109v98">
-    <link rel="stylesheet" href="v37.css?v=20261109v98">
-    <link rel="stylesheet" href="v38.css?v=20261109v98">
-    <link rel="stylesheet" href="v39.css?v=20261109v98">
-    <link rel="stylesheet" href="v41.css?v=20261109v98">
-    <link rel="stylesheet" href="v42.css?v=20261109v98">
-    <link rel="stylesheet" href="v43.css?v=20261109v98">
-    <link rel="stylesheet" href="v44.css?v=20261109v98">
-    <link rel="stylesheet" href="together.css?v=20261109v98">
-    <link rel="stylesheet" href="board.css?v=20261109v98">
-    <link rel="stylesheet" href="cwidget.css?v=20261109v98">
-    <link rel="stylesheet" href="settings-nav.css?v=20261109v98">
-    <link rel="stylesheet" href="tools.css?v=20261109v98">
-    <link rel="stylesheet" href="tarot.css?v=20261109v98">
-    <link rel="stylesheet" href="v45.css?v=20261109v98">
-    <link rel="stylesheet" href="takeover.css?v=20261109v98">
-    <link rel="stylesheet" href="chat-imsg.css?v=20261109v98">
-    <link rel="stylesheet" href="memory-plus.css?v=20261109v98">
-    <link rel="stylesheet" href="v46.css?v=20261109v98">
-    <link rel="stylesheet" href="theme-nav.css?v=20261109v98">
-    <link rel="stylesheet" href="v47.css?v=20261109v98">
-    <link rel="stylesheet" href="v48.css?v=20261109v98">
-    <link rel="stylesheet" href="v50.css?v=20261109v98">
-    <link rel="stylesheet" href="v51.css?v=20261109v98">
-    <link rel="stylesheet" href="v52.css?v=20261109v98">
-    <link rel="stylesheet" href="v53.css?v=20261109v98">
-    <link rel="stylesheet" href="v54.css?v=20261109v98">
-    <link rel="stylesheet" href="v85.css?v=20261109v98">
-    <link rel="stylesheet" href="drama.css?v=20261109v98">
+    <link rel="stylesheet" href="style.css?v=20261110v105">
+    <link rel="stylesheet" href="homeland.css?v=20261110v105">
+    <link rel="stylesheet" href="forum-x.css?v=20261110v105">
+    <link rel="stylesheet" href="bootcfg.css?v=20261110v105">
+    <link rel="stylesheet" href="match.css?v=20261110v105">
+    <link rel="stylesheet" href="apps-extra.css?v=20261110v105">
+    <link rel="stylesheet" href="flight.css?v=20261110v105">
+    <link rel="stylesheet" href="v28.css?v=20261110v105">
+    <link rel="stylesheet" href="v29.css?v=20261110v105">
+    <link rel="stylesheet" href="v32.css?v=20261110v105">
+    <link rel="stylesheet" href="v35.css?v=20261110v105">
+    <link rel="stylesheet" href="v37.css?v=20261110v105">
+    <link rel="stylesheet" href="v38.css?v=20261110v105">
+    <link rel="stylesheet" href="v39.css?v=20261110v105">
+    <link rel="stylesheet" href="v41.css?v=20261110v105">
+    <link rel="stylesheet" href="v42.css?v=20261110v105">
+    <link rel="stylesheet" href="v43.css?v=20261110v105">
+    <link rel="stylesheet" href="v44.css?v=20261110v105">
+    <link rel="stylesheet" href="together.css?v=20261110v105">
+    <link rel="stylesheet" href="board.css?v=20261110v105">
+    <link rel="stylesheet" href="cwidget.css?v=20261110v105">
+    <link rel="stylesheet" href="settings-nav.css?v=20261110v105">
+    <link rel="stylesheet" href="tools.css?v=20261110v105">
+    <link rel="stylesheet" href="tarot.css?v=20261110v105">
+    <link rel="stylesheet" href="v45.css?v=20261110v105">
+    <link rel="stylesheet" href="takeover.css?v=20261110v105">
+    <link rel="stylesheet" href="chat-imsg.css?v=20261110v105">
+    <link rel="stylesheet" href="memory-plus.css?v=20261110v105">
+    <link rel="stylesheet" href="v46.css?v=20261110v105">
+    <link rel="stylesheet" href="theme-nav.css?v=20261110v105">
+    <link rel="stylesheet" href="v47.css?v=20261110v105">
+    <link rel="stylesheet" href="v48.css?v=20261110v105">
+    <link rel="stylesheet" href="v50.css?v=20261110v105">
+    <link rel="stylesheet" href="v51.css?v=20261110v105">
+    <link rel="stylesheet" href="v52.css?v=20261110v105">
+    <link rel="stylesheet" href="v53.css?v=20261110v105">
+    <link rel="stylesheet" href="v54.css?v=20261110v105">
+    <link rel="stylesheet" href="v85.css?v=20261110v105">
+    <link rel="stylesheet" href="drama.css?v=20261110v105">
     <script>
     /* 启动加载器（第 1 步）：页面一打开就并行下载全部脚本。每个文件单独设超时、失败自动重试 3 次（间隔 0.4/0.8/1.6 秒），
        手机网络刚唤醒、偶尔抖一下时，不会再因为某一个文件失败就让整个页面半途而废。执行顺序由页面底部的加载器保证。 */
     (function(){
-      var B='20261109v98',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','drama.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js'],jobs={};
+      var B='20261110v105',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','drama.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js'],jobs={};
       function get(f,n){n=n||0;
         return new Promise(function(res,rej){
           var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('timeout'))},30000);   // 只管「迟迟没有响应」；响应一到就撤掉计时，慢网络下载大文件不会被误杀
@@ -171,23 +191,46 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
       window.__xsjBoot={B:B,files:files,jobs:jobs};
     })();
     </script>
-    <script src="v29.js?v=20261109v98" defer></script>
+    <script src="v29.js?v=20261110v105" defer></script>
 </head>
 <body>
     <div class="phone">
-        <div id="bootCover" aria-hidden="true"><div class="bc-sky"><i style="--x:12%;--y:16%;--d:3.4s;--s:1.1;--dl:0s">✧</i><i style="--x:80%;--y:12%;--d:2.9s;--s:0.9;--dl:0.6s">⋆</i><i style="--x:22%;--y:70%;--d:3.8s;--s:1.2;--dl:1.1s">♡</i><i style="--x:84%;--y:64%;--d:3.1s;--s:1;--dl:0.3s">˚</i><i style="--x:8%;--y:42%;--d:4.2s;--s:0.8;--dl:1.6s">☆</i><i style="--x:90%;--y:38%;--d:3.6s;--s:1.15;--dl:0.9s">✦</i></div><div class="bc-st"><div class="bc-wm"><i class="bc-sp a">✦</i><i class="bc-sp b">✧</i><i class="bc-sp c">♡</i><div class="bc-burst"><i style="--a:0deg;--k:0">✧</i><i style="--a:45deg;--k:1">♡</i><i style="--a:90deg;--k:2">⋆</i><i style="--a:135deg;--k:3">✦</i><i style="--a:180deg;--k:4">✧</i><i style="--a:225deg;--k:5">♡</i><i style="--a:270deg;--k:6">⋆</i><i style="--a:315deg;--k:7">✦</i></div><div class="bc-wt2" aria-label="Rinrin"><span style="--i:0">R</span><span style="--i:1">i</span><span style="--i:2">n</span><span style="--i:3">r</span><span style="--i:4">i</span><span style="--i:5">n</span></div><div class="bc-ws">my little phone</div></div><div class="bc-rb"><span class="bc-b" style="--k:0">⊹</span><span class="bc-b" style="--k:1">˚</span><span class="bc-b" style="--k:2">‿</span><span class="bc-b" style="--k:3">︵</span><span class="bc-b" style="--k:4">‿</span><span class="bc-b" style="--k:5">୨</span><span class="bc-b h" style="--k:6">♡</span><span class="bc-b" style="--k:7">୧</span><span class="bc-b" style="--k:8">‿</span><span class="bc-b" style="--k:9">︵</span><span class="bc-b" style="--k:10">‿</span><span class="bc-b" style="--k:11">˚</span><span class="bc-b" style="--k:12">⊹</span></div><div class="bc-tx bc-stat"><span class="bc-km" id="bcKm">(｡-ω-)zzZ</span><span id="bcTx">waking up</span><u></u><u></u><u></u></div></div></div></div>
-        <script>(function(){var c=document.getElementById("bootCover");if(!c)return;var B=c.querySelectorAll(".bc-b"),T=document.getElementById("bcTx"),cur=0,done=0,tw=0,
-        L=[[0,"waking up"],[.2,"polishing the stars"],[.5,"making your cozy nest"],[.8,"almost there"]];
-        var KM=document.getElementById("bcKm"),F=[[0,"(｡-ω-)zzZ"],[.18,"(๑•́ω•̀๑)"],[.45,"ฅ(•ㅅ•❀)ฅ"],[.75,"(๑˃ᴗ˂)ﻭ"]],fk="";
-        function face(p){var f=F[0][1],i;for(i=0;i<F.length;i++)if(p>=F[i][0])f=F[i][1];if(p>=1)f="(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧";if(KM&&f!==fk){fk=f;KM.textContent=f;KM.classList.remove("pop");void KM.offsetWidth;KM.classList.add("pop");}}
-        function set(p){try{if(done)return;p=Math.max(cur,Math.min(1,p));cur=p;var n=Math.round(p*B.length),i;for(i=0;i<B.length;i++)if(i<n)B[i].classList.add("on");var w=L[0][1];for(i=0;i<L.length;i++)if(p>=L[i][0])w=L[i][1];if(T&&T.textContent!==w)T.textContent=w;face(p);
-        if(p>=1){done=1;c.classList.add("ok");if(T)T.textContent="welcome home";}}catch(e){}}
-        window.__bcSet=set;
-        window.__bcTick=function(){var X=window.__xsjBoot,N=X&&X.files?X.files.length:1;set(.55*Math.min(1,(window.__bcDl||0)/N)+.4*Math.min(1,(window.__bcEx||0)/N));};
+        <div id="bootCover" aria-hidden="true"><div class="bc-sky"><i style="--x:12%;--y:16%;--d:3.4s;--s:1.1;--dl:0s">✧</i><i style="--x:80%;--y:12%;--d:2.9s;--s:0.9;--dl:0.6s">⋆</i><i style="--x:22%;--y:70%;--d:3.8s;--s:1.2;--dl:1.1s">♡</i><i style="--x:84%;--y:64%;--d:3.1s;--s:1;--dl:0.3s">˚</i><i style="--x:8%;--y:42%;--d:4.2s;--s:0.8;--dl:1.6s">☆</i><i style="--x:90%;--y:38%;--d:3.6s;--s:1.15;--dl:0.9s">✦</i><i style="--x:50%;--y:8%;--d:3.3s;--s:.9;--dl:.4s">˚</i><i style="--x:7%;--y:26%;--d:3.9s;--s:1;--dl:1.3s">⋆</i><i style="--x:93%;--y:56%;--d:3.5s;--s:1.1;--dl:.2s">♡</i><i style="--x:15%;--y:91%;--d:4s;--s:1;--dl:.8s">✧</i><i style="--x:80%;--y:92%;--d:3.2s;--s:1.1;--dl:1.5s">✦</i></div><div class="bc-st"><div class="bc-wm"><i class="bc-sp a">✦</i><i class="bc-sp b">✧</i><i class="bc-sp c">♡</i><div class="bc-burst"><i style="--a:0deg;--k:0">✧</i><i style="--a:45deg;--k:1">♡</i><i style="--a:90deg;--k:2">⋆</i><i style="--a:135deg;--k:3">✦</i><i style="--a:180deg;--k:4">✧</i><i style="--a:225deg;--k:5">♡</i><i style="--a:270deg;--k:6">⋆</i><i style="--a:315deg;--k:7">✦</i></div><div class="bc-wt2" aria-label="Rinrin"><span style="--i:0">R</span><span style="--i:1">i</span><span style="--i:2">n</span><span style="--i:3">r</span><span style="--i:4">i</span><span style="--i:5">n</span></div><div class="bc-ws">my little phone</div></div><span class="bc-km" id="bcKm">( ˘ω˘ ) ᶻᶻ</span><div class="bc-rb"><span class="bc-b" style="--k:0">⊹</span><span class="bc-b" style="--k:1">˚</span><span class="bc-b" style="--k:2">‿</span><span class="bc-b" style="--k:3">︵</span><span class="bc-b" style="--k:4">‿</span><span class="bc-b" style="--k:5">୨</span><span class="bc-b h" style="--k:6">♡</span><span class="bc-b" style="--k:7">୧</span><span class="bc-b" style="--k:8">‿</span><span class="bc-b" style="--k:9">︵</span><span class="bc-b" style="--k:10">‿</span><span class="bc-b" style="--k:11">˚</span><span class="bc-b" style="--k:12">⊹</span></div><div class="bc-tx bc-stat"><span class="bc-ln"><span id="bcTx">waking up</span><u></u><u></u><u></u></span></div></div></div>
+        <script>(function(){var c=document.getElementById("bootCover");if(!c)return;
+        var KEY="xsj_bootcfg";
+        var DF=["( ˘ω˘ ) ᶻᶻ","(•ᴗ•)","(˶ᵔ ᵕ ᵔ˶)","(ง ˙ᴗ˙)ว","つ ♡ ⊂"];
+        function faces(a){var r=[],i,v;for(i=0;i<5;i++){v=Array.isArray(a)&&typeof a[i]==="string"?a[i].trim().slice(0,20):"";r.push(v||DF[i]);}return r;}
+        window.__bcDF=DF;
+        /* 标题字体：[css 字体名, Google Fonts 名（在线才有）]。在线字体加载失败时自动退回内置的 XSJ Chorus */
+        var FT={chorus:['"XSJ Chorus"'],sys:['"Snell Roundhand","Zapfino","Savoye LET","Apple Chancery"'],pinyon:['"Pinyon Script"',"Pinyon+Script"],great:['"Great Vibes"',"Great+Vibes"],allura:['"Allura"',"Allura"],alex:['"Alex Brush"',"Alex+Brush"],pari:['"Parisienne"',"Parisienne"],saint:['"Mrs Saint Delafield"',"Mrs+Saint+Delafield"]};
+        window.__bcFT=FT;
+        function cfg(){var o={};try{o=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch(e){}
+          return {on:o.on===0?0:1,title:(typeof o.title==="string"&&o.title.trim())?o.title.trim().slice(0,12):"Rinrin",sub:typeof o.sub==="string"?o.sub.slice(0,24):"my little phone",color:/^#[0-9a-f]{6}$/i.test(o.color||"")?o.color:"",tx:o.tx===0?0:1,font:FT[o.font]?o.font:"chorus",faces:faces(o.faces),min:[0,1.5,2.5,4].indexOf(+o.min)>=0?+o.min:1.5};}
+        function apply(el,g){var t=el.querySelector(".bc-wt2"),ws=el.querySelector(".bc-ws"),w=0;
+          if(t){t.textContent="";t.setAttribute("aria-label",g.title);Array.from(g.title).forEach(function(x,i){var s=document.createElement("span");s.style.setProperty("--i",i);s.textContent=x===" "?"\u00a0":x;t.appendChild(s);w+=/[\u2e80-\u9fff\uff00-\uffef\u3000-\u30ff\uac00-\ud7af]/.test(x)?1:.55;});var ft=FT[g.font]||FT.chorus;
+            if(ft[1]&&!document.getElementById("bcf-"+g.font)){var lk=document.createElement("link");lk.id="bcf-"+g.font;lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family="+ft[1]+"&display=swap";lk.media="print";lk.onload=function(){this.media="all"};document.head.appendChild(lk);}
+            t.style.fontFamily=ft[0]+',"XSJ Chorus","Snell Roundhand","Apple Chancery",cursive';
+            t.style.fontSize=Math.max(26,Math.min(g.font==="sys"?50:72,Math.floor(320/Math.max(w,1))))+"px";}
+          if(ws){ws.textContent=g.sub;ws.style.display=g.sub?"":"none";}
+          if(g.color)el.style.setProperty("--theme-color",g.color);else el.style.removeProperty("--theme-color");
+          el.classList.toggle("bc-notx",!g.tx);}
+        function drive(el){var FC=cfg().faces,B=el.querySelectorAll(".bc-b"),T=el.querySelector("#bcTx"),KM=el.querySelector("#bcKm"),cur=0,done=0,fk="",
+          L=[[0,"waking up"],[.2,"polishing the stars"],[.5,"making your cozy nest"],[.8,"almost there"]],
+          F=[[0,FC[0]],[.18,FC[1]],[.45,FC[2]],[.75,FC[3]]];
+          function face(p){var f=F[0][1],i;for(i=0;i<F.length;i++)if(p>=F[i][0])f=F[i][1];if(p>=1)f=FC[4];if(KM&&f!==fk){fk=f;KM.textContent=f;KM.classList.remove("pop");void KM.offsetWidth;KM.classList.add("pop");}}
+          function set(p){try{if(done)return;p=Math.max(cur,Math.min(1,p));cur=p;var n=Math.round(p*B.length),i;for(i=0;i<B.length;i++)if(i<n)B[i].classList.add("on");var w=L[0][1];for(i=0;i<L.length;i++)if(p>=L[i][0])w=L[i][1];if(T&&T.textContent!==w)T.textContent=w;face(p);
+            if(p>=1){done=1;el.classList.add("ok");if(T)T.textContent="welcome home";}}catch(e){}}
+          return {set:set,done:function(){return done},cur:function(){return cur}};}
+        var G=cfg(),T0=Date.now(),MS=G.on?G.min*1000:0;
+        window.__bcT0=T0;window.__bcCfg=cfg;window.__bcApply=apply;window.__bcDrive=drive;window.__bcHTML=c.outerHTML;
+        apply(c,G);
+        var D=drive(c);window.__bcSet=D.set;
+        window.__bcTick=function(){var X=window.__xsjBoot,N=X&&X.files?X.files.length:1,real=.55*Math.min(1,(window.__bcDl||0)/N)+.4*Math.min(1,(window.__bcEx||0)/N),t=MS?Math.min(1,(Date.now()-T0)/MS)*.95:1;D.set(Math.min(real,t));};
         /* 网络慢、第一个文件迟迟不来时，丝带也先自己慢慢走几颗，别让人以为卡住了 */
-        tw=setInterval(function(){if(done||cur>=.16){clearInterval(tw);return;}set(cur+.025);},450);
+        var tw=setInterval(function(){if(D.done()||D.cur()>=.16){clearInterval(tw);return;}D.set(D.cur()+.025);},450);
+        if(MS){var ti=setInterval(function(){if(D.done()){clearInterval(ti);return;}window.__bcTick();},150);}
         window.__bcTick();})();</script>
-        <script src="splash.js?v=20261109v98"></script>
+        <script src="bootcfg.js?v=20261110v105"></script>
         <!-- 锁屏 -->
         <div id="lockScreen" class="lock-screen">
             <div class="lock-top">
@@ -1225,7 +1268,8 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
                     <div class="cell-item"><span>TA 回多条时的速度</span><select id="replyPaceSel" class="input-text" style="width:auto;margin:0"><option value="fast">很快（一次全出来）</option><option value="natural">自然（默认）</option><option value="slow">慢一点</option><option value="slower">很慢（更像真人在打字）</option></select></div>
                     <div class="cell-item" id="sendIdleRow" style="display:none"><span>停顿多久后回复 <b id="sendIdleV">6</b> 秒</span><input type="range" id="sendIdle" min="2" max="30" step="1" style="width:42%"></div>
                     <p class="hint-line" style="margin:-2px 2px 6px;">点聊天里的气泡可以复制、引用、撤回（2分钟内）、编辑、删除，最后一组 TA 的消息还能重新生成。TA 也会引用你的话、撤回消息。</p>
-                    <div class="cell-item"><span>严格核对我说的话（时间 / 括号内容不盲信）</span><input type="checkbox" id="strictToggle" class="ios-switch"></div>
+                    <div class="cell-item"><span>严格核对时间（我说的时间对不上系统时间，TA 会指出）</span><input type="checkbox" id="strictToggle" class="ios-switch"></div>
+                    <div class="cell-item"><span>括号内容不盲信（关掉＝括号里写的 TA 直接当真）</span><input type="checkbox" id="bracketToggle" class="ios-switch"></div>
                     <div class="cell-item"><span>活人感模式（更像真人聊天）</span><input type="checkbox" id="chatLiveToggle" class="ios-switch"></div>
                     <div class="cell-item" id="liveEditBtn" style="cursor:pointer"><span>查看 / 自定义活人感指令</span><span style="color:var(--text-sub)">›</span></div>
                     <div class="cell-item"><span>回复随机度 <small id="chatTempVal" style="color:var(--text-sub)">1</small></span><input type="range" id="chatTempRange" min="0.4" max="1.4" step="0.1" style="width:42%"></div>
@@ -1387,7 +1431,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
         </div>
         <div id="uiToast" class="ui-toast"></div>
     </div>
-    <script src="lineicons.js?v=20261109v98"></script>
+    <script src="lineicons.js?v=20261110v105"></script>
     <script src="store.js?v=1.2"></script>
     <script>
 /* 「文字描述照片」内嵌一份（和 photo-send.js 完全相同）：以前它只靠单独下载的 photo-send.js，那个文件一旦在手机上没下载成功，
@@ -1448,8 +1492,8 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
             try{ if(window.updateTime) window.updateTime(); }catch(e){}
             try{ if(window.updateLockWidgets) window.updateLockWidgets(); }catch(e){}
             try{ if(window.renderHome) window.renderHome(); }catch(e){}   // 后面才加载的应用（地图/广场/回忆…）在这里补进桌面
-            try{ if(window.__bcSet) window.__bcSet(1); }catch(e){}
-            waitFonts().then(function(){ requestAnimationFrame(function(){ requestAnimationFrame(function(){
+            var ms=0; try{ var g=window.__bcCfg&&window.__bcCfg(); ms=g&&g.on?g.min*1000-(Date.now()-(window.__bcT0||Date.now())):0; }catch(e){}
+            new Promise(function(r){ setTimeout(r,ms>0?ms:0); }).then(function(){ try{ if(window.__bcSet) window.__bcSet(1); }catch(e){} return waitFonts(); }).then(function(){ requestAnimationFrame(function(){ requestAnimationFrame(function(){
                 r.classList.add('app-ready');
                 setTimeout(function(){ var c=document.getElementById('bootCover'); if(c) c.remove(); },1500);
             }); }); });
@@ -1499,7 +1543,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
         }).catch(function(){ finish(); });
     })();
     </script>
-    <script src="noemoji.js?v=20261109v98"></script>
-    <script src="v45.js?v=20261109v98"></script>
+    <script src="noemoji.js?v=20261110v105"></script>
+    <script src="v45.js?v=20261110v105"></script>
 </body>
 </html>

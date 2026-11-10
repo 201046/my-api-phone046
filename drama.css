@@ -451,3 +451,21 @@ html.tkb .drm-dock,html.kb .drm-dock{padding-bottom:10px}
 /* 气泡：小尾巴 + 轻轻的阴影，短句更像聊天 */
 [data-uframe="bubble"] .drm-t.me .drm-tx{box-shadow:0 1px 0 color-mix(in srgb,var(--s-ac) 28%,transparent);overflow-wrap:anywhere}
 .drm-t.me .drm-tx{text-wrap:pretty}
+
+/* —— v103：正文自动对齐 + 对话框贴着文字 ——
+   1) 正文：去掉 v95 加的 line-break:strict / overflow-wrap:anywhere / text-justify（iPhone 的 Safari 遇到它们会提前换行，
+      一段一个宽度，右边参差不齐），换成最普通的换行规则 + 两端对齐：每行铺满整行，整块文字是一个方块，段首统一缩进 2 字。
+   2) 「我」的对话框：行距收紧、上下留白收小，高度完全由文字决定（一行字就是一行高，两行字就是两行高），不再固定撑高。 */
+.drm-read .drm-tx{line-break:auto;word-break:normal;overflow-wrap:break-word;text-wrap:wrap;hyphens:none;text-justify:auto;font-kerning:normal}
+[data-align="justify"] .drm-read .drm-t.ai .drm-tx,[data-align="justify"] .drm-read .drm-t.ai .drm-tx p{text-align:justify;text-align-last:left}
+.drm-read .drm-t.ai .drm-tx{width:auto;max-width:100%}
+.drm-read .drm-t.ai .drm-tx p{display:block;width:auto;max-width:none;box-sizing:border-box}
+[data-indent="1"] .drm-read .drm-t.ai .drm-tx p{text-indent:2em}
+
+.drm-read .drm-t.me .drm-tx{height:auto;min-height:0;line-height:1.55!important;padding-top:5px!important;padding-bottom:5px!important}
+.drm-read .drm-t.me .drm-tx p{margin:0 0 .35em;line-height:inherit;text-indent:0}
+.drm-read .drm-t.me .drm-tx p:last-child{margin-bottom:0}
+[data-uframe="bar"] .drm-read .drm-t.me .drm-tx,[data-uframe="none"] .drm-read .drm-t.me .drm-tx{padding-top:1px!important;padding-bottom:1px!important}
+[data-uframe="bubble"] .drm-read .drm-t.me .drm-tx,[data-uframe="block"] .drm-read .drm-t.me .drm-tx{padding-left:12px;padding-right:12px}
+.drm-read .drm-t.me{margin-bottom:16px}
+.drm-read .drm-t.me header{margin-bottom:4px}
