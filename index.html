@@ -117,6 +117,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     #bootCover .bc-km{font-size:15px}
     @font-face{font-family:"XSJ Chorus";font-style:italic;font-weight:400;font-display:block;src:url(bc-chorus.woff?v=20261110v105) format("woff")}
     #bootCover .bc-wt2{font-weight:400;letter-spacing:.01em;line-height:1.25}
+    #bootCover.bc-fw .bc-wt2 span,#bootCover.bc-fw .bc-wt2 span::after{animation:none!important;opacity:0!important}
     /* 排版：标题偏上、颜文字在中下、丝带和状态文字贴近底部，整屏错落分布 */
     #bootCover .bc-st{position:absolute;inset:0;margin:0;display:block}
     #bootCover .bc-wm{position:absolute;left:0;right:0;top:25%;margin:0}
@@ -177,11 +178,12 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     <link rel="stylesheet" href="v85.css?v=20261110v105">
     <link rel="stylesheet" href="drama.css?v=20261110v105">
     <link rel="stylesheet" href="welcome.css?v=20261110v105">
+    <link rel="stylesheet" href="notice.css?v=20261110v105">
     <script>
     /* 启动加载器（第 1 步）：页面一打开就并行下载全部脚本。每个文件单独设超时、失败自动重试 3 次（间隔 0.4/0.8/1.6 秒），
        手机网络刚唤醒、偶尔抖一下时，不会再因为某一个文件失败就让整个页面半途而废。执行顺序由页面底部的加载器保证。 */
     (function(){
-      var B='20261110v105',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','icost.js','fanfic.js','drama.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js'],jobs={};
+      var B='20261110v105',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','changelog-data.js','notice.js','icost.js','fanfic.js','drama.js','study-data.js','study.js','doodle.js','mythemes.js','photo-stack.js','cwidget.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','theme-nav.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js'],jobs={};
       function get(f,n){n=n||0;
         return new Promise(function(res,rej){
           var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('timeout'))},30000);   // 只管「迟迟没有响应」；响应一到就撤掉计时，慢网络下载大文件不会被误杀
@@ -211,7 +213,11 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
           if(t){t.textContent="";t.setAttribute("aria-label",g.title);Array.from(g.title).forEach(function(x,i){var s=document.createElement("span");s.style.setProperty("--i",i);s.textContent=x===" "?"\u00a0":x;t.appendChild(s);w+=/[\u2e80-\u9fff\uff00-\uffef\u3000-\u30ff\uac00-\ud7af]/.test(x)?1:.55;});var ft=FT[g.font]||FT.chorus;
             if(ft[1]&&!document.getElementById("bcf-"+g.font)){var lk=document.createElement("link");lk.id="bcf-"+g.font;lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family="+ft[1]+"&display=swap";lk.media="print";lk.onload=function(){this.media="all"};document.head.appendChild(lk);}
             t.style.fontFamily=ft[0]+',"XSJ Chorus","Snell Roundhand","Apple Chancery",cursive';
-            t.style.fontSize=Math.max(26,Math.min(g.font==="sys"?50:72,Math.floor(320/Math.max(w,1))))+"px";}
+            t.style.fontSize=Math.max(26,Math.min(g.font==="sys"?50:72,Math.floor(320/Math.max(w,1))))+"px";
+            /* 选了在线字体时：先藏住标题，等字体真的下载好再让字一个个落下来，避免先闪一下默认字体。最多等 2.2 秒，超时就先用内置字体 */
+            el.classList.remove("bc-fw");
+            if(ft[1]){var lk2=document.getElementById("bcf-"+g.font),fam=ft[0],ok=function(){el.classList.remove("bc-fw")},rdy=function(){try{document.fonts.load("60px "+fam,g.title).then(ok,ok)}catch(e){ok()}};
+              if(lk2&&document.fonts&&document.fonts.load){el.classList.add("bc-fw");setTimeout(ok,2200);if(lk2.sheet)rdy();else{lk2.addEventListener("load",rdy);lk2.addEventListener("error",ok)}}}}
           if(ws){ws.textContent=g.sub;ws.style.display=g.sub?"":"none";}
           if(g.color)el.style.setProperty("--theme-color",g.color);else el.style.removeProperty("--theme-color");
           el.classList.toggle("bc-notx",!g.tx);}

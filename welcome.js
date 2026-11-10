@@ -77,6 +77,7 @@
                 return;
             }
             mark();
+            try { document.dispatchEvent(new Event('xsj-welcome-done')); } catch (x) { }
             m.classList.add('wl-out');
             setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 450);
         });
