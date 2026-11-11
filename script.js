@@ -333,7 +333,7 @@ function pushHistory(charId, msg) {
 
 // ---------- 4. 主题系统 ----------
 const THEMES = {
-    mono: '#2c2c30', monodark: '#ececf0', cream: '#f0b6c3',
+    mono: '#2c2c30', monodark: '#ececf0', cream: '#f0b6c3', mpb: '#f3a6bd',
     pinkblack: '#ff8fab', pink: '#ffb7c5', blue: '#a8d8ea', green: '#b5ead7', purple: '#c7ceea',
     orange: '#ffd4a8', red: '#f8a5a5', mint: '#a8e6cf'
 };
@@ -345,6 +345,8 @@ const CREAM_VARS = { '--bg-color': '#f6f1ea', '--card-bg': '#fffcf8', '--theme-d
 const MONODARK_VARS = { '--bg-color': '#0f0f11', '--card-bg': '#1b1b1e', '--theme-dark': '#f2f2f5', '--border-color': '#333338', '--text-sub': '#a2a2aa' };
 const MONO_WP = 'radial-gradient(130% 55% at 18% 0%, #ffffff 0%, rgba(255,255,255,0) 62%), radial-gradient(90% 50% at 92% 34%, #e8e8ee 0%, rgba(232,232,238,0) 64%), linear-gradient(172deg, #f5f5f7 0%, #dedee4 58%, #c8c8d0 100%)';
 const MONODARK_WP = 'radial-gradient(110% 50% at 20% 0%, #3a3a40 0%, rgba(58,58,64,0) 60%), linear-gradient(168deg, #26262b 0%, #151517 58%, #0a0a0b 100%)';
+const MPB_VARS = { '--bg-color': '#f9f7f8', '--card-bg': '#ffffff', '--theme-dark': '#18181b', '--border-color': '#eeeaec', '--text-sub': '#6f6f79' };
+const MPB_WP = 'radial-gradient(95% 42% at 92% 0%, #ffdce7 0%, rgba(255,220,231,0) 64%), radial-gradient(80% 36% at 0% 58%, #f1f1f4 0%, rgba(241,241,244,0) 66%), radial-gradient(70% 30% at 100% 100%, #ffeaf0 0%, rgba(255,234,240,0) 70%), linear-gradient(176deg, #ffffff 0%, #fcf8fa 58%, #f6eef1 100%)';
 
 
 // 雨窗壁纸：程序生成的原创虚化夜景 + 水珠（固定随机种子，每次一样）
@@ -400,7 +402,7 @@ function setAccent(color) {
 }
 function applyMode(mode) {
     let vars = LIGHT_VARS;
-    if (mode === 'dark') vars = DARK_VARS; else if (mode === 'pinkblack') vars = PINKBLACK_VARS; else if (mode === 'mono') vars = MONO_VARS; else if (mode === 'monodark') vars = MONODARK_VARS; else if (mode === 'cream') vars = CREAM_VARS;
+    if (mode === 'dark') vars = DARK_VARS; else if (mode === 'pinkblack') vars = PINKBLACK_VARS; else if (mode === 'mono') vars = MONO_VARS; else if (mode === 'monodark') vars = MONODARK_VARS; else if (mode === 'cream') vars = CREAM_VARS; else if (mode === 'mpb') vars = MPB_VARS;
     Object.keys(vars).forEach(k => document.documentElement.style.setProperty(k, vars[k]));
     document.documentElement.setAttribute('data-theme', mode === 'monodark' ? 'mono monodark' : mode);
     document.documentElement.classList.toggle('theme-mono', mode === 'mono' || mode === 'monodark');
@@ -409,10 +411,10 @@ function applyMode(mode) {
 }
 function setTheme(name) {
     const hs = (v) => { store.setItem('homeIconStyle', v); store.setItem('homeWidgetStyle', v); };
-    if (name === 'cream') { hs('cream'); const u = getUI(); if (u.wallpaper !== 'custom') { u.wallpaper = 'wp0'; saveUI(u); } }
+    if (name === 'cream' || name === 'mpb') { hs('cream'); const u = getUI(); if (u.wallpaper !== 'custom') { u.wallpaper = 'wp0'; saveUI(u); } }
     else if (store.getItem('homeIconStyle') === 'cream' || store.getItem('homeWidgetStyle') === 'cream') hs('glass');
-    if (name === 'cream') {
-        store.setItem('themeMode', 'cream'); store.setItem('themeColor', THEMES.cream); setAccent(THEMES.cream); applyMode('cream');
+    if (name === 'cream' || name === 'mpb') {
+        store.setItem('themeMode', name); store.setItem('themeColor', THEMES[name]); setAccent(THEMES[name]); applyMode(name);
     } else if (name === 'mono' || name === 'monodark') {
         store.setItem('themeMode', name); store.setItem('themeColor', THEMES[name]); setAccent(THEMES[name]); applyMode(name);
     } else if (name === 'dark') {
@@ -440,7 +442,7 @@ function initTheme() {
     // 默认外观：黑白。v2 起把默认换成黑白（只迁移一次，之后用户自己选的会保留）。
     let mode = store.getItem('themeMode');
     if (store.getItem('themeVer') !== '4') {
-        mode = 'cream'; store.setItem('themeMode', mode); store.setItem('themeColor', THEMES.cream); store.setItem('themeVer', '4');
+        mode = mode ? 'cream' : 'mpb'; store.setItem('themeMode', mode); store.setItem('themeColor', THEMES[mode]); store.setItem('themeVer', '4');
         store.setItem('homeIconStyle', 'cream'); store.setItem('homeWidgetStyle', 'cream');
         try { const u = getUI(); if (u.wallpaper !== 'custom') { u.wallpaper = 'wp0'; saveUI(u); } } catch (e) {}
     }
@@ -565,9 +567,9 @@ function applyUI() {
         r.setProperty('--wallpaper', 'url("' + blobUrlOf(ui.wallpaperData) + '")');
     } else {
         const tm = store.getItem('themeMode'), wp = WALLPAPERS.find(w => w.id === ui.wallpaper) || WALLPAPERS[0];
-        r.setProperty('--wallpaper', ui.wallpaper === 'wp0' && tm === 'cream' ? CREAM_WP : ui.wallpaper === 'wp0' && tm === 'mono' ? MONO_WP : ui.wallpaper === 'wp0' && tm === 'monodark' ? RAIN_WP : wp.css);
+        r.setProperty('--wallpaper', ui.wallpaper === 'wp0' && tm === 'mpb' ? MPB_WP : ui.wallpaper === 'wp0' && tm === 'cream' ? CREAM_WP : ui.wallpaper === 'wp0' && tm === 'mono' ? MONO_WP : ui.wallpaper === 'wp0' && tm === 'monodark' ? RAIN_WP : wp.css);
     }
-    const dkEl = document.getElementById('desktop'); if (dkEl) dkEl.classList.toggle('wp-default', ui.wallpaper === 'wp0' && !/^(mono|cream)/.test(store.getItem('themeMode') || ''));
+    const dkEl = document.getElementById('desktop'); if (dkEl) dkEl.classList.toggle('wp-default', ui.wallpaper === 'wp0' && !/^(mono|cream|mpb)/.test(store.getItem('themeMode') || ''));
     // 锁屏自定义
     const lk = document.getElementById('lockScreen');
     if (lk) {
@@ -5362,7 +5364,7 @@ const HOME_APPS = [
     { id: 'theme', name: '主题', cls: 'theme-icon', face: '(灬╹ω╹灬)', go: () => openApp('theme') },
     { id: 'settings', name: '设置', cls: 'settings-icon', face: '(・ω・)ゞ', go: () => openApp('settings') }
 ];
-const HOME_WIDGETS = { us: '我们', weather: '天气', music: '一起听', cal: '月历', clock: '时钟', status: 'TA的状态', anni: '纪念日', pet: '小窝宠物', streak: '打卡', note: '便签', photo: '照片', stack: '照片堆叠', custom: '自定义组件' };
+const HOME_WIDGETS = { us: '我们', weather: '天气', music: '一起听', cal: '月历', clock: '时钟', status: 'TA的状态', anni: '纪念日', pet: '小窝宠物', streak: '打卡', note: '便签', photo: '照片', stack: '照片堆叠', custom: '自定义组件', art_title: '花体标题', art_div: '颜文字分割线', art_post: '明信片卡', art_glass: '毛玻璃信息卡' };
 // 软糯风格用的线条图标（原创，viewBox 24）
 const GLYPH = {
     tarot: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M7 7l10 10M17 7L7 17"/><path d="M12 7.5l2 4.5-2 4.5-2-4.5z"/>',
@@ -5402,8 +5404,9 @@ const homePageOfApp = (id) => HOME_PAGE0.indexOf(id) >= 0 ? 0 : 1;
 function homeDefault() {
     return {
         v: 3, hidden: [], dock: ['chat', 'mcp', 'intimate', 'settings'], icons: {}, pages: 2,
-        items: [{ t: 'w', id: 'w_us', kind: 'us', size: 'wide', data: {}, page: 0 }]
+        items: [{ t: 'w', id: 'w_aglass', kind: 'art_glass', size: 'wide', data: {}, page: 0 }]
             .concat(HOME_APPS.map(a => ({ t: 'a', id: a.id, page: homePageOfApp(a.id) })))
+            .concat([{ t: 'w', id: 'w_apost', kind: 'art_post', size: 'wide', data: {}, page: 1 }])
     };
 }
 function getHome() {
@@ -5441,6 +5444,7 @@ function iconHtml(a, h, dock) {
     return '<div class="' + (dock ? 'dock-icon' : 'app-icon') + '" data-app="' + a.id + '"><div class="' + cls + '"' + style + '>' + (inner || '') + '</div><span>' + escapeHtml(nm) + '</span></div>';
 }
 function widgetHtml(w) {
+    if (/^art_/.test(w.kind)) return window.HART ? window.HART.html(w) : '<div class="hw hw-art art wide" data-w="' + w.id + '"></div>';
     if (w.kind === 'stack') return window.PSTACK ? window.PSTACK.html(w) : '<div class="hw hw-stack ' + (w.size || 'half') + '" data-w="' + w.id + '"></div>';
     if (w.kind === 'custom') return window.CW ? window.CW.html(w) : '<div class="hw hw-custom" data-w="' + w.id + '"></div>';
     const id = getActiveCharId(), c = id ? getChar(id) : null, d = new Date();
@@ -5486,7 +5490,7 @@ function widgetHtml(w) {
 }
 function renderHome() {
     const grid = $('desktopGrid'), dock = $('desktopDock'); if (!grid || !dock) return;
-    const dk = $('desktop'), is = homeStyleOf('icon'), ws = homeStyleOf('widget'); dk.classList.toggle('ic-glass', is === 'glass'); dk.classList.toggle('w-glass', ws === 'glass'); dk.classList.toggle('ic-sweet', is === 'sweet'); dk.classList.toggle('w-sweet', ws === 'sweet'); dk.classList.toggle('sweet', is === 'sweet' || ws === 'sweet'); dk.classList.toggle('ic-cream', is === 'cream'); dk.classList.toggle('w-cream', ws === 'cream'); dk.classList.toggle('cream', is === 'cream' || ws === 'cream'); dk.classList.toggle('wp-default', getUI().wallpaper === 'wp0' && !/^(mono|cream)/.test(store.getItem('themeMode') || ''));
+    const dk = $('desktop'), is = homeStyleOf('icon'), ws = homeStyleOf('widget'); dk.classList.toggle('ic-glass', is === 'glass'); dk.classList.toggle('w-glass', ws === 'glass'); dk.classList.toggle('ic-sweet', is === 'sweet'); dk.classList.toggle('w-sweet', ws === 'sweet'); dk.classList.toggle('sweet', is === 'sweet' || ws === 'sweet'); dk.classList.toggle('ic-cream', is === 'cream'); dk.classList.toggle('w-cream', ws === 'cream'); dk.classList.toggle('cream', is === 'cream' || ws === 'cream'); dk.classList.toggle('wp-default', getUI().wallpaper === 'wp0' && !/^(mono|cream|mpb)/.test(store.getItem('themeMode') || ''));
     const h = getHome();
     window.homePage = Math.min(window.homePage || 0, h.pages - 1);
     grid.innerHTML = h.items.filter(it => (it.page || 0) === window.homePage).map(it => {
@@ -5515,6 +5519,7 @@ function homeClick(e) {
     const fo = e.target.closest('[data-fo]'); if (fo) { if (window.HOMEFOLDER) HOMEFOLDER.open(fo.dataset.fo); return; }
     const ap = e.target.closest('[data-app]'); if (ap) { const a = appBy(ap.dataset.app); if (a) a.go(); return; }
     const w = e.target.closest('[data-w]'); if (!w) return; const h = getHome(), it = h.items.find(x => x.id === w.dataset.w); if (!it) return;
+    if (/^art_/.test(it.kind)) { if (window.HART) window.HART.click(it, e); return; }
     if (it.kind === 'stack') { if (window.PSTACK) window.PSTACK.click(it, e); return; }
     if (it.kind === 'custom') { if (window.CW) window.CW.click(it, e); return; }
     if (it.kind === 'us') { const id = getActiveCharId(), c = id ? getChar(id) : null; if (!c) { openApp('chat'); return; } const L0 = lifeOf(c); if (L0.days.some(d => /在一起/.test(d.name))) { openApp('mcp'); setMcpTab('days'); } else uiPrompt('你们在一起的日子（格式 2025-02-14）：', '').then(v => { if (v === null) return; v = v.trim(); if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(v)) { uiAlert('格式不对，像 2025-02-14 这样写'); return; } const p = v.split('-'); lifeUpdate(id, l => { l.days.push({ id: lifeId(), name: '在一起', date: p[0] + '-' + pad2(+p[1]) + '-' + pad2(+p[2]), yearly: false }); }); renderHome(); }); return; }
@@ -5554,7 +5559,7 @@ function renderHomeEdit() {
         if (it.t === 'w') { name = '▦ ' + (it.kind === 'custom' ? ((it.data && it.data.name) || '自定义组件') : HOME_WIDGETS[it.kind]); prev = '<span class="he-prev he-w">▦</span>'; }
         else { const a = appBy(it.id); if (!a) return ''; const c = h.icons[a.id] || {}; name = c.name || a.name; prev = '<span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + avSrc(c.img) + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span>'; }
         const ctl = it.t === 'w'
-            ? (it.kind === 'custom' ? '<button data-he="custom" data-i="' + i + '">设计</button>' : '<button data-he="size" data-i="' + i + '">' + ({ s: '小', half: '中', wide: '大' }[it.size] || '中') + '</button>') + (it.kind === 'photo' ? '<button data-he="photo" data-i="' + i + '">选图</button>' : '') + (it.kind === 'stack' ? '<button data-he="stack" data-i="' + i + '">设计</button>' : '') + (it.kind === 'note' ? '<button data-he="note" data-i="' + i + '">编辑</button>' : '') + '<button data-he="del" data-i="' + i + '">删除</button>'
+            ? (/^art_/.test(it.kind) ? '<button data-he="art" data-i="' + i + '">设计</button>' : it.kind === 'custom' ? '<button data-he="custom" data-i="' + i + '">设计</button>' : '<button data-he="size" data-i="' + i + '">' + ({ s: '小', half: '中', wide: '大' }[it.size] || '中') + '</button>') + (it.kind === 'photo' ? '<button data-he="photo" data-i="' + i + '">选图</button>' : '') + (it.kind === 'stack' ? '<button data-he="stack" data-i="' + i + '">设计</button>' : '') + (it.kind === 'note' ? '<button data-he="note" data-i="' + i + '">编辑</button>' : '') + '<button data-he="del" data-i="' + i + '">删除</button>'
             : '<button data-he="icon" data-i="' + i + '">改图标</button><button data-he="dock" data-i="' + i + '" class="' + (h.dock.indexOf(it.id) >= 0 ? 'on' : '') + '">Dock</button><button data-he="vis" data-i="' + i + '" class="' + (h.hidden.indexOf(it.id) >= 0 ? '' : 'on') + '">' + (h.hidden.indexOf(it.id) >= 0 ? '已隐藏' : '显示') + '</button>';
         return '<div class="he-row">' + prev + '<div class="he-name">' + escapeHtml(name) + '</div><div class="he-ctl">' + ctl + '<button data-he="up" data-i="' + i + '">↑</button><button data-he="down" data-i="' + i + '">↓</button></div></div>';
     }).join('');
@@ -5581,12 +5586,14 @@ on('homeEditList', 'click', async (e) => {
     else if (act === 'icon') { openIconEdit(it.id); return; }
     else if (act === 'stack') { if (window.PSTACK) window.PSTACK.edit(it.id); return; }
     else if (act === 'custom') { if (window.CW) window.CW.edit(it.id); return; }
+    else if (act === 'art') { if (window.HART) window.HART.edit(it.id); return; }
     saveHome(h); renderHomeEdit(); renderHome();
 });
 on('homeEditList', 'click', (e) => { const b = e.target.closest('button[data-ico]'); if (b) openIconEdit(b.dataset.ico); });
 on('homeAddWidgets', 'click', (e) => {
     const b = e.target.closest('[data-addw]'); if (!b) return; const k = b.dataset.addw;
     if (k === 'custom') { if (window.CW) window.CW.openAdd(); return; }
+    if (/^art_/.test(k)) { if (window.HART) window.HART.add(k); return; }
     const h = getHome(), pg = window.homePage || 0, w = { t: 'w', id: 'w_' + k + Date.now().toString(36), kind: k, size: (k === 'clock' || k === 'photo' || k === 'cal') ? 'wide' : 'half', data: {}, page: pg };
     // 放在这一页情侣卡片的后面，不会把卡片挤到下面去
     let at = 0; h.items.forEach((x, i) => { if (x.t === 'w' && x.kind === 'us' && (x.page || 0) === pg) at = i + 1; });

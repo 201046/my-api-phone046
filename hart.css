@@ -1,0 +1,144 @@
+/* hart.css —— 白黑粉主题（data-theme="mpb"）+ 4 款艺术小组件 + 编辑面板
+   想改字体：在「自定义 CSS」里写  :root{ --art-script:"你的字体名",cursive }  就行（字体要先在字体设置里导入）。
+   想改粉色：改「主题」里的主题色，卡片上的粉色会跟着变。 */
+@import url("https://fonts.googleapis.com/css2?family=Allura&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Mrs+Saint+Delafield&family=Pinyon+Script&display=swap");
+
+:root {
+    --art-script: "Pinyon Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", "Brush Script MT", cursive;
+    --art-sign: "Mrs Saint Delafield", "Allura", "Snell Roundhand", "Segoe Script", cursive;
+    --art-serif: "Cormorant Garamond", "Songti SC", "STSong", "Times New Roman", serif;
+}
+
+/* =================== 白黑粉 · 主题 =================== */
+html[data-theme="mpb"] { --my-bubble-text: #18181b; }
+html[data-theme="mpb"] #desktop.cream { --ink: #18181b; --ink2: #8a8a94; --berry: #e8849f; }
+/* 图标：白 / 樱粉 / 墨黑 三色轮换，线条图标 */
+html[data-theme="mpb"] #desktop.ic-cream .icon-bg:not(.custom-img) { border: 1px solid rgba(24, 24, 27, .05); box-shadow: 0 6px 16px -8px rgba(30, 20, 26, .22), inset 0 1px 0 rgba(255, 255, 255, .9); }
+html[data-theme="mpb"] #desktop.ic-cream .app-icon:nth-child(4n+1) .icon-bg:not(.custom-img),
+html[data-theme="mpb"] #desktop.ic-cream .app-icon:nth-child(4n+3) .icon-bg:not(.custom-img) { background: linear-gradient(150deg, rgba(255, 255, 255, .96), rgba(255, 255, 255, .66)); }
+html[data-theme="mpb"] #desktop.ic-cream .app-icon:nth-child(4n+2) .icon-bg:not(.custom-img) { background: linear-gradient(150deg, #ffe6ee, #fff3f7); }
+html[data-theme="mpb"] #desktop.ic-cream .app-icon:nth-child(4n) .icon-bg:not(.custom-img) { background: linear-gradient(150deg, #2a2a2f, #131316); border-color: rgba(255, 255, 255, .08); }
+html[data-theme="mpb"] #desktop.ic-cream .app-icon:nth-child(4n) .icon-bg svg { stroke: #fff; }
+html[data-theme="mpb"] #desktop.ic-cream .dock { background: rgba(255, 255, 255, .66); }
+
+/* =================== 组件通用 =================== */
+#desktop .hw.art {
+    grid-column: span 4;
+    display: block !important; position: relative; align-self: start !important; height: auto;   /* 高度跟着内容走：桌面是固定高度网格，不这样写会被行高压成 81px，内容溢出叠在别的图标上 */
+    padding: 0 !important; min-height: 0 !important;
+    background: none !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    overflow: visible !important; color: var(--ink, var(--theme-dark, #18181b));
+    -webkit-user-select: none; user-select: none;
+}
+.art .ff-script { font-family: var(--art-script); }
+.art .ff-sign { font-family: var(--art-sign); }
+.art .ff-serif { font-family: var(--art-serif); font-style: italic; }
+.hw-art .hm-sz { display: none !important; }   /* 艺术组件固定整行宽，不用切大小 */
+
+/* 三种底色：白 / 黑 / 粉 */
+.art-c {
+    --k-bg: rgba(255, 255, 255, .62); --k-bg2: rgba(255, 255, 255, .94); --k-ink: #18181b; --k-sub: #7b7b86;
+    --k-line: rgba(24, 24, 27, .16); --k-pill: rgba(24, 24, 27, .06); --k-edge: rgba(255, 255, 255, .78);
+    --k-acc: var(--theme-color, #f3a6bd); --k-notch: rgba(24, 24, 27, .07);
+    color: var(--k-ink);
+}
+.art-c.t-ink { --k-bg: rgba(24, 24, 28, .66); --k-bg2: rgba(26, 26, 30, .94); --k-ink: #fff; --k-sub: rgba(255, 255, 255, .62); --k-line: rgba(255, 255, 255, .24); --k-pill: rgba(255, 255, 255, .13); --k-edge: rgba(255, 255, 255, .16); --k-notch: rgba(255, 255, 255, .1); }
+.art-c.t-pink { --k-bg: rgba(255, 228, 237, .72); --k-bg2: rgba(255, 238, 243, .95); --k-ink: #34202a; --k-sub: #a2697e; --k-line: rgba(162, 105, 126, .3); --k-pill: rgba(255, 255, 255, .62); --k-edge: rgba(255, 255, 255, .85); --k-notch: rgba(162, 105, 126, .12); }
+
+/* =================== 花体标题 =================== */
+#desktop .hw.art.at { padding: 4px 6px 16px !important; }
+.art.at.al-c { text-align: center; }
+.at-t { line-height: 1.12; color: var(--ink, #18181b); font-size: 44px; padding-bottom: 2px; }
+.at.sz-s .at-t { font-size: 32px; } .at.sz-l .at-t { font-size: 58px; }
+.at-t.ff-serif { font-size: 34px; } .at.sz-s .at-t.ff-serif { font-size: 26px; } .at.sz-l .at-t.ff-serif { font-size: 44px; }
+.at-s { margin-top: 2px; font-size: 12px; letter-spacing: .16em; color: var(--ink2, #8a8a94); }
+
+/* =================== 颜文字分割线 =================== */
+#desktop .hw.art.ad { padding: 12px 2px !important; text-align: center; }
+.ad-t { white-space: nowrap; overflow: hidden; line-height: 1.6; font-size: 14px; letter-spacing: .6px; }
+.ad.sz-s .ad-t { font-size: 12px; } .ad.sz-l .ad-t { font-size: 17px; }
+.ad.co-sub { color: var(--ink2, #8a8a94); } .ad.co-pink { color: var(--theme-color, #f3a6bd); } .ad.co-ink { color: var(--ink, #18181b); }
+
+/* =================== 毛玻璃信息卡 =================== */
+.ag {
+    border-radius: 28px; padding: 14px 14px 12px; background: var(--k-bg);
+    -webkit-backdrop-filter: blur(24px) saturate(1.25); backdrop-filter: blur(24px) saturate(1.25);
+    border: 1px solid var(--k-edge);
+    box-shadow: 0 14px 34px -14px rgba(40, 24, 32, .28), inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+.ag-head { display: flex; align-items: center; gap: 12px; }
+.ag-av, .ap-av { flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--k-pill) center/cover no-repeat; }
+.ag-av img, .ap-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ag-av { width: 58px; height: 58px; border-radius: 50%; border: 2px solid var(--k-edge); box-shadow: 0 4px 12px -6px rgba(0, 0, 0, .35); }
+.ag-txt { flex: 1; min-width: 0; }
+.ag-time { font-size: 11px; font-weight: 700; color: var(--k-sub); letter-spacing: .04em; }
+.ag-say { margin-top: 3px; font-size: 13px; line-height: 1.5; word-break: break-all; }
+.ag-date { margin-top: 5px; text-align: right; font-size: 11px; font-weight: 700; color: var(--k-sub); }
+.ag-div { margin: 12px -4px 10px; text-align: center; font-size: 13px; white-space: nowrap; overflow: hidden; letter-spacing: .5px; }
+.ag-bar { display: flex; align-items: center; gap: 12px; font-size: 13px; margin-bottom: 9px; }
+.ag-bar b { flex: 1; min-width: 0; font-family: var(--art-script); font-size: 25px; font-weight: 400; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-ic { display: inline-flex; width: 18px; height: 18px; }
+.ag-ic svg, .ag-bolt svg, .ag-plus svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ag-pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.ag-p { aspect-ratio: 1 / 1.12; border-radius: 14px; background: var(--k-pill) center/cover no-repeat; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ag-p.e i { font-style: normal; font-size: 18px; color: var(--k-sub); opacity: .7; }
+.ag-foot { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+.ag-foot b { flex: 1; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-bolt { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid currentColor; padding: 4px; display: inline-flex; flex: none; }
+.ag-plus { width: 22px; height: 22px; display: inline-flex; color: var(--k-sub); }
+.ag-prog { height: 3px; border-radius: 2px; background: var(--k-line); margin-top: 10px; overflow: hidden; }
+.ag-prog i { display: block; height: 100%; width: var(--p, 0%); background: var(--k-acc); border-radius: 2px; }
+
+/* =================== 明信片卡 =================== */
+.ap { padding: 0 2px; }
+.ap-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; padding: 0 8px; color: var(--ink, #18181b); }
+.ap-dots { margin: 7px 8px 0; border-top: 2px dotted color-mix(in srgb, var(--theme-color, #f3a6bd) 55%, #fff); opacity: .9; }
+.ap-card {
+    position: relative; margin-top: 40px; padding: 44px 18px 18px; text-align: center; border-radius: 28px; background: var(--k-bg2);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    box-shadow: 0 16px 34px -18px rgba(60, 30, 44, .34), 0 0 0 1px rgba(255, 255, 255, .7) inset;
+}
+.ap-card::before { content: ""; position: absolute; inset: 8px; border-radius: 21px; border: 1.5px dashed color-mix(in srgb, var(--theme-color, #f3a6bd) 60%, #fff); pointer-events: none; opacity: .9; }
+.t-ink .ap-card::before { border-color: rgba(255, 255, 255, .26); }
+.ap-n { position: absolute; top: 56%; width: 18px; height: 18px; border-radius: 50%; background: var(--k-notch); }
+.ap-n.l { left: -9px; } .ap-n.r { right: -9px; }
+.ap-avs { position: absolute; left: 50%; top: -38px; transform: translateX(-50%); display: flex; }
+.ap-av { width: 74px; height: 74px; border-radius: 50%; border: 3px solid var(--k-bg2); box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-color, #f3a6bd) 50%, #fff), 0 8px 18px -8px rgba(0, 0, 0, .35); }
+.ap-av + .ap-av { margin-left: -18px; }
+.ap-pill { position: absolute; z-index: 2; padding: 6px 15px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--k-bg2); color: var(--k-ink); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--theme-color, #f3a6bd) 55%, #fff), 0 6px 14px -8px rgba(0, 0, 0, .3); }
+.ap-pill.l { right: 100%; top: 0; margin-right: -22px; }
+.ap-pill.r { left: 100%; top: 40px; margin-left: -20px; }
+.ap-at { font-size: 28px; line-height: 1; font-weight: 800; margin-top: 2px; }
+.ap-name { margin-top: 4px; font-family: var(--art-sign); font-size: 26px; font-weight: 400; line-height: 1.1; color: var(--k-sub); }
+.ap-tag { display: inline-block; margin-top: 11px; padding: 6px 14px; border-radius: 10px; background: var(--k-pill); font-size: 11.5px; font-weight: 700; letter-spacing: .12em; }
+.ap-title { margin-top: 12px; font-size: 18px; font-weight: 700; }
+.ap-quote { margin: 7px 4px 0; font-size: 13.5px; line-height: 1.75; font-style: italic; color: var(--k-sub); word-break: break-all; }
+.ap-sig { margin-top: 10px; display: flex; justify-content: center; gap: 16px; font-size: 12.5px; font-weight: 700; color: var(--k-sub); }
+.ap-sig em { font-style: normal; font-family: var(--art-sign); font-size: 19px; line-height: 1; font-weight: 400; color: var(--k-ink); }
+
+/* =================== 编辑面板 =================== */
+.hart-sheet .hart-tip { margin: -4px 0 6px; font-size: 12px; line-height: 1.55; color: var(--text-sub); }
+.hart-form label { display: block; margin: 12px 0 5px; font-size: 12px; color: var(--text-sub); }
+.hart-form input[type="text"], .hart-form textarea {
+    width: 100%; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main, var(--theme-dark));
+    border-radius: 12px; padding: 10px 12px; font-size: 14px; font-family: inherit; outline: none; resize: vertical;
+}
+.hart-form input:focus, .hart-form textarea:focus { border-color: var(--theme-color); }
+.hart-pick { display: flex; gap: 6px; }
+.hart-pick button { flex: 1; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main, var(--theme-dark)); border-radius: 999px; padding: 8px 0; font-size: 13px; cursor: pointer; }
+.hart-pick button.on { background: var(--theme-color); color: var(--on-accent, #fff); border-color: transparent; }
+.hart-chips { display: flex; gap: 6px; margin-top: 7px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.hart-chips::-webkit-scrollbar { display: none; }
+.hart-chips button { flex: none; border: 1px dashed var(--border-color); background: var(--card-bg); color: var(--text-main, var(--theme-dark)); border-radius: 12px; padding: 7px 11px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.hart-img { display: flex; align-items: center; gap: 8px; }
+.hart-img .hi-pv { width: 54px; height: 54px; border-radius: 14px; background: var(--border-color) center/cover no-repeat; flex: none; }
+.hart-img button { border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main, var(--theme-dark)); border-radius: 999px; padding: 8px 16px; font-size: 13px; cursor: pointer; }
+#hartBar { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* =================== 白黑粉 · 浅色壁纸上的文字用墨黑（状态栏 / 锁屏） =================== */
+html[data-theme="mpb"] .phone:has(#desktop:not(.hidden)) .status-bar,
+html[data-theme="mpb"] .phone:has(#lockScreen:not(.hidden)) .status-bar { color: #18181b; text-shadow: none; }
+html[data-theme="mpb"] .lock-screen { color: #18181b; }
+html[data-theme="mpb"] .lock-time { text-shadow: none; }
+html[data-theme="mpb"] .lock-widget { background: rgba(255, 255, 255, .62); border-color: rgba(255, 255, 255, .95); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
