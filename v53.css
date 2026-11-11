@@ -1,1 +1,26 @@
 /* v53 —— TA 删除 / 拉黑我：聊天详情里的「好友状态」沿用 cell-group 样式，无需额外样式 */
+
+/* ===== 被删除 / 被拉黑：小字提示 + 红色感叹号（和微信一样） ===== */
+.sys-msg.cut-tip { background: transparent; color: var(--text-sub); font-size: 12px; line-height: 1.6; padding: 2px 18px; max-width: 92%; border-radius: 0; text-wrap: balance; }
+.sys-msg.cut-tip .cut-link { color: #5b7bd5; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.user-message.msg-rej .bubble { position: relative; }
+.user-message .bubble .rej-mark { position: absolute; right: calc(100% + 7px); top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%; background: #fa5151; color: #fff; font: 700 12px/18px -apple-system, "PingFang SC", sans-serif; text-align: center; box-shadow: none; }
+
+/* ===== 文字排版：中文不再被乱断行（设置页标签、提示文字、各种说明） ===== */
+/* 以前 keep-all + anywhere 会让整句中文挤成一团再在最后一个字符处硬断，
+   导致「TA」单独一行、右括号落到下一行。改成：正常按字断行、标点不放行首、尽量两行均匀 */
+.cell-item > span:first-child, .ui-row > span:first-child, .stg-row > span:first-child, .privacy-item > span:first-child, .form-row > span:first-child,
+#settingsApp .sx-in .cell-item > span:first-child, #settingsApp .sx-in .privacy-item > span:first-child, #settingsApp .sx-in .form-row > span:first-child, #settingsApp .sx-in .ui-row > span:first-child,
+#themeApp .tn-in .cell-item > span:first-child, #themeApp .tn-in .ui-row > span:first-child {
+    word-break: normal; overflow-wrap: break-word; line-break: strict; text-wrap: balance; min-width: 0; line-height: 1.45;
+}
+.cell-item > .ios-switch, .privacy-item > .ios-switch, .ui-row > .ios-switch, .stg-row > .ios-switch { flex: 0 0 auto; margin-left: auto; }
+/* 下拉框：标签短的时候让下拉框宽一点，不要把「当前设置（未存为…」截断得太狠 */
+#settingsApp .sx-in .cell-item:has(> select) > span:first-child { flex: 0 1 auto; max-width: 48%; }
+#settingsApp .sx-in .cell-item > select { flex: 1 1 0; min-width: 44%; max-width: 62%; }
+/* 说明小字：保留「超长网址 / 代码不撑破」，但不再在英文单词中间断开 */
+.stg-row p, .api-hint, .xf-prev, .gen-card .gc-t, .hw-notetxt, .sh-txt, .mm-letter p, .mm-ev p, .mm-note p, .fm-dx, .fm-cm p,
+#xtBox .xt-tx small, #xtBox .xt-msg, .xh-card p, .tg-art-title, .mp-item, .ag-it .tt, .cd-it .tt, .al-nm {
+    word-break: normal; overflow-wrap: anywhere; line-break: strict; text-wrap: pretty;
+}
+.hint-line, .api-hint, .stg-row p, .cell-group + p, .section-hint { text-wrap: pretty; }

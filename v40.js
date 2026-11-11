@@ -35,9 +35,22 @@
     const has = (x) => new RegExp(TAG_SRC).test(normalize(x));
 
     // 让标记单独成行（统一成半角括号，免得被「去掉动作描写」那一步当成旁白删掉）；金额无效的丢掉；一次回复最多留一个
+    function claimTag(x) {   // 我刚开口要过钱，TA 在文字里说「转你 520 元了」却忘了写标记：照它说的金额补一张卡片
+        try {
+            if (!enabled() || typeof currentChatCharId === 'undefined' || !currentChatCharId || (typeof currentGroupId !== 'undefined' && currentGroupId)) return '';
+            const q = askOf(currentChatCharId); if (!q) return '';
+            const s = String(x || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+            if (/(没|不|未|别)[^。！!\n]{0,4}转|转[^。！!\n]{0,3}(不了|不出去|失败)|(要|想|能|可以|让我|等我|等下|待会|一会)[^。！!\n]{0,3}转/.test(s)) return '';
+            const m = /转(?:给你|了你|你|账给你)?(?:了)?\s*[¥￥]?\s*(\d+(?:\.\d+)?)\s*(?:元|块钱|块)/.exec(s) || /转(?:了|给你|账)?\s*[¥￥]\s*(\d+(?:\.\d+)?)/.exec(s) || /(?:给你|发你)(?:转|发)?(?:了)?\s*[¥￥]\s*(\d+(?:\.\d+)?)/.exec(s);
+            if (!m) return '';
+            const v = parseFloat(m[1]); if (!(v > 0)) return '';
+            return '\n[' + (q.red ? '红包' : '转账') + ':' + v + ']\n';
+        } catch (e) { return ''; }
+    }
     function isolate(x) {
         let kept = 0;
-        return normalize(x).replace(new RegExp(TAG_SRC, 'g'), function (m, k, a, n) {
+        const nx = normalize(x), extra = new RegExp(TAG_SRC).test(nx) ? '' : claimTag(nx);
+        return (nx + extra).replace(new RegExp(TAG_SRC, 'g'), function (m, k, a, n) {
             const v = num(a);
             if (!(v > 0) || kept >= 1) return '';
             kept++;
@@ -71,11 +84,49 @@
         return out;
     }
 
+    // ---------- 我在向 TA 要钱 / 让 TA 转账 ----------
+    // 以前：只有「冷却期外」才会告诉 TA 转账的写法。我让 TA 转账时如果正好在冷却期，TA 不知道要写标记，
+    // 就只在文字里说「转你了」——卡片没有出来，钱就没有真的转出去。现在我开口要钱的这一轮，一定会告诉 TA 写法。
+    const ASK = /(转账|转我|转给我|给我转|转点|打钱|打我|红包|发我.{0,4}(钱|元|块)|给我.{0,4}(钱|元|块)|零花钱|生活费|[vV]我|要钱|借我.{0,4}(钱|块)|想要.{0,3}(红包|转账)|请我.{0,3}(吃|喝)|买单)/;
+    function amtIn(s) {
+        s = String(s || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+        let m = /[¥￥]\s*(\d+(?:\.\d+)?)/.exec(s) || /(\d+(?:\.\d+)?)\s*(?:元|块钱|块)/.exec(s);
+        if (m) return parseFloat(m[1]);
+        m = /(\d+(?:\.\d+)?)\s*(?:w|W|万)/.exec(s); if (m) return parseFloat(m[1]) * 10000;
+        m = /(?:转我|转给我|给我转|[vV]我|发我|打我|给我|发红包)\s*(\d+(?:\.\d+)?)/.exec(s); if (m) return parseFloat(m[1]);   // 「转我500」没写单位也认
+        return 0;
+    }
+    function askOf(charId) {
+        try {
+            const h = (typeof getHistory === 'function' ? getHistory(charId) : []) || [];
+            for (let i = h.length - 1; i >= 0; i--) {
+                const m = h[i]; if (!m || m.role !== 'user' || m.rej || m.urecv) continue;
+                const s = String(m.content || '');
+                if (!m.ts || Date.now() - m.ts > 10 * 60e3 || !ASK.test(s)) return null;
+                return { amt: amtIn(s), red: /红包/.test(s) && !/转账|转我|转给我|给我转/.test(s) };
+            }
+        } catch (e) { }
+        return null;
+    }
+    function askRule(charId, q) {
+        const recent = recentMoney(charId, 2), last = recent[0];
+        const kind = q.red ? '红包' : '转账', tag = q.red ? '[红包:金额|祝福语]' : '[转账:金额|一句说明]';
+        let t = '\n\n【我在向你要钱 / 让你转账】我刚才的话是在请你' + (q.red ? '发红包' : '转账') + '。按你的性格和你们现在的关系，有两种自然的做法：\n' +
+            '① 愿意给：在回复里单独占一行写 ' + tag + '（这是唯一允许出现的方括号标记，不算旁白），有这一行，钱才真的到我手上；再配一两句你自己的话，文字里提到的金额和这一行保持一致。\n' +
+            '② 不想给、或想先逗逗我：用你自己的口吻直接说出来（撒娇、讨价还价、拒绝、让我先说理由都行），这时只用文字，把「转你了」留到你真的写了标记的那一刻。\n';
+        if (q.amt > 0) t += '我提到的金额是 ' + q.amt + ' 元：你愿意给的话，就按这个数；觉得不合适，就用话说出你想给多少、为什么。\n';
+        else t += '我没说具体金额：按你的身份和经济状况、花钱习惯、你对我的重视程度、这件事的轻重来定，量级和你们的关系相称——你把我放在心上，出手就会有这份心意。\n';
+        t += '金额用阿拉伯数字，比如 500、88.8（不写「五百」），可以带小数。一次回复最多一个。';
+        if (last && !last.cstate) t += '\n你之前发的那笔我还没点开处理，可以顺口提醒我先收一下。';
+        return t;
+    }
+
     // ---------- 提示词 ----------
     function rule(charId) {
         try {
             if (!enabled() || !charId) return '';
             if (typeof currentGroupId !== 'undefined' && currentGroupId) return '';
+            const q = askOf(charId); if (q) return askRule(charId, q);   // 我开口要钱：不受冷却限制
             const recent = recentMoney(charId, 3), last = recent[0], now = Date.now();
             if (last) {
                 const age = now - (last.ts || 0);
@@ -88,11 +139,11 @@
                     : '你偶尔会这样做，挑你觉得合适的时机。';
             let t = '\n\n【主动发转账 / 红包】你可以主动给我发转账或红包。想发的时候，在回复里单独占一行，严格写成下面两种格式之一（这是唯一允许出现的方括号标记，不算旁白）：\n' +
                 '[转账:金额|一句说明]\n[红包:金额|祝福语]\n' +
-                '金额只写数字，可以带小数；说明和祝福语要短，用你自己的口吻。这一行之外，你可以像平时一样再配一两句话。一次回复最多发一个。\n' +
+                '金额用阿拉伯数字（比如 500，不写「五百」），可以带小数；说明和祝福语要短，用你自己的口吻。这一行之外，你可以像平时一样再配一两句话。一次回复最多发一个。\n' +
                 '什么时候发：由你的性格和当下的情境决定，比如我提到想吃想买什么、生病加班心情不好、节日生日纪念日、你想道歉或哄我、你想请我喝奶茶吃饭。' + how +
-                '没有合适理由就不要发，不要每次聊天都发，不要为了发而发；我没提的时候也别凭空发大额。\n' +
-                '金额怎么定（重点）：完全按你这个人来——你的身份、职业和经济状况（穷学生和大老板差得很远）、花钱习惯（大方、抠门还是务实）、你和我现在的亲密程度、这件事本身的轻重（一杯奶茶、一顿饭、一份礼物、一次认真的道歉）。小事就小钱，大事才大钱，不要超出你负担得起的范围。' +
-                '不要总用整数或固定的吉利数（别老是 520、1314、100、200），可以是 23.5、68、147.2、399 这种带生活感的数；只有节日或你有意想表达心意时，才用有寓意的数字。';
+                '有合适的理由再发，让每一笔都有来由；我没提的时候，金额和当下的情境、你们的关系相称。\n' +
+                '金额怎么定（重点）：完全按你这个人来——你的身份、职业和经济状况（穷学生和大老板差得很远）、花钱习惯（大方、抠门还是务实）、你和我现在的亲密程度、这件事本身的轻重（一杯奶茶、一顿饭、一份礼物、一次认真的道歉）。小事小钱，大事大钱，量力而行。出手的量级跟着你的身份走：宽裕的人一次几百上千很自然，学生党几十到一两百也有心意；你很在乎我、或事情重要时，可以比平时更大方。' +
+                '金额带点生活感，可以是 23.5、68、147.2、399、888、1200 这样的数，让每次都不一样；节日或你有意表达心意时，再用有寓意的数字（520、1314 这类）。';
             if (recent.length) {
                 const parts = recent.map((m) => {
                     const i = infoOf(m); if (!i) return '';

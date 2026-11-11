@@ -200,7 +200,7 @@
             + '<p class="hint-line">' + L.length + ' 条 · 还有 ' + pend + ' 条聊天没整理' + (busy[c.id] ? ' · 正在整理…' : '') + '</p>'
             + '<div class="stg-btns"><button class="ghost" data-a="now">立即整理</button><button class="ghost" data-a="add">手动加一条</button><button class="ghost" data-a="clr">清空</button><button class="ghost" data-a="audit">提示词体检</button></div>'
             + '<p class="section-title">高级（出问题时可以单独关掉）</p><div class="cell-group">'
-            + tg('mindOn', '统一整理（时间核对 / 记忆合并 / 活人感）', '把分散在各处的记忆和规则收成一份，不重复、不打架') + tg('mdTime', '时间核对强化', '我说的时间、问候对不上系统时间，TA 会当场指出') + tg('mdLive', '活人感', '一份短而不冲突的说明，让 TA 像本人而不是助手') + tg('mdQuick', '即时记住', '我说「记住 / 生日 / 叫我 / 约好」时，马上记进账本') + tg('mdRecall', '翻旧聊天', '聊到很久以前的事时，翻原始聊天记录找原话') + tg('mpOn', '记忆账本', '按相关度取记忆带给 TA') + tg('mpDiet', '提示词精简', '把冲突、重复的规则换成一份短说明') + tg('mpVoice', '说话样本', '用 TA 自己的真实回复当口吻示范') + tg('mpOoc', '出戏过滤', '删掉「作为 AI…」这类漏出来的句子') + '</div>';
+            + tg('mindOn', '统一整理（时间核对 / 记忆合并 / 活人感）', '把分散在各处的记忆和规则收成一份，不重复、不打架') + tg('mdLive', '活人感', '一份短而不冲突的说明，让 TA 像本人而不是助手') + tg('mdAnchor', '角色锚点', '每次回复前，把角色的核心性格、口吻和「先想想记得什么」再提醒一遍，减少出戏、忘事') + tg('mdQuick', '即时记住', '我说「记住 / 生日 / 叫我 / 约好」时，马上记进账本') + tg('mdRecall', '翻旧聊天', '聊到很久以前的事时，翻原始聊天记录找原话') + tg('mpOn', '记忆账本', '按相关度取记忆带给 TA') + tg('mpDiet', '提示词精简', '把冲突、重复的规则换成一份短说明') + tg('mpVoice', '说话样本', '用 TA 自己的真实回复当口吻示范') + tg('mpOoc', '出戏过滤', '删掉「作为 AI…」这类漏出来的句子') + '</div>';
     }
     async function onLedger(e) {
         const t = e.target, c = getChar(ledgerChar); if (!c) return;

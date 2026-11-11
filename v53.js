@@ -18,16 +18,32 @@
     const on = () => { try { return store.getItem('xhCut') !== 'false'; } catch (e) { return true; } };
     const hasKey = () => { try { return !!API_KEY; } catch (e) { return false; } };
     function setG(name, f) { window[name] = f; try { (0, eval)(name + ' = window.' + name); } catch (e) { } }
+    /* 钩子安装记录：控制台输入 xsjHooks() 就能看到每个钩子装上了没（装不上不再是悄悄失效） */
+    const HOOKS = window.__xsjHooks = window.__xsjHooks || {};
+    window.xsjHooks = function () { try { console.table(HOOKS); } catch (e) { } return HOOKS; };
     function hook(name, make, tag) {
         tag = tag || name;
-        try { const old = window[name]; if (typeof old !== 'function' || (old.__cx && old.__cx[tag])) return; const nf = make(old); nf.__cx = Object.assign({}, old.__cx || {}); nf.__cx[tag] = 1; setG(name, nf); } catch (e) { }
+        const key = 'v53:' + tag;
+        try {
+            const old = window[name];
+            if (typeof old !== 'function') { HOOKS[key] = '没装上：找不到函数 ' + name; return; }
+            if (old.__cx && old.__cx[tag]) { HOOKS[key] = '已装好'; return; }
+            const nf = make(old); nf.__cx = Object.assign({}, old.__cx || {}); nf.__cx[tag] = 1; setG(name, nf); HOOKS[key] = '已装好';
+        } catch (e) { HOOKS[key] = '出错：' + (e && e.message); }
     }
     function mem(id, text, o) { try { if (window.TK && TK.remember) TK.remember(id, text, Object.assign({ type: 'cut' }, o || {})); } catch (e) { } }
     function edit(id, fn) { const cs = getChars(), c = cs.find((x) => x.id === id); if (!c) return null; fn(c); saveChars(cs); return c; }
     const meName = (c) => { try { return ((window.userFor && userFor(c)) || {}).name || store.getItem('myName') || '我'; } catch (e) { return '我'; } };
+    /* 同一瞬间连着触发多次重画（删除 + 提示 + 验证…）时合并成一次，聊天多的时候不卡 */
+    const rdq = {}; let rdT = 0, rdList = false;
     function redraw(charId) {
-        try { if (chatRoomOpen() && currentChatCharId === charId && !currentGroupId) renderChatMessages(); } catch (e) { }
-        try { renderChatList(); } catch (e) { }
+        rdq[charId] = 1; rdList = true;
+        if (rdT) return;
+        rdT = setTimeout(() => {
+            rdT = 0; const ids = Object.keys(rdq); ids.forEach((k) => delete rdq[k]); rdList = false;
+            try { if (chatRoomOpen() && !currentGroupId && ids.indexOf(currentChatCharId) >= 0) renderChatMessages(); } catch (e) { }
+            try { renderChatList(); } catch (e) { }
+        }, 30);
     }
 
     /* ---------- 标记：[删除好友] / [拉黑] ---------- */
@@ -55,11 +71,26 @@
         edit(charId, (c) => { c.cut = { k: k, ts: Date.now(), why: clip(lastU, 40) }; });
         try { logActivity(charId, 'cut', '你把对方（' + meName(c0) + '）' + (k === 'blk' ? '拉黑了' : '从好友里删除了')); } catch (e) { }
         mem(charId, '你把' + (c0.altOf ? '这位陌生人' : '我（用户）') + (k === 'blk' ? '拉黑了' : '删除了好友') + (lastU ? '（导火索：对方最后说的「' + clip(lastU, 30) + '」）' : '') + '；对方现在发的消息你都收不到', { fact: true, imp: 3, k: '事件' });
+        try { pushHistory(charId, { role: 'system', cut: k, content: k === 'blk' ? '对方已将你拉黑，你发的消息对方收不到了' : '对方已将你从好友中删除，你需要重新发送朋友验证' }); } catch (e) { }
         redraw(charId);
         return true;
     }
     const NOTICE_DEL = '对方开启了朋友验证，你还不是 TA 的朋友。请先发送朋友验证请求，对方验证通过后，才能聊天。';
     const NOTICE_BLK = '消息已发出，但被对方拒收了';
+    /* 聊天里的小字提示（灰色小字，和微信一样；删除好友那条带「发送朋友验证」链接） */
+    function row(m) {
+        const box = $('chatBox'); if (!box) return null;
+        const d = document.createElement('div'); d.className = 'sys-msg cut-tip';
+        d.appendChild(document.createTextNode(String(m.content || '')));
+        if (m.cut === 'del' || m.cut === 'blk') {
+            const a = document.createElement('a'); a.className = 'cut-link'; a.textContent = '发送朋友验证'; a.setAttribute('data-cutreq', '1'); d.appendChild(document.createTextNode(' ')); d.appendChild(a);
+        }
+        box.appendChild(d); return d;
+    }
+    document.addEventListener('click', (e) => {
+        const a = e.target.closest && e.target.closest('[data-cutreq]'); if (!a) return;
+        try { const cid = currentChatCharId; if (cid && !currentGroupId) askReapply(cid); } catch (e2) { }
+    });
     let asking = {};
     async function askReapply(charId) {
         if (asking[charId]) return; asking[charId] = 1;
@@ -129,9 +160,8 @@
             if (isRej) {
                 try {
                     const c = getChar(charId), h = (c && c.chatHistory) || [], last = h[h.length - 2];
-                    old.call(this, charId, { role: 'system', content: c && c.cut && c.cut.k === 'blk' ? NOTICE_BLK : NOTICE_DEL });
+                    old.call(this, charId, { role: 'system', cut: (c && c.cut && c.cut.k === 'blk') ? 'blk' : 'del', content: c && c.cut && c.cut.k === 'blk' ? NOTICE_BLK : NOTICE_DEL });
                     redraw(charId);
-                    setTimeout(() => { askReapply(charId); }, 400);
                 } catch (e) { }
             }
             return r;
@@ -196,6 +226,6 @@
         setInterval(tick, 15000); setTimeout(tick, 3000);
         [1500, 5000].forEach((ms) => setTimeout(() => { try { install(); } catch (e) { } }, ms));
     }
-    window.CutX = { strip: strip, apply: apply, rule: rule, request: request, tick: tick, is: (id) => { const c = getChar(id); return !!(c && c.cut); } };
+    window.CutX = { row: row, strip: strip, apply: apply, rule: rule, request: request, tick: tick, is: (id) => { const c = getChar(id); return !!(c && c.cut); } };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

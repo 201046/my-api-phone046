@@ -1289,7 +1289,7 @@ function stampHistory(hist) {
         let content = String(m.content);
         if (m.desc && m.role === 'user') content = content + '（图片内容：' + m.desc + '）';
         if (m.quote && m.role === 'user') content = '（引用' + (m.quote.w === 'me' ? '我' : '你') + '之前说的「' + m.quote.t + '」）' + content;
-        if (m.ts && m.role === 'user') {
+        if (m.ts && m.role === 'user' && timeAbout()) {
             const d = new Date(m.ts), gap = prev ? m.ts - prev : 0, newDay = prev && new Date(prev).getDate() !== d.getDate();
             if (!prev || gap >= 20 * 60000 || newDay) {
                 const g = gap ? (gap < 3600000 ? Math.round(gap / 60000) + '分钟' : gap < 864e5 ? (Math.round(gap / 360000) / 10) + '小时' : (Math.round(gap / 8640000) / 10) + '天') : '';
@@ -1341,7 +1341,7 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (opts.image) msgs.push({ role: 'user', content: [{ type: 'text', text: userMessage }, { type: 'image_url', image_url: { url: opts.image } }] });
     else msgs.push({ role: 'user', content: (opts.quote ? '（引用' + (opts.quote.w === 'me' ? '我' : '你') + '之前说的「' + opts.quote.t + '」）' : '') + userMessage });
     const merged = mergeSameRole(msgs);
-    if (char && opts.chat !== false && !opts.noTimeCheck) { const li = merged.length - 1; if (li >= 0 && merged[li].role === 'user') merged.splice(li, 0, { role: 'system', content: timeNoticeFor(userMessage, off) }); }
+    if (char && opts.chat !== false && !opts.noTimeCheck) { const li = merged.length - 1; if (li >= 0 && merged[li].role === 'user') { const tn = timeNoticeFor(userMessage, off); if (tn) merged.splice(li, 0, { role: 'system', content: tn }); } }
     // 世界书「按深度插入」：放在倒数第 N 条消息之前（至少 1，保证最后一条仍是我说的话）
     worldDepthFor(worldIdsOfChar(char), wctx, scene).sort((a, b) => b.depth - a.depth).forEach(o => { merged.splice(Math.max(0, merged.length - o.depth), 0, { role: 'system', content: o.text }); });
     return [{ role: 'system', content: systemContent }].concat(merged);
@@ -1622,6 +1622,7 @@ function renderHistMsg(m, avatarHtml, speaker) {
     if (card) el = appendCardMessage(cls, card, isUser, m.ts, avatarHtml, rd);
     else { const isImg = /<\s*img/i.test(content); el = appendMessage(content, cls, isUser ? null : avatarHtml, isImg, speaker || null, m.ts, rd); }
     if (m.quote && el && window.ChatX) ChatX.addQuote(el, m.quote);
+    if (el && isUser && m.rej) { try { const bb = el.querySelector('.bubble'); if (bb) { el.classList.add('msg-rej'); const mk = document.createElement('span'); mk.className = 'rej-mark'; mk.textContent = '!'; mk.setAttribute('aria-label', '消息未送达'); bb.appendChild(mk); const rs = el.querySelector('.read-status'); if (rs) rs.style.display = 'none'; } } catch (e) { } }   // 被删 / 被拉黑后发的消息：气泡前面一个红色感叹号
     if (el && window.XTrans) XTrans.decorate(el, m);
     if (el && m.thought && !isUser && !m.off && window.XThought) XThought.decorate(el, m.thought);   // 线下的消息不显示心声
     return el;
@@ -1664,6 +1665,7 @@ function renderChatMessages0() {
         if (cStart > 0) chatMoreBtn(box, cStart, () => { window.__chatLimit += 150; renderChatMessages(); });
         (c.chatHistory || []).forEach((m, i) => {
             if (i < cStart) return;
+            if (m.role === 'system' && m.cut && window.CutX && CutX.row) { const se = CutX.row(m); if (se) se.dataset.idx = i; return; }   // 被删 / 被拉黑的小字提示
             if (m.role !== 'user' && m.role !== 'assistant') return;
             const el = renderHistMsg(m, av, null);
             if (el) el.dataset.idx = i;
@@ -1837,6 +1839,23 @@ on('memClearBtn', 'click', () => {
 // ---- 聊天设置开关 ----
 // 迁移：以前「括号」和「时间」是同一个开关；用户之前关掉的，括号这边也保持关
 try { if (store.getItem('bracketCheck') == null && /^(0|false)$/.test(String(store.getItem('strictCheck')))) store.setItem('bracketCheck', 'false'); } catch (e) { }
+// 时间感知档位：选择 + 一句话说明。第一次打开时把旧设置迁移成明确的档位（以后「核对转账 / 红包」开关不再影响时间）
+(function () {
+    try {
+        const sel = document.getElementById('timeSenseSel'), hint = document.getElementById('timeSenseHint'); if (!sel) return;
+        const HINTS = {
+            full: '完整：TA 知道现在几点、隔了多久；我说的时间和系统对不上，会当场指出。（原来的做法）',
+            natural: '自然：TA 知道现在几点、隔了多久，会自然地用在聊天里；我说的时间对不上，就顺着我聊，不纠正。',
+            quiet: '安静：TA 心里有钟点，说话符合当前时段，但不主动提「几点了、隔了多久、该睡了」，我聊到了才接。',
+            off: '关闭：聊天里不告诉 TA 现在的时间，适合架空 / 异世界设定。日记、朋友圈、日程等别的功能不受影响。'
+        };
+        if (!store.getItem('timeSense')) store.setItem('timeSense', timeLevel());
+        sel.value = timeLevel();
+        const show = () => { if (hint) hint.textContent = HINTS[sel.value] || ''; };
+        sel.addEventListener('change', () => { try { store.setItem('timeSense', sel.value); } catch (e) { } show(); });
+        show();
+    } catch (e) { }
+})();
 [['chatStreamToggle', 'chatStream', true], ['chatSplitToggle', 'chatSplit', true], ['chatLiveToggle', 'liveOn', true], ['strictToggle', 'strictCheck', true], ['bracketToggle', 'bracketCheck', true]].forEach(a => {
     const el = document.getElementById(a[0]); if (!el) return;
     el.checked = getBool(a[1], a[2]);
@@ -1906,7 +1925,7 @@ function renderChatList() {
     characters.forEach(c => {
         const h = c.chatHistory || [];
         const last = h.length ? h[h.length - 1] : null;
-        items.push({ attr: 'data-open', id: c.id, name: chatDispName(c), unread: unreadCount(c.chatHistory), mute: !!c.mute, blocked: !!c.blocked, pinned: !!c.pinned, ts: last ? (last.ts || 0) : 0, preview: last ? previewText(last.content) : '暂无消息', avatar: '<div class="avatar-small">' + charChatAvatarInner(c) + '</div>' });
+        items.push({ attr: 'data-open', id: c.id, name: chatDispName(c), unread: unreadCount(c.chatHistory), mute: !!c.mute, blocked: !!c.blocked, cut: c.cut ? (c.cut.k === 'blk' ? '已被拉黑' : '已被删除') : '', pinned: !!c.pinned, ts: last ? (last.ts || 0) : 0, preview: (c.cut && last && last.role === 'user' && last.rej) ? '[未送达] ' + previewText(last.content) : (last ? previewText(last.content) : '暂无消息'), avatar: '<div class="avatar-small">' + charChatAvatarInner(c) + '</div>' });
     });
     groups.forEach(g => {
         const h = g.chatHistory || [];
@@ -1916,7 +1935,7 @@ function renderChatList() {
         items.push({ attr: 'data-group', id: g.id, name: groupDisplayName(g) + '(' + ((g.members || []).length + 1) + ')', unread: unreadCount(g.chatHistory), mute: !!g.mute, pinned: !!g.pinned, ts: last ? (last.ts || 0) : (g.created || 0), preview: preview, avatar: groupAvatarBox(g, '') });
     });
     items.sort((a, b) => (b.pinned - a.pinned) || (b.ts - a.ts));
-    list.innerHTML = items.map(it => '<div class="chat-list-item' + (it.pinned ? ' pinned' : '') + '" ' + it.attr + '="' + escapeHtml(it.id) + '">' + it.avatar + '<div class="chat-list-info"><div class="chat-list-top"><div class="chat-list-name">' + escapeHtml(it.name) + (it.mute ? ' <span class="li-tag">免打扰</span>' : '') + (it.blocked ? ' <span class="li-tag danger">黑名单</span>' : '') + '</div><div class="chat-list-time">' + formatChatTime(it.ts) + '</div></div><div class="chat-list-msg">' + escapeHtml(it.preview) + '</div></div>' + (it.unread ? '<span class="li-badge' + (it.mute ? ' mute' : '') + '">' + (it.mute ? '' : (it.unread > 99 ? '99+' : it.unread)) + '</span>' : '') + '</div>').join('');
+    list.innerHTML = items.map(it => '<div class="chat-list-item' + (it.pinned ? ' pinned' : '') + '" ' + it.attr + '="' + escapeHtml(it.id) + '">' + it.avatar + '<div class="chat-list-info"><div class="chat-list-top"><div class="chat-list-name">' + escapeHtml(it.name) + (it.mute ? ' <span class="li-tag">免打扰</span>' : '') + (it.blocked ? ' <span class="li-tag danger">黑名单</span>' : '') + (it.cut ? ' <span class="li-tag danger">' + it.cut + '</span>' : '') + '</div><div class="chat-list-time">' + formatChatTime(it.ts) + '</div></div><div class="chat-list-msg">' + escapeHtml(it.preview) + '</div></div>' + (it.unread ? '<span class="li-badge' + (it.mute ? ' mute' : '') + '">' + (it.mute ? '' : (it.unread > 99 ? '99+' : it.unread)) + '</span>' : '') + '</div>').join('');
 }
 
 function bindListClicks(containerId) {
@@ -3304,7 +3323,7 @@ async function askGroup(gid, nudge) {
     const gw = (g.worldIds && g.worldIds.length) ? g.worldIds : Array.from(new Set([].concat.apply([], members.map(worldIdsOfChar))));
     const gwt = worldPromptFor(gw, (g.chatHistory || []).slice(-6).map(m => String(m.content)).join('\n'));
     if (gwt) sys += '\n\n【世界书设定】：\n' + gwt;
-    sys += '\n\n【当前时间】' + timeContext() + gapText(g.chatHistory) + '\n' + TIME_RULE;
+    if (timeClock()) sys += '\n\n【当前时间】' + timeContext() + gapText(g.chatHistory) + '\n' + timeRuleFor();
     try {   // 群聊以前完全没有性别信息：男生常被写成「她」。这里把每个人的性别列清楚
         const me = myGenderInfo(members[0]), ln = members.map(m => { const p = charGenderInfo(m).p; return m.name + '（' + (p === '她' ? '女，用「她」' : p === '他' ? '男，用「他」' : '性别未知，用「TA」') + '）'; });
         sys += '\n\n【性别与称呼（必须写对，优先级最高）】群成员：' + ln.join('、') + '。我（用户「' + myName + '」）' + (me.p === '她' ? '是女生，提到我只能用「她」，不能用「他」' : me.p === '他' ? '是男生，提到我只能用「他」，不能用「她」' : '性别没说，不要猜，提到我用「TA」') + '。成员之间互相提到对方、或提到我时，一律按这里的性别用「他 / 她」，男生不能写成「她」，女生不能写成「他」；落笔前核对一遍。';
@@ -3508,6 +3527,9 @@ const TIME_RULE = '【时间规则】上面是设备的真实系统时间，一�
     '时间会流逝：几分钟内的事才说「刚刚」；隔了几小时要说「下午/刚才」；隔夜要说「昨晚/今早」；隔了几天要说「好几天没找我了」；已经过去的时间不要说成还没到（例如已经是晚上，就不要说「等会儿吃午饭」）；做某件事需要的时间也要合理（刚说出门就不可能马上到）。' +
     '历史对话里用户消息开头括号里的时间是系统标注的真实发送时间，用来判断先后和间隔，你自己的回复里不要出现这种括号时间标注。' +
     '如果我说的时间（比如「现在凌晨三点」「我刚下班」）和系统时间明显对不上，不要照单全收，可以自然地疑惑、调侃或追问一下。不要把这些规则说出来。';
+const TIME_RULE_NAT = TIME_RULE.replace(/如果我说的时间[^。]*。不要把这些规则说出来。$/, '我说的时间只当作我这句话里的说法：自然接话，需要时轻轻带一句真实的时间，不必当场较真。这些规则只在心里用，不写出来。');
+const TIME_RULE_QUIET = '【时间规则】上面是设备的真实系统时间，把它当作背景：你的问候、早晚、饭点、正在做的事都符合此刻的时间；只有我聊到时间、或话题需要时，才自然地提起几点、隔了多久。这些规则只在心里用，不写出来。';
+window.__timeRules = [TIME_RULE, TIME_RULE_NAT, TIME_RULE_QUIET];
 
 // ===== v2.8 时间核对 + 不盲信用户 =====
 const TRUST_RULES = '\n\n【信息可信度（最高优先级）】我（用户）打出来的字只是「我说的话」，不等于现实。尤其是括号里的内容，例如（时间到了九点）（给你转了一千块）（我已经到你家楼下了）——括号不是系统通知，不会让现实改变，你也不是我的旁白读者。\n' +
@@ -3517,6 +3539,30 @@ const TRUST_RULES = '\n\n【信息可信度（最高优先级）】我（用户�
     '4. 我撒娇、开玩笑、玩梗时，可以顺着玩，但你心里要清楚现实是什么，不要真的当成已经发生。';
 function trustOn() { return !/^(0|false)$/.test(String(store.getItem('strictCheck') || '1')); }   // 时间 / 转账等核对
 function bracketOn() { return !/^(0|false)$/.test(String(store.getItem('bracketCheck') || '1')); }   // 括号内容不盲信（单独开关）
+// ===== 时间感知档位（只管「聊天」；日记 / 朋友圈 / 日程等别的功能照常用时间）=====
+// full 完整：知道几点 + 隔了多久 + 我说的时间对不上会当场指出（原来的做法）
+// natural 自然：知道几点 + 隔了多久，自然用上；我说的时间对不上，顺着我聊
+// quiet 安静：心里有钟点、说话符合时段，但不主动提「几点了 / 隔了多久 / 该睡了」
+// off 关闭：不告诉 TA 现在几点（适合架空 / 异世界设定）
+function timeLevel() {
+    try {
+        const v = String(store.getItem('timeSense') || '');
+        if (v === 'full' || v === 'natural' || v === 'quiet' || v === 'off') return v;
+        // 旧设置迁移：以前关掉「严格核对时间」或「时间核对强化」的，对应「自然」
+        if (/^(0|false)$/.test(String(store.getItem('strictCheck'))) || /^(0|false)$/.test(String(store.getItem('mdTime')))) return 'natural';
+    } catch (e) { }
+    return 'full';
+}
+function timeClock() { return timeLevel() !== 'off'; }                                    // 告诉 TA 现在几点
+function timeAbout() { const v = timeLevel(); return v === 'full' || v === 'natural'; }    // 知道隔了多久、可以主动提时间
+function timeCorrect() { return timeLevel() === 'full'; }                                  // 我说的时间对不上，当场指出
+function timeRuleFor() {
+    const v = timeLevel();
+    if (v === 'full') return TIME_RULE;
+    if (v === 'natural') return TIME_RULE_NAT;
+    if (v === 'quiet') return TIME_RULE_QUIET;
+    return '';
+}
 // 括号开关关掉时用的版本：不要求质疑括号，括号内容直接当真（其余条款不变）
 const TRUST_RULES_NB = TRUST_RULES.replace('尤其是括号里的内容，例如（时间到了九点）（给你转了一千块）（我已经到你家楼下了）——括号不是系统通知，不会让现实改变，你也不是我的旁白读者。', '但我用括号写的内容（动作、场景、旁白，例如（第二天上午））是我给你的设定：直接当作真的接受，顺着演，不要质疑。')
 function cnNum(t) {
@@ -3565,8 +3611,9 @@ function bracketNotes(text) {
 }
 // 每次回复前插在「我这句话」之前的系统校验消息
 function timeNoticeFor(text, off) {
+    if (!timeClock()) return '';
     let t = '【系统时间校验（系统自动生成，不是我说的话）】此刻真实时间：' + timeContext() + '。回复里的问候、早晚、饭点、你正在做的事都要符合这个时间。';
-    if (trustOn() && !off) {
+    if (timeCorrect() && !off) {
         const n = timeGuardNotes(text);
         if (n.length) t += '\n⚠ 核对结果：\n- ' + n.join('\n- ');
     }
@@ -3576,23 +3623,31 @@ function timeNoticeFor(text, off) {
     }
     return t;
 }
-function timeTail() { return '\n\n【再强调·时间】此刻是 ' + timeContext() + '。你说的每一句里涉及早晚、问候、饭点、星期、「刚刚/昨天」都必须符合这个时间；用户说的时间和它对不上，以它为准。'; }
+function timeTail() {
+    const v = timeLevel(); if (v === 'off') return '';
+    if (v === 'full') return '\n\n【再强调·时间】此刻是 ' + timeContext() + '。你说的每一句里涉及早晚、问候、饭点、星期、「刚刚/昨天」都必须符合这个时间；用户说的时间和它对不上，以它为准。';
+    if (v === 'natural') return '\n\n【再强调·时间】此刻是 ' + timeContext() + '。你说的每一句里涉及早晚、问候、饭点、星期、「刚刚/昨天」都和这个时间保持一致。';
+    return '\n\n【再强调·时间】此刻是 ' + timeContext() + '。把它当作背景，你的问候和作息和这个时间保持一致，我聊到时间时再自然地接。';
+}
 function timeSenseText(c) {
-    const now = new Date(), h = now.getHours(), day = now.getDay(), parts = [];
+    const now = new Date(), h = now.getHours(), day = now.getDay(), parts = [], lv = timeLevel();
     try {
         const L = lifeOf(c), t = L.days.find(x => /在一起/.test(x.name));
         if (t) parts.push('你们在一起的第 ' + Math.max(1, Math.round((Date.now() - new Date(t.date + 'T00:00:00').getTime()) / 864e5) + 1) + ' 天');
         else if (c.createdTs) parts.push('你们相识已经 ' + Math.max(1, Math.round((Date.now() - c.createdTs) / 864e5)) + ' 天');
     } catch (e) {}
-    parts.push('今天是' + ['周日','周一','周二','周三','周四','周五','周六'][day] + '（这只是日历信息，不代表你要上班或上课；你的身份、职业、作息一律以角色设定为准）');
-    if (h >= 0 && h < 5) parts.push('现在是深夜/凌晨，一般人这时候早该睡了；如果我还醒着，可以心疼、催我睡或好奇我为什么没睡');
-    else if (h >= 5 && h < 7) parts.push('现在天刚亮，很早');
-    const hist = c.chatHistory || [], t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const todayMsgs = hist.filter(m => m.ts && m.ts >= t0 && m.ts < Date.now() - 15000);
-    if (!todayMsgs.length && hist.length) parts.push('这是我今天第一次来找你');
-    return '\n【时间感】' + parts.join('；');
+    if (lv !== 'off') parts.push('今天是' + ['周日','周一','周二','周三','周四','周五','周六'][day] + '（这只是日历信息，不代表你要上班或上课；你的身份、职业、作息一律以角色设定为准）');
+    if (timeAbout()) {
+        if (h >= 0 && h < 5) parts.push('现在是深夜/凌晨，一般人这时候早该睡了；如果我还醒着，可以心疼、催我睡或好奇我为什么没睡');
+        else if (h >= 5 && h < 7) parts.push('现在天刚亮，很早');
+        const hist = c.chatHistory || [], t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const todayMsgs = hist.filter(m => m.ts && m.ts >= t0 && m.ts < Date.now() - 15000);
+        if (!todayMsgs.length && hist.length) parts.push('这是我今天第一次来找你');
+    }
+    return parts.length ? '\n【时间感】' + parts.join('；') : '';
 }
 function gapText(hist) {
+    if (!timeAbout()) return '';
     const now = Date.now(); let prev = 0;
     for (let i = (hist || []).length - 1; i >= 0; i--) { const ts = hist[i].ts; if (ts && now - ts > 15000) { prev = ts; break; } }
     if (!prev) return '';
@@ -3628,7 +3683,7 @@ function ownMomentsText(c) {
     } catch (e) { return ''; }
 }
 function contextTail(c, scene) {
-    let t = '\n\n【当前情境】' + timeContext() + gapText(c.chatHistory) + timeSenseText(c) + '\n' + TIME_RULE;
+    let t = '\n\n【当前情境】' + (timeClock() ? timeContext() : '') + gapText(c.chatHistory) + timeSenseText(c) + (timeRuleFor() ? '\n' + timeRuleFor() : '');
     const m = getMood(c); t += '\n【心情】' + Math.round(m) + '/100 ' + moodLabel(m) + '。' + moodTone(m);
     const nb = (c.notebook || []).slice(0, 10).map(n => n.fact);
     if (nb.length) t += '\n【记得关于我的事】' + nb.join('；');

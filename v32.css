@@ -87,7 +87,7 @@
 html.sb-off{--sb-h:6px}
 
 /* ---------- 防错位：任何字体下，设置行的标签不会被挤成竖排 ---------- */
-.cell-item>span:first-child,.ui-row>span:first-child,.stg-row>span:first-child{min-width:4em;word-break:keep-all}
+.cell-item>span:first-child,.ui-row>span:first-child,.stg-row>span:first-child{min-width:4em}
 .attach-item span,.ib-label,.peek-btn span,.toolkit-btn,.tab span,.stg-btns button,.btn-small,.btn-primary{white-space:nowrap}
 .xf-tune .cell-item{padding:10px 0}.xf-tune input[type=range]{flex:1;max-width:150px;accent-color:var(--theme-color)}.xf-tune b{font-size:13px;min-width:3em;text-align:right;color:var(--text-sub);font-weight:400}
 html.xf-tuned body,html.xf-tuned button,html.xf-tuned input,html.xf-tuned textarea,html.xf-tuned select{letter-spacing:var(--xf-ls,0)}

@@ -65,7 +65,7 @@ html.font-chat #tnRoom, html.font-chat #tnRoom *:not(svg):not(svg *) { font-fami
 
 /* 每一行：文字可换行，右侧控件不被挤出去 */
 #themeApp .tn-in .cell-item, #themeApp .tn-in .ui-row { gap: 12px; min-width: 0; }
-#themeApp .tn-in .cell-item > span:first-child, #themeApp .tn-in .ui-row > span:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+#themeApp .tn-in .cell-item > span:first-child, #themeApp .tn-in .ui-row > span:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; line-height: 1.45; }
 #themeApp .tn-in .cell-item > select, #themeApp .tn-in .cell-item > input:not([type=checkbox]):not([type=range]) { flex: 0 1 52%; min-width: 0; max-width: 52%; text-overflow: ellipsis; }
 #themeApp .tn-in .cell-item > input[type=range], #themeApp .tn-in .ui-row > input[type=range] { flex: 1 1 40%; min-width: 60px; max-width: 55%; }
 #themeApp .tn-in .ios-switch, #themeApp .tn-in input[type=checkbox] { flex: 0 0 auto; }
