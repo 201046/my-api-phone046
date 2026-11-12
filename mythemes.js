@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id), esc = (s) => escapeHtml(String(s == null ? '' : s));
-    const KEYS = ['themeMode', 'themeColor', 'homeWidgetStyle', 'homeIconStyle', 'uiSettings', 'chatStyle', 'chatBgAll', 'chatBgDim', 'bubbleDeco', 'homeLayout', 'customCss', 'customCssOff', 'cssSnippets', 'cssVars'];
+    const KEYS = ['themeMode', 'themeColor', 'homeWidgetStyle', 'homeIconStyle', 'uiSettings', 'chatStyle', 'chatBgAll', 'chatBgDim', 'bubbleDeco', 'homeLayout', 'customCss', 'customCssOff', 'cssSnippets', 'cssVars', 'cardStyles'];
     const LS = 'myThemes';
     const list = () => { try { const a = JSON.parse(store.getItem(LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
     const put = (a) => { try { store.setItem(LS, JSON.stringify(a)); return true; } catch (e) { uiAlert('保存失败：存储空间不够了（壁纸/素材太大的话可以先删掉几套不用的主题）'); return false; } };
@@ -62,6 +62,7 @@
             r.readAsText(file);
         };
         m.querySelector('#mtX').onclick = () => m.remove();
+        m.querySelector('#mtPref').onclick = () => { try { store.removeItem(PREF); } catch (e) { } uiAlert('好了，下次换主题会重新问你要保留哪些', 1800); };
         draw();
     }
     function hook() {
@@ -73,32 +74,74 @@
 
     // ---- v116：自定义过美化之后，点内置主题「没反应」的原因：自定义 CSS / 自定义变量 / CSS 片段 / 气泡色 / 锁屏字色 都比内置主题优先级高，一直把它盖住。
     //      现在点内置主题时，如果发现这些还开着，就问一句要不要清掉；清之前会自动存一份到「我的主题」，随时能换回来。
-    function overrides() {
-        const o = [];
-        try { if ((store.getItem('customCss') || '').trim() && store.getItem('customCssOff') !== '1') o.push('自定义 CSS'); } catch (e) { }
-        try { const v = JSON.parse(store.getItem('cssVars') || '{}'); if (v && Object.keys(v).length) o.push('自定义变量'); } catch (e) { }
-        try { const a = JSON.parse(store.getItem('cssSnippets') || '[]'); if (Array.isArray(a) && a.some(x => x && x.on !== false && x.css)) o.push('CSS 片段'); } catch (e) { }
-        try { const u = getUI(); if (u.myBubble || u.aiBubble) o.push('气泡颜色'); if (u.lockColor) o.push('锁屏文字颜色'); } catch (e) { }
-        return o;
+    // v118：点内置主题时弹出勾选面板，自己选「保留哪些 / 清掉哪些」，还能记住选择、以后不再问。
+    const PREF = 'themeKeepPref';
+    const J = (k, d) => { try { const v = JSON.parse(store.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+    const edUI = (fn) => { try { const u = getUI(); fn(u); saveUI(u); } catch (e) { } };
+    const ITEMS = [
+        { id: 'css', label: '自定义 CSS / 变量 / CSS 片段', has: () => { const sn = J('cssSnippets', []); return !!((store.getItem('customCss') || '').trim() && store.getItem('customCssOff') !== '1') || Object.keys(J('cssVars', {}) || {}).length > 0 || (Array.isArray(sn) && sn.some(x => x && x.on !== false && x.css)); },
+            clear: () => { store.removeItem('customCss'); store.removeItem('cssVars'); const sn = J('cssSnippets', []); if (Array.isArray(sn)) store.setItem('cssSnippets', JSON.stringify(sn.map(x => Object.assign({}, x, { on: false })))); } },
+        { id: 'bubble', label: '气泡颜色（我的 / TA 的）', has: () => { const u = getUI(); return !!(u.myBubble || u.aiBubble); }, clear: () => edUI(u => { u.myBubble = null; u.aiBubble = null; }) },
+        { id: 'lock', label: '锁屏文字颜色', has: () => !!getUI().lockColor, clear: () => edUI(u => { u.lockColor = null; }) },
+        { id: 'wall', label: '自定义桌面壁纸', reload: 1, has: () => { const u = getUI(); return u.wallpaper === 'custom' && !!u.wallpaperData; }, clear: () => edUI(u => { u.wallpaper = 'wp0'; }) },
+        { id: 'icons', label: '自定义桌面图标', reload: 1, has: () => { const h = J('homeLayout', {}); return !!(h && h.icons && Object.keys(h.icons).some(k => h.icons[k] && (h.icons[k].img || h.icons[k].text))); },
+            clear: () => { const h = J('homeLayout', {}); if (h && h.icons) { Object.keys(h.icons).forEach(k => { const c = h.icons[k]; if (!c) return; delete c.img; delete c.text; if (!Object.keys(c).length) delete h.icons[k]; }); store.setItem('homeLayout', JSON.stringify(h)); } } },
+        { id: 'deco', label: '气泡装饰', reload: 1, has: () => { const d = J('bubbleDeco', null); return !!(d && ((d.me && d.me.items && d.me.items.length) || (d.ai && d.ai.items && d.ai.items.length))); }, clear: () => store.removeItem('bubbleDeco') },
+        { id: 'card', label: '卡片美化（转账 / 红包等）', reload: 1, has: () => Object.keys(J('cardStyles', {}) || {}).length > 0, clear: () => store.removeItem('cardStyles') },
+        { id: 'chatbg', label: '聊天背景（颜色 / 图片）', reload: 1, has: () => !!(getUI().chatBg || store.getItem('chatBgAll')), clear: () => { edUI(u => { u.chatBg = null; }); store.removeItem('chatBgAll'); } }
+    ];
+    function backup() {
+        const a = list(); a.unshift({ id: uid(), name: ('套用前自动备份 ' + (d => d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'))(new Date())).slice(0, 16), ts: Date.now(), snap: snapNow() });
+        return put(a.slice(0, 30));
     }
-    function clearOverrides() {
-        const a = list(); a.unshift({ id: uid(), name: ('套用前自动备份 ' + (d => d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'))(new Date())).slice(0, 16), ts: Date.now(), snap: snapNow() }); put(a.slice(0, 30));
-        store.removeItem('customCss'); store.removeItem('cssVars');
-        try { const sn = JSON.parse(store.getItem('cssSnippets') || '[]'); if (Array.isArray(sn)) store.setItem('cssSnippets', JSON.stringify(sn.map(x => Object.assign({}, x, { on: false })))); } catch (e) { }
-        try { const u = getUI(); u.myBubble = null; u.aiBubble = null; u.lockColor = null; saveUI(u); } catch (e) { }
+    // 返回 null = 取消；否则 { keep: [id...], remember: bool }
+    function askKeep(items, pref) {
+        return new Promise((resolve) => {
+            const kept = new Set((pref && pref.keep) || []);
+            const rows = items.map(it => '<label class="mk-row" style="display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(128,128,128,.15)"><input type="checkbox" data-id="' + it.id + '"' + (kept.has(it.id) ? ' checked' : '') + ' style="width:18px;height:18px;flex:none"><span style="flex:1;font-size:14px">' + esc(it.label) + '</span></label>').join('');
+            const m = mask('<h3 class="dd-h">换主题：保留哪些？</h3><p class="dd-tip" style="margin:-4px 0 8px">打勾 = 保留你现在的；不打勾 = 恢复成新主题的默认。清掉之前会自动存一份到「我的主题」，随时能换回来。</p>'
+                + '<div id="mkList">' + rows + '</div>'
+                + '<label style="display:flex;align-items:center;gap:10px;padding:12px 2px 4px;font-size:13px"><input type="checkbox" id="mkRem" style="width:18px;height:18px;flex:none"' + (pref && pref.remember ? ' checked' : '') + '><span>记住这次的选择，以后换主题不再问（可在「我的主题」里改回来）</span></label>'
+                + '<div class="dd-btns" style="margin-top:10px"><button id="mkAllKeep">全保留</button><button id="mkAllClear">全清掉</button></div>'
+                + '<div class="dd-btns" style="margin-top:8px"><button id="mkNo">取消</button><button id="mkOk" class="pri">套用主题</button></div>');
+            const boxes = () => Array.from(m.querySelectorAll('#mkList input[type=checkbox]'));
+            let done = false; const fin = (v) => { if (done) return; done = true; m.remove(); resolve(v); };
+            m.addEventListener('mousedown', (e) => { if (e.target === m) fin(null); });
+            m.querySelector('#mkAllKeep').onclick = () => boxes().forEach(b => { b.checked = true; });
+            m.querySelector('#mkAllClear').onclick = () => boxes().forEach(b => { b.checked = false; });
+            m.querySelector('#mkNo').onclick = () => fin(null);
+            m.querySelector('#mkOk').onclick = () => fin({ keep: boxes().filter(b => b.checked).map(b => b.dataset.id), remember: m.querySelector('#mkRem').checked });
+        });
+    }
+    // 按选择清掉没打勾的；返回 { ok, cleared:[items] }
+    function clearUnkept(items, keep) {
+        const todo = items.filter(it => keep.indexOf(it.id) < 0);
+        if (!todo.length) return { ok: true, cleared: [] };
+        if (!backup()) return { ok: false, cleared: [] };   // 备份失败（空间不够）就不动，免得丢东西
+        todo.forEach(it => { try { it.clear(); } catch (e) { } });
+        return { ok: true, cleared: todo };
     }
     document.addEventListener('click', async (e) => {
         const el = e.target.closest && e.target.closest('.sty-card, .theme-dot'); if (!el) return;
         const m = (el.getAttribute('onclick') || '').match(/setTheme\('(\w+)'\)/); if (!m) return;
-        const o = overrides(); if (!o.length) return;
+        let items = []; try { items = ITEMS.filter(it => { try { return it.has(); } catch (er) { return false; } }); } catch (er) { }
+        if (!items.length) return;
         e.stopPropagation(); e.preventDefault();
-        const pick = await uiChoose('你现在开着：' + o.join('、') + '。\n这些会盖住内置主题，所以点了看起来「没反应」。要先清掉再套用吗？（会先自动存一份到「我的主题」，随时能换回来）', [{ label: '清掉并套用', v: 'clear', primary: true }, { label: '保留，只改主题色', v: 'keep' }, { label: '取消', v: 'no' }]);
-        if (pick === 'no' || !pick) return;
-        if (pick === 'clear') clearOverrides();
+        let pref = J(PREF, null), keep;
+        if (pref && pref.remember && Array.isArray(pref.keep)) keep = pref.keep;
+        else {
+            const r = await askKeep(items, pref); if (!r) return;
+            keep = r.keep; try { store.setItem(PREF, JSON.stringify({ keep: r.keep, remember: r.remember })); } catch (er) { }
+        }
+        const res = clearUnkept(items, keep); if (!res.ok) return;
         try { setTheme(m[1]); } catch (er) { }
-        [() => applyCustomCss(), () => applyUI(), () => renderUIControls(), () => applyChatBg()].forEach(f => { try { f(); } catch (er) { } });
-        if (pick === 'clear') uiAlert('已套用，之前的自定义存在「我的主题」里了', 1800);
+        [() => applyCustomCss(), () => applyUI(), () => renderUIControls(), () => applyChatBg(), () => window.Doodle && Doodle.applyBubbles(), () => renderHome(), () => markStyle()].forEach(f => { try { f(); } catch (er) { } });
+        if (res.cleared.some(it => it.reload)) {
+            uiAlert('已套用，之前的装扮存在「我的主题」里了。正在刷新让样式生效…', 1600);
+            try { store.flush(); } catch (er) { }
+            setTimeout(() => { try { store.flush(); } catch (er) { } location.reload(); }, 1000);
+        } else if (res.cleared.length) uiAlert('已套用，之前的装扮存在「我的主题」里了', 1800);
     }, true);
-    window.MyThemes = { open: open, snapshot: snapNow, apply: applySnap };
+    window.MyThemes = { _items: ITEMS, _clear: clearUnkept, open: open, snapshot: snapNow, apply: applySnap };
     hook(); setTimeout(hook, 1500);
 })();
