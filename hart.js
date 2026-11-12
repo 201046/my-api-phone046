@@ -1,4 +1,4 @@
-/* hart.js —— 白黑粉主页：4 款可以自己改图、改字、改装饰的桌面小组件 + 一键套用模板
+/* hart.js —— 白黑粉主页：4 款可以自己改图、改字、改装饰的桌面小组件 + 一键套用模板（v113：卡片变小、图标四个一组垫底板）
  *   art_title  花体标题        art_div    颜文字分割线
  *   art_post   明信片卡        art_glass  毛玻璃信息卡
  * 数据存在桌面布局里：{ t:'w', kind:'art_*', data:{…} }，所以「我的主题」会连组件一起存、一起导出。
@@ -10,31 +10,46 @@
     const isArt = (k) => /^art_/.test(k || '');
     const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-    /* ---------- 颜文字 / 装饰分割线（想加自己的：在编辑框里直接粘贴就行） ---------- */
+    /* ---------- 分割线（素材来自你发的那张图，标题是我自己写的英 / 韩 / 日文；想加自己的：在编辑框里直接粘贴就行） ---------- */
     const DIVS = [
-        '━━━━━━ ฅ˶•ᴗ•˶ฅ ━━━━━━',
-        '･ﾟ✧ ───── ♡ ───── ✧ﾟ･',
-        '⋆｡˚ ☁︎ ˚｡⋆ ┈┈┈ ⋆｡˚ ☁︎ ˚｡⋆',
-        '•┈┈•┈•⊰ ♡ ⊱•┈•┈┈•',
-        '✂ ┈┈┈┈┈ ˶ᵔ ᵕ ᵔ˶ ┈┈┈┈┈',
-        'ʚ♡ɞ ・‥・ ʚ♡ɞ',
-        '⁺˖ ⸜(｡˃ ᵕ ˂ )⸝♡ ˖⁺',
-        '꒰ ˶• ༝ •˶꒱ ┈┈┈ ꒰ ˶• ༝ •˶꒱'
+        '♡♡♡ little moments ♡♡ ♡♡',
+        '☆"◦•✞˚✧ sweet nothings ✧˚✞•◦"☆',
+        '•----+.°♡✢ 좋아해 ✢♡°.+----•',
+        '.⁺˳◦₊✧———꒰ good morning ꒱———✧₊◦˳⁺.',
+        '*☆♫•*¨*•.¸ ときめき ¸.•*¨*•♫☆*',
+        '✳*•.✩.•*˚ moonlit rest ˚*•.✩.•*✳',
+        '.✶ ･+✶ ･+✶ dear diary ✶+･ ✶+･ ✶.',
+        '✁---- ✁---- sleepy honey ----✁ ----✁',
+        '⛧*ˎˊ˗ ⛧*ˎˊ˗ daydream ˗ˋˏ*⛧ ˗ˋˏ*⛧',
+        '.✞♡✞♡✞ おやすみ ✞♡✞♡✞.',
+        '°.☆---···୨୧···---☆.° butterfly °.☆---···୨୧···---☆.°',
+        '⇝⇝❤⇜⇜ memory lane ⇝⇝❤⇜⇜',
+        '⋆｡°✩ ☾ ⋆⁺₊⋆ blossom hours ⋆⁺₊⋆ ☾ ✩°｡⋆',
+        '♡ ⋆⁺₊⋆ ♏︎ ⋆⁺₊⋆ ♡ starry charm ♡ ⋆⁺₊⋆ ♏︎ ⋆⁺₊⋆ ♡',
+        '⋈♡⋈ °.+.°. cream magic .°.+.° ⋈♡⋈',
+        '•┈┈┈ ʚ•ᴗ•ɞ ┈┈┈•',
+        '˚„•⌣•„˚ ┈┈┈ ˚„•⌣•„˚',
+        '＝＝ ◍>ᴗ<◍ ＝＝'
     ];
 
-    const FACES = ['˶ᵔ ᵕ ᵔ˶', '(ᵔ◡ᵔ)♡', '₍ᐢ•ﻌ•ᐢ₎', '(๑•ᴗ•๑)', '⸜(｡˃ ᵕ ˂ )⸝', '˘͈ ᵕ ˘͈', 'ᵔ.ᵔ', '•ᴗ•', '૮ ˶ᵔ ᵕ ᵔ˶ ა', 'ʕ•ᴥ•ʔ'];
+    /* 小气泡 / 脸（素材来自你发的两张颜文字图） */
+    const FACES = [
+        '◍>ᴗ<◍', 'ʚ•ᴗ•ɞ', '˚„•⌣•„˚', '=ᗜωᗜ=', 'ᗢ꒰๑>ᵕ<๑꒱ᗢ', '⬮ω⬮', '๑\'ᗜ\'๑', '◍°ᴖ°◍',
+        '≡\'ᴗ\'≡', 'ʕᴗ.ᴗʔᶻ', '„>ᴗ<„', '(ᵔ_ ᴗ _ᵔ)°˚', 'ᶻz(^_ ᴗ _^)', '0v0', '๑\'~\'๑', 'ᗜ ᴧ ᗜ',
+        '(ง ˙o˙)ว', 'つ♡⊂', '≥ᗜ≤', 'ᗢ•▿•ᗢ'
+    ];
 
     const DEF = {
-        art_title: { text: 'Hello, my dear', sub: '{date} · {weekday}', font: 'script', align: 'left', sz: 'm' },
-        art_div: { text: DIVS[0], sz: 'm', color: 'sub' },
+        art_title: { text: 'softly, for you', sub: '{date} · {weekday}', font: 'script', align: 'left', sz: 'm' },
+        art_div: { text: DIVS[2], sz: 'm', color: 'sub' },
         art_post: {
-            tone: 'light', metaL: '{time}', metaR: '{ymd}', pillL: '˶ᵔ ᵕ ᵔ˶', pillR: '(ᵔ◡ᵔ)♡', name: 'your name',
-            tag: 'POSTMARK · HAVE A NICE DAY', title: '오늘도, 네 곁에서', quote: '星がほどける夜に、きみの名前をそっと呼んだ',
-            sig: 'with love', sig2: 'xoxo', avL: '', avR: ''
+            tone: 'light', metaL: '{time}', metaR: '{ymd}', pillL: FACES[0], pillR: FACES[1], name: '{name}',
+            tag: 'AIRMAIL · 별빛 한 장', title: '별이 지는 밤에도, 너였어', quote: '夜明けの前に、ひとつだけ願いごと',
+            sig: 'yours, always', sig2: 'goodnight', avL: '', avR: ''
         },
         art_glass: {
-            tone: 'light', av: '', time: '{time}', say: 'また明日も、きみに会えますように ᵔ◡ᵔ', date: '{ymd}',
-            div: DIVS[0], album: 'dear you ♡', p1: '', p2: '', p3: '', foot: 'Continue to...30%', pct: '30'
+            tone: 'light', av: '', time: '{time}', say: 'stay a little longer, the night is soft ♡', date: '{ymd}',
+            div: DIVS[1], face: FACES[0], p1: '', p2: '', p3: '', foot: 'almost tomorrow, almost you', pct: '{daypct}'
         }
     };
     const SLOTS = { art_post: ['avL', 'avR'], art_glass: ['av', 'p1', 'p2', 'p3'] };
@@ -44,9 +59,9 @@
     const SIZE = ['sz', '大小', 'pick', [['s', '小'], ['m', '中'], ['l', '大']]];
     const SCHEMA = {
         art_title: [
-            ['text', '标题（英文花体最好看）', 'text'],
+            ['text', '标题', 'text'],
             ['sub', '小字（可以用 {date} {weekday} {time} {name} {days}）', 'text'],
-            ['font', '字体', 'pick', [['script', '花体'], ['sign', '签名体'], ['serif', '衬线']]],
+            ['font', '字体', 'pick', [['song', '宋体'], ['script', '花体'], ['sign', '签名体'], ['serif', '衬线']]],
             ['align', '位置', 'pick', [['left', '靠左'], ['center', '居中']]],
             SIZE
         ],
@@ -60,7 +75,7 @@
             ['metaL', '左上角小字', 'text'], ['metaR', '右上角小字', 'text'],
             ['avL', '左边头像（不选就用我的头像）', 'img'], ['avR', '右边头像（不选就用 TA 的头像）', 'img'],
             ['pillL', '左边小气泡（点下面的颜文字，或自己粘贴）', 'text', 'face'], ['pillR', '右边小气泡', 'text', 'face'],
-            ['name', '@ 后面的名字', 'text'], ['tag', '邮戳标签', 'text'],
+            ['name', '@ 后面的名字（可以写 {name}）', 'text'], ['tag', '邮戳标签', 'text'],
             ['title', '标题', 'text'], ['quote', '引用的话', 'area'],
             ['sig', '落款', 'text'], ['sig2', '落款右边', 'text']
         ],
@@ -69,19 +84,10 @@
             ['av', '头像（不选就用 TA 的头像）', 'img'],
             ['time', '时间', 'text'], ['say', '一句话', 'area'], ['date', '日期', 'text'],
             ['div', '分割线', 'text', true],
-            ['album', '相册标题', 'text'],
             ['p1', '照片 1', 'img'], ['p2', '照片 2', 'img'], ['p3', '照片 3', 'img'],
-            ['foot', '底部小字', 'text'], ['pct', '进度条（0–100，留空就不显示）', 'text']
+            ['face', '底部小颜文字（点下面的，或自己粘贴）', 'text', 'face'],
+            ['foot', '底部小字', 'text'], ['pct', '进度条（0–100；写 {daypct} = 今天已经过去了百分之几；留空就不显示）', 'text']
         ]
-    };
-
-    /* ---------- 小图标 ---------- */
-    const I = {
-        back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
-        home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" fill="currentColor" stroke="none"/></svg>',
-        more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>',
-        bolt: '<svg viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6z" fill="currentColor" stroke="none"/></svg>',
-        plus: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="15" height="14" rx="3"/><path d="M8 15l3-3.2 2.4 2.4 1.8-1.8 2.8 2.9"/><path d="M19 2.5v5M16.5 5h5"/></svg>'
     };
 
     /* ---------- 文字里的占位符 ---------- */
@@ -92,7 +98,7 @@
         if (c) { try { const x = lifeOf(c).days.find(v => /在一起/.test(v.name)); if (x) days = Math.max(1, dayNum(todayStr()) - dayNum(x.date) + 1); } catch (e) { } }
         return {
             date: pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()), weekday: WD[d.getDay()],
-            time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()), ymd: todayStr(),
+            time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()), ymd: todayStr(), daypct: Math.round((d.getHours() * 60 + d.getMinutes()) / 14.4),
             name: c ? (c.name || 'TA') : 'TA', days: days === '' ? '—' : days, weather: (wx && wx.name) ? wx.name : 'today', _c: c
         };
     }
@@ -105,7 +111,7 @@
         const root = (cls, inner) => '<div class="hw hw-art art wide ' + cls + '" data-w="' + w.id + '">' + inner + '</div>';
         const sz = ['s', 'm', 'l'].indexOf(d.sz) >= 0 ? d.sz : 'm';
         if (k === 'art_title') {
-            const fam = d.font === 'sign' ? 'sign' : d.font === 'serif' ? 'serif' : 'script';
+            const fam = d.font === 'sign' ? 'sign' : d.font === 'serif' ? 'serif' : d.font === 'script' ? 'script' : 'song';
             return root('at al-' + (d.align === 'center' ? 'c' : 'l') + ' sz-' + sz,
                 '<div class="at-t ff-' + fam + '">' + f(d.text) + '</div>' + (d.sub ? '<div class="at-s">' + f(d.sub) + '</div>' : ''));
         }
@@ -118,30 +124,30 @@
             const me = (() => { try { return myAvatarInner(); } catch (e) { return ''; } })();
             const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
             return root('ap-w', '<div class="art-c t-' + tone + ' ap">' +
-                '<div class="ap-top"><span>' + f(d.metaL) + '</span><span>' + f(d.metaR) + '</span></div><div class="ap-dots"></div>' +
+                '<div class="ap-top"><span>' + f(d.metaL) + '</span><span>' + f(d.metaR) + '</span></div>' +
                 '<div class="ap-card"><i class="ap-n l"></i><i class="ap-n r"></i>' +
                 '<div class="ap-avs">' + (d.pillL ? '<b class="ap-pill l">' + f(d.pillL) + '</b>' : '') +
                 av(d.avL, me, 'avL', 'ap-av') + av(d.avR, ta, 'avR', 'ap-av') +
                 (d.pillR ? '<b class="ap-pill r">' + f(d.pillR) + '</b>' : '') + '</div>' +
-                '<div class="ap-at">@</div>' + (d.name ? '<div class="ap-name">' + f(d.name) + '</div>' : '') +
+                (d.name ? '<div class="ap-name"><span>@</span>' + f(d.name) + '</div>' : '') +
                 (d.tag ? '<div class="ap-tag">' + f(d.tag) + '</div>' : '') +
                 (d.title ? '<div class="ap-title">' + f(d.title) + '</div>' : '') +
                 (d.quote ? '<div class="ap-quote">“' + f(d.quote).replace(/\n/g, '<br>') + '”</div>' : '') +
-                ((d.sig || d.sig2) ? '<div class="ap-sig">' + (d.sig ? '<span>—— ' + f(d.sig) + '</span>' : '') + (d.sig2 ? '<em>' + f(d.sig2) + ' ✎</em>' : '') + '</div>' : '') +
+                ((d.sig || d.sig2) ? '<div class="ap-sig">' + (d.sig ? '<span>—— ' + f(d.sig) + '</span>' : '') + (d.sig2 ? '<em>' + f(d.sig2) + '</em>' : '') + '</div>' : '') +
                 '</div></div>');
         }
         if (k === 'art_glass') {
             const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
             const pic = (slot) => d[slot] ? '<span class="ag-p" data-slot="' + slot + '" style="' + bgOf(d[slot]) + '"></span>' : '<span class="ag-p e" data-slot="' + slot + '"><i>✧</i></span>';
-            const pct = parseFloat(d.pct), hasP = String(d.pct).trim() !== '' && isFinite(pct);
+            const ps = String(fill(d.pct, X)).trim(), pct = parseFloat(ps), hasP = ps !== '' && isFinite(pct), pv = Math.max(0, Math.min(100, pct));
             return root('ag-w', '<div class="art-c t-' + tone + ' ag">' +
                 '<div class="ag-head">' + av(d.av, ta, 'av', 'ag-av') +
-                '<div class="ag-txt"><div class="ag-time">' + f(d.time) + '</div><div class="ag-say">' + f(d.say).replace(/\n/g, '<br>') + '</div><div class="ag-date">' + f(d.date) + '</div></div></div>' +
+                '<div class="ag-txt"><div class="ag-time">' + f(d.time) + '</div><div class="ag-say">' + f(d.say).replace(/\n/g, '<br>') + '</div></div>' +
+                '<div class="ag-date">' + f(d.date) + '</div></div>' +
                 (d.div ? '<div class="ag-div">' + f(d.div) + '</div>' : '') +
-                '<div class="ag-bar"><span class="ag-ic">' + I.back + '</span><b>' + f(d.album) + '</b><span class="ag-ic">' + I.home + '</span><span class="ag-ic">' + I.more + '</span></div>' +
                 '<div class="ag-pics">' + pic('p1') + pic('p2') + pic('p3') + '</div>' +
-                '<div class="ag-foot"><span class="ag-bolt">' + I.bolt + '</span><b>' + f(d.foot) + '</b><span class="ag-plus">' + I.plus + '</span></div>' +
-                (hasP ? '<div class="ag-prog" style="--p:' + Math.max(0, Math.min(100, pct)) + '%"><i></i></div>' : '') +
+                ((d.face || d.foot || hasP) ? '<div class="ag-foot">' + (d.face ? '<span class="ag-face">' + f(d.face) + '</span>' : '') + '<b>' + f(d.foot) + '</b>' + (hasP ? '<em>' + Math.round(pv) + '%</em>' : '') + '</div>' : '') +
+                (hasP ? '<div class="ag-prog" style="--p:' + pv + '%"><i></i></div>' : '') +
                 '</div>');
         }
         return root('', '');
@@ -217,15 +223,17 @@
         h.items.splice(at, 0, w); h.hartFix = 1; saveHome(h); renderHomeEdit(); renderHome();
         uiAlert('已放到第 ' + (pg + 1) + ' 页最上面，点它就能改图改字，也可以用 ↑↓ 调整位置');
     }
-    /* ---------- 排版：每一页最多 1 个组件，图标错落摆（蜂巢式），页面高度固定、不用上下滑 ----------
-       第 1 页 = 毛玻璃卡（上 2 下 3 个图标）；第 2 页 = 明信片（上 3 下 2 个图标）；剩下的图标放在后面的页，一页最多 13 个。
+    /* ---------- 排版（v113）：卡片变矮，图标「四个一组」垫一块圆角底板，像拼贴 ----------
+       每一页最多 1 张卡片；图标分成两种小组：
+         Q = 左右两块 2×2（一行 8 个），S = 一整条 4 个横着排。
+       第 1 页：毛玻璃卡 + Q + S；第 2 页：明信片 + S + Q；后面的页：Q + S + Q……
+       底板（.hart-plate）是画上去的，不占位置、不挡点击；把某个图标拖走，底板会自己消失。
        手机屏幕矮、放不下时，会自动把最后一行挪到下一页。 */
     const mk = (id, kind) => ({ t: 'w', id: id, kind: kind, size: 'wide', data: {}, page: 0 });
-    const XS = { a: [.07, .62], 3: [0, .383, .766], 2: [.1915, .5745] };   // 横向位置（占内容宽度的比例）：3 个一行 / 2 个一行错开半格 / 组件上方一左一右
-    const DY = { a: [0, 10], 3: [6, 0, 10], 2: [0, 8] };                  // 每个图标再上下错开一点，像随手摆的
-    const GAP_MIN = 6, GAP_MAX = 56;
+    const GAP_MIN = 20, GAP_MAX = 40, ROWG = 10, TOP = 10;
+    const PLATE = { x: 10, top: 9, bottom: 6 };            // 底板比图标多出来的边（要和 plates() 里一致）
     function probeH(kind, data, cw) {   // 在屏幕外量一下组件真实高度（跟字多字少有关）
-        const fb = kind === 'art_post' ? 342 : kind === 'art_glass' ? 319 : 90, d = $('desktop'); if (!d) return fb;
+        const fb = kind === 'art_post' ? 272 : kind === 'art_glass' ? 246 : 60, d = $('desktop'); if (!d) return fb;
         const box = document.createElement('div');
         box.style.cssText = 'position:absolute;left:-9999px;top:0;width:' + cw + 'px;visibility:hidden;pointer-events:none';
         try { box.innerHTML = html({ id: 'probe', kind: kind, data: data || {} }); d.appendChild(box); const hh = box.firstElementChild ? box.firstElementChild.offsetHeight : 0; box.remove(); return hh > 40 ? hh : fb; }
@@ -234,9 +242,8 @@
     function arrange(h) {
         const g = $('desktopGrid'), cs = g ? getComputedStyle(g) : null, num = (v) => parseFloat(v) || 0;
         const cw = g && g.clientWidth ? g.clientWidth - num(cs.paddingLeft) - num(cs.paddingRight) : 350;
-        const H = (g && g.clientHeight ? g.clientHeight - num(cs.paddingTop) - num(cs.paddingBottom) : 634) - 14;   // 留一点余量，保证不会多出一截要往下滑
-        const ai = g && g.querySelector('.app-icon'), Ih = ai && ai.offsetHeight > 40 ? ai.offsetHeight : 81;
-        const rowH = (k) => Ih + Math.max.apply(null, DY[k]), cap = (rows) => rows.reduce((s, k) => s + (k === 'W' ? 0 : XS[k].length), 0);
+        const H = (g && g.clientHeight ? g.clientHeight - num(cs.paddingTop) - num(cs.paddingBottom) : 634) - 10;   // 留一点余量，保证不会多出一截要往下滑
+        const ai = g && g.querySelector('.app-icon'), Ih = ai && ai.offsetHeight > 40 ? ai.offsetHeight : 81, Iw = ai && ai.offsetWidth > 40 ? ai.offsetWidth : Math.floor((cw - 24) / 4);
         const dock = h.dock || [], hid = h.hidden || [];
         const isIcon = (x) => x.t === 'a' || x.t === 'f';
         const icons = h.items.filter(x => isIcon(x) && dock.indexOf(x.id) < 0 && hid.indexOf(x.id) < 0);
@@ -245,32 +252,88 @@
         const glass = h.items.find(x => x.kind === 'art_glass') || mk('w_aglass', 'art_glass');
         const post = h.items.find(x => x.kind === 'art_post') || mk('w_apost', 'art_post');
         const gH = probeH('art_glass', glass.data, cw), pH = probeH('art_post', post.data, cw);
-        const fit = (pat, wH) => { const r = pat.slice(), need = (rr) => rr.reduce((s, k) => s + (k === 'W' ? wH : rowH(k)), 0) + GAP_MIN * (rr.length - 1); while (r.length > 1 && need(r) > H) r.pop(); return r; };
-        const P0 = fit(['a', 'W', 3], gH), P1 = fit([3, 'W', 'a'], pH), PL = fit([3, 2, 3, 2, 3], 0);
+        // 每种行的高度 / 每个图标的位置（x 是像素，y 是行内偏移）
+        const gx = Math.max(6, Math.min(ROWG, cw - 4 * Iw - 14));
+        const SPOT = {
+            Q: [[0, 0], [Iw + gx, 0], [0, Ih + ROWG], [Iw + gx, Ih + ROWG], [cw - 2 * Iw - gx, 0], [cw - Iw, 0], [cw - 2 * Iw - gx, Ih + ROWG], [cw - Iw, Ih + ROWG]],
+            S: [0, 1, 2, 3].map(i => [Math.round(i * (cw - Iw) / 3), 0])
+        };
+        const rowH = (k, wH) => k === 'W' ? wH : k === 'Q' ? 2 * Ih + ROWG : Ih;
+        const need = (rr, wH) => rr.reduce((t, k) => t + rowH(k, wH), 0) + GAP_MIN * (rr.length - 1) + TOP;
+        const fit = (pat, wH) => { const r = pat.slice(); while (r.length > 1 && need(r, wH) > H) r.pop(); return r; };
         const q = icons.slice(), pages = [];
-        pages.push({ w: glass, wH: gH, rows: P0, list: q.splice(0, cap(P0)) });
-        pages.push({ w: post, wH: pH, rows: P1, list: q.splice(0, cap(P1)) });
-        while (q.length) pages.push({ w: null, wH: 0, rows: PL, list: q.splice(0, cap(PL)) });
+        const build = (w, wH, pat) => {
+            const rows = fit(pat, wH), out = [], pi = pages.length;
+            rows.forEach((kind, ri) => {
+                if (kind === 'W') { out.push({ kind: 'W' }); return; }
+                const take = q.splice(0, kind === 'Q' ? 8 : 4); if (!take.length) return;
+                out.push({ kind: kind, list: take, gid: 'g' + pi + '_' + ri });
+            });
+            pages.push({ w: w, wH: wH, rows: out });
+        };
+        build(glass, gH, ['W', 'Q', 'S']);
+        build(post, pH, ['W', 'S', 'Q']);
+        while (q.length) build(null, 0, ['Q', 'S', 'Q']);
+        h.items.forEach(x => { delete x.pg; });
         pages.forEach((p, i) => {
-            const hs = p.rows.map(k => k === 'W' ? p.wH : rowH(k)), total = hs.reduce((a, b) => a + b, 0), n = p.rows.length;
-            const gap = n > 1 ? Math.min(GAP_MAX, Math.max(GAP_MIN, (H - total) / (n - 1 + .6))) : 0;
-            let y = Math.max(0, Math.min(24, (H - total - gap * (n - 1)) / 2)), k = 0;
-            p.rows.forEach((kind, ri) => {
-                if (kind === 'W') { p.w.fx = 0; p.w.fy = Math.round(y); }
-                else { const xs = XS[kind], dy = DY[kind]; for (let c = 0; c < xs.length && k < p.list.length; c++, k++) { p.list[k].fx = xs[c]; p.list[k].fy = Math.round(y + dy[c]); } }
+            const rows = p.rows, hs = rows.map(r => rowH(r.kind, p.wH)), total = hs.reduce((a, b) => a + b, 0), n = rows.length;
+            const gap = n > 1 ? Math.min(GAP_MAX, Math.max(GAP_MIN, (H - TOP - total) / (n - 1 + .5))) : 0;
+            let y = TOP + Math.max(0, Math.min(34, (H - TOP - total - gap * (n - 1)) / 2));
+            rows.forEach((r, ri) => {
+                if (r.kind === 'W') { p.w.fx = 0; p.w.fy = Math.round(y); }
+                else r.list.forEach((it, k) => {
+                    const sp = SPOT[r.kind][k]; it.fx = +(sp[0] / cw).toFixed(4); it.fy = Math.round(y + (r.kind === 'Q' ? sp[1] : 0));
+                    it.pg = r.gid + (r.kind === 'Q' ? (k < 4 ? 'a' : 'b') : '');
+                });
                 y += hs[ri] + gap;
             });
+            p.list = [].concat.apply([], rows.map(r => r.list || []));
             [p.w].concat(p.list).forEach(x => { if (!x) return; x.page = i; delete x.chk; delete x.gr; delete x.gc; });
         });
         const last = pages.length - 1;
         others.forEach(x => { wipe(x); x.page = last; });
         fixed.forEach(x => { if ((x.page || 0) > last) x.page = last; });
         h.items = [].concat.apply([], pages.map(p => (p.w ? [p.w] : []).concat(p.list))).concat(others, fixed);
-        h.pages = pages.length; h.hartFix = 1;
+        h.pages = pages.length; h.hartFix = 1; h.hartLay = 2;
+        h.art = h.art || {}; for (let i = 0; i <= last; i++) h.art[i] = 1;      // 告诉「错落排版」这几页已经排好了，别再自动重排盖掉
+    }
+
+    /* ---------- 底板：同一小组的图标后面垫一块圆角毛玻璃 ---------- */
+    function plates() {
+        const g = $('desktopGrid'), dk = $('desktop'); if (!g || !dk || dk.classList.contains('hidden')) return;
+        Array.from(g.querySelectorAll('.hart-plate')).forEach(n => n.remove());
+        try { if (store.getItem('hartPlate') === '0') return; } catch (e) { }
+        let h; try { h = getHome(); } catch (e) { return; }
+        const pg = window.homePage || 0, by = {};
+        h.items.forEach(i => { if ((i.page || 0) === pg && i.pg) (by[i.pg] = by[i.pg] || []).push(i); });
+        Object.keys(by).forEach(key => {
+            const els = by[key].map(it => g.querySelector('[data-app="' + it.id + '"],[data-fo="' + it.id + '"]')).filter(n => n && n.offsetWidth && n.style.position === 'absolute');
+            if (els.length < 2 || els.length !== by[key].length) return;
+            let l = 1e9, t = 1e9, r = -1e9, b = -1e9, sum = 0;
+            els.forEach(n => {
+                const bg = n.querySelector('.icon-bg'), x0 = n.offsetLeft + (bg ? bg.offsetLeft : 0), x1 = x0 + (bg ? bg.offsetWidth : n.offsetWidth);
+                l = Math.min(l, x0); r = Math.max(r, x1); t = Math.min(t, n.offsetTop); b = Math.max(b, n.offsetTop + n.offsetHeight); sum += n.offsetWidth * n.offsetHeight;
+            });
+            if ((r - l + 2 * PLATE.x) * (b - t) > sum * 2.1) return;      // 被拖开了：不画
+            const p = document.createElement('i'); p.className = 'hart-plate';
+            p.style.cssText = 'left:' + Math.round(l - PLATE.x) + 'px;top:' + Math.round(t - PLATE.top) + 'px;width:' + Math.round(r - l + 2 * PLATE.x) + 'px;height:' + Math.round(b - t + PLATE.top + PLATE.bottom) + 'px';
+            g.appendChild(p);
+        });
+    }
+    function fitDivs() {   // 分割线太长：自动缩小字号，保证一整条都看得见
+        Array.from(document.querySelectorAll('#desktopGrid .ad-t, #desktopGrid .ag-div')).forEach(el => {
+            el.style.fontSize = ''; const cw = el.clientWidth, sw = el.scrollWidth; if (!(cw > 0) || sw <= cw + 1) return;
+            const fs = parseFloat(getComputedStyle(el).fontSize) || 13; el.style.fontSize = Math.max(8, Math.floor(fs * cw / sw * 10 * .98) / 10) + 'px';
+        });
+    }
+    const baseRender = window.renderHome;
+    if (typeof baseRender === 'function' && !baseRender.__hart) {
+        window.renderHome = function () { const r = baseRender.apply(this, arguments); try { plates(); fitDivs(); } catch (e) { } return r; };
+        window.renderHome.__hart = 1;
     }
     const KEYS = ['homeLayout', 'themeMode', 'themeColor', 'homeIconStyle', 'homeWidgetStyle', 'uiSettings'];
     async function applyPreset() {
-        if (!(await uiConfirm('把桌面换成「白黑粉」新版面吗？\n每一页放一个组件（第 1 页毛玻璃卡、第 2 页明信片），图标重新错落摆好，页面不用上下滑。你自己放的别的小组件会挪到最后一页。不喜欢可以点「恢复套用前的样子」。'))) return;
+        if (!(await uiConfirm('把桌面换成「白黑粉」新版面吗？\n每一页放一张小卡片（第 1 页毛玻璃卡、第 2 页明信片），图标四个一组垫上圆角底板，页面不用上下滑。你自己放的别的小组件会挪到最后一页。不喜欢可以点「恢复套用前的样子」。'))) return;
         try { const b = {}; KEYS.forEach(k => { b[k] = store.getItem(k); }); store.setItem('homeLayoutBackup', JSON.stringify(b)); } catch (e) { }
         try { setTheme('mpb'); } catch (e) { }
         settle();
@@ -287,10 +350,13 @@
         uiAlert('已经恢复到套用之前的样子');
     }
     document.addEventListener('click', (e) => {
-        const b = e.target.closest && e.target.closest('#hartApply,#hartUndo'); if (!b) return;
+        const b = e.target.closest && e.target.closest('#hartApply,#hartUndo,#hartPlateBtn'); if (!b) return;
+        if (b.id === 'hartPlateBtn') { const off = store.getItem('hartPlate') === '0'; store.setItem('hartPlate', off ? '1' : '0'); syncPlateBtn(); renderHome(); return; }
         if (b.id === 'hartApply') applyPreset(); else undo();
     });
 
+    function syncPlateBtn() { const b = $('hartPlateBtn'); if (b) b.textContent = store.getItem('hartPlate') === '0' ? '▢ 图标底板：已关（点我打开）' : '▣ 图标底板：已开（点我关掉）'; }
+    setTimeout(syncPlateBtn, 800);
     function settle() {
         try {
             const h = getHome(); arrange(h); saveHome(h);
@@ -306,8 +372,20 @@
         } catch (e) { return false; }
     }
 
-    window.HART = { arrange: arrange, settle: settle, html: html, click: click, edit: edit, add: add, applyPreset: applyPreset, undo: undo, DIVS: DIVS };
+    // v113 新排版：以前套用过 / 默认就是白黑粉桌面的人，第一次打开自动换成新排版一次（旧样子会备份在 homeLayoutBeforeBento）
+    function needBento() {
+        try { const h = getHome(); return h.hartLay !== 2 && h.items.some(x => x.t === 'w' && isArt(x.kind)); } catch (e) { return false; }
+    }
+    function whenVisible(fn, tries) {
+        const g = $('desktopGrid'), dk = $('desktop');
+        if (g && dk && !dk.classList.contains('hidden') && g.clientWidth > 100 && g.clientHeight > 200) { fn(); return; }
+        if (tries > 150) return; setTimeout(() => whenVisible(fn, (tries || 0) + 1), 700);
+    }
+
+    window.HART = { arrange: arrange, settle: settle, html: html, click: click, edit: edit, add: add, applyPreset: applyPreset, undo: undo, DIVS: DIVS, FACES: FACES, plates: plates };
     // 默认桌面里的新组件在这个文件加载之前画的是空壳，加载完补画一次
     const fresh = fixShellPositions();
+    const mig = !fresh && needBento();
     setTimeout(() => { try { renderHome(); } catch (e) { } if (fresh) setTimeout(settle, 200); }, 0);
+    if (mig) whenVisible(() => { try { const h = getHome(); if (h.hartLay === 2) return; store.setItem('homeLayoutBeforeBento', JSON.stringify(h)); } catch (e) { } settle(); }, 0);
 })();

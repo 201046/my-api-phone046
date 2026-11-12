@@ -5403,7 +5403,8 @@ const HOME_GONE = ['flight', 'swap']; // 已并进「心动小游戏」/「TA的
 const homePageOfApp = (id) => HOME_PAGE0.indexOf(id) >= 0 ? 0 : 1;
 function homeDefault() {
     return {
-        v: 3, hidden: [], dock: ['chat', 'mcp', 'intimate', 'settings'], icons: {}, pages: 2,
+        v: 3, hidden: [], dock: ['chat', 'mcp', 'intimate', 'settings'], icons: {}, pages: 2, art: {},   // art：新桌面每页第一次显示时自动错落排一次
+       
         items: [{ t: 'w', id: 'w_aglass', kind: 'art_glass', size: 'wide', data: {}, page: 0 }]
             .concat(HOME_APPS.map(a => ({ t: 'a', id: a.id, page: homePageOfApp(a.id) })))
             .concat([{ t: 'w', id: 'w_apost', kind: 'art_post', size: 'wide', data: {}, page: 1 }])
@@ -5559,7 +5560,7 @@ function renderHomeEdit() {
         if (it.t === 'w') { name = '▦ ' + (it.kind === 'custom' ? ((it.data && it.data.name) || '自定义组件') : HOME_WIDGETS[it.kind]); prev = '<span class="he-prev he-w">▦</span>'; }
         else { const a = appBy(it.id); if (!a) return ''; const c = h.icons[a.id] || {}; name = c.name || a.name; prev = '<span class="he-prev ' + (c.img ? 'custom-img' : a.cls) + '"' + (c.img ? ' style="background-image:url(\'' + avSrc(c.img) + '\')"' : '') + '>' + (c.img ? '' : escapeHtml(c.text || a.face)) + '</span>'; }
         const ctl = it.t === 'w'
-            ? (/^art_/.test(it.kind) ? '<button data-he="art" data-i="' + i + '">设计</button>' : it.kind === 'custom' ? '<button data-he="custom" data-i="' + i + '">设计</button>' : '<button data-he="size" data-i="' + i + '">' + ({ s: '小', half: '中', wide: '大' }[it.size] || '中') + '</button>') + (it.kind === 'photo' ? '<button data-he="photo" data-i="' + i + '">选图</button>' : '') + (it.kind === 'stack' ? '<button data-he="stack" data-i="' + i + '">设计</button>' : '') + (it.kind === 'note' ? '<button data-he="note" data-i="' + i + '">编辑</button>' : '') + '<button data-he="del" data-i="' + i + '">删除</button>'
+            ? (/^art_/.test(it.kind) ? '<button data-he="art" data-i="' + i + '">设计</button>' : it.kind === 'custom' ? '<button data-he="custom" data-i="' + i + '">设计</button>' : '<button data-he="size" data-i="' + i + '">' + ({ s: '小', half: '中', tall: '高', wide: '大' }[it.size] || '中') + '</button>') + (it.kind === 'photo' ? '<button data-he="photo" data-i="' + i + '">选图</button>' : '') + (it.kind === 'stack' ? '<button data-he="stack" data-i="' + i + '">设计</button>' : '') + (it.kind === 'note' ? '<button data-he="note" data-i="' + i + '">编辑</button>' : '') + '<button data-he="del" data-i="' + i + '">删除</button>'
             : '<button data-he="icon" data-i="' + i + '">改图标</button><button data-he="dock" data-i="' + i + '" class="' + (h.dock.indexOf(it.id) >= 0 ? 'on' : '') + '">Dock</button><button data-he="vis" data-i="' + i + '" class="' + (h.hidden.indexOf(it.id) >= 0 ? '' : 'on') + '">' + (h.hidden.indexOf(it.id) >= 0 ? '已隐藏' : '显示') + '</button>';
         return '<div class="he-row">' + prev + '<div class="he-name">' + escapeHtml(name) + '</div><div class="he-ctl">' + ctl + '<button data-he="up" data-i="' + i + '">↑</button><button data-he="down" data-i="' + i + '">↓</button></div></div>';
     }).join('');
@@ -5578,7 +5579,7 @@ on('homeEditList', 'click', async (e) => {
     if (act === 'up' && i > 0) { h.items.forEach(x => { if ((x.page || 0) === (it.page || 0)) { delete x.gr; delete x.gc; delete x.fx; delete x.fy; } }); h.items.splice(i - 1, 0, h.items.splice(i, 1)[0]); }
     else if (act === 'down' && i < h.items.length - 1) { h.items.forEach(x => { if ((x.page || 0) === (it.page || 0)) { delete x.gr; delete x.gc; delete x.fx; delete x.fy; } }); h.items.splice(i + 1, 0, h.items.splice(i, 1)[0]); }
     else if (act === 'del') { if (!(await uiConfirm('删除这个小组件吗？'))) return; h.items.splice(i, 1); }
-    else if (act === 'size') { const Z = ['s', 'half', 'wide']; it.size = Z[(Z.indexOf(it.size) + 1) % 3]; it.chk = 1; }
+    else if (act === 'size') { const Z = ['s', 'half', 'tall', 'wide']; it.size = Z[(Z.indexOf(it.size) + 1) % 4]; delete it.sw; delete it.sh; it.chk = 1; }
     else if (act === 'vis') { const k = h.hidden.indexOf(it.id); if (k >= 0) h.hidden.splice(k, 1); else h.hidden.push(it.id); }
     else if (act === 'dock') { const k = h.dock.indexOf(it.id); if (k >= 0) h.dock.splice(k, 1); else if (h.dock.length >= 4) { uiAlert('Dock 最多放 4 个'); return; } else h.dock.push(it.id); }
     else if (act === 'photo') { homePickImage((d) => { it.data.img = d; saveHome(h); renderHomeEdit(); renderHome(); }, 1000); return; }

@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id), desk = $('desktop'); if (!desk) return;
-    const Z = ['s', 'half', 'wide'], ZL = { s: '小', half: '中', wide: '大' };
+    const Z = ['s', 'half', 'tall', 'wide'], ZL = { s: '小', half: '中', tall: '高', wide: '大' };
     const D = { cloud: 'M6 17h11a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8 9.4 4 4 0 0 0 6 17z', heart: 'M12 19s-6.5-3.9-6.5-8.6A3.4 3.4 0 0 1 12 8.5a3.4 3.4 0 0 1 6.5 1.9C18.5 15.1 12 19 12 19z', star: 'M12 4l2.1 5 5.4.4-4.1 3.5 1.3 5.3L12 15.4 7.3 18.2l1.3-5.3L4.5 9.4 9.9 9z' };
     let editing = false, dr = null, last = null;
     const origOpenEdit = window.openHomeEdit, origRender = window.renderHome;
@@ -20,6 +20,7 @@
         dots();
         if (editing) decorate();
         try { selfCheck(); } catch (e) { }
+        try { if (window.DKP) DKP.afterRender(); } catch (e) { }
     };
     // 自检：桌面可见、本页有图标，却一个都看不见（量错位置被存了下来 / 图层没画出来）→ 清掉本页记的位置重排一次，并强制重绘
     let scTry = 0;
@@ -62,6 +63,7 @@
     function tidy() {   // 整理：清掉这一页手动摆的位置，图标按顺序自动靠前排好
         uiConfirm('把这一页的图标自动排整齐吗？（会清掉你手动摆的位置）').then(ok => { if (!ok) return; const h = getHome(), p = window.homePage || 0; h.items.forEach(i => { if ((i.page || 0) === p) { delete i.gr; delete i.gc; delete i.fx; delete i.fy; delete i.chk; } }); saveHome(h); window.renderHome(); });
     }
+    window.__homeTidy = tidy;
     function delPage() {
         const h = getHome(); if (h.pages <= 1) return; const p = window.homePage || 0;
         uiConfirm('删除这一页吗？页面上的内容会移到前一页。').then(ok => { if (!ok) return; const hh = getHome(); hh.items.forEach(i => { if (i.page === p) { i.page = Math.max(0, p - 1); delete i.gr; delete i.gc; delete i.fx; delete i.fy; } else if (i.page > p) i.page--; }); hh.pages--; saveHome(hh); window.homePage = Math.max(0, p - 1); window.renderHome(); });
@@ -137,8 +139,8 @@
         let b = $('hmBar');
         if (!b) {
             b = document.createElement('div'); b.id = 'hmBar'; b.className = 'hm-bar hidden';
-            b.innerHTML = '<span>长按图标后可以拖到任意位置 · 叠到图标上合并成文件夹 · 拖到边缘换页</span><button id="hmAdd">＋组件</button><button id="hmDelPg">删本页</button><button id="hmTidy">整理</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
-            (desk.parentElement || desk).appendChild(b); $('hmDone').onclick = exit; $('hmDelPg').onclick = delPage; $('hmTidy').onclick = tidy; $('hmMore').onclick = () => { exit(); origOpenEdit(); }; $('hmAdd').onclick = () => { if (window.CW) window.CW.openAdd(); };
+            b.innerHTML = '<span>长按图标后可以拖到任意位置 · 叠到图标上合并成文件夹 · 拖到边缘换页</span><button id="hmAdd">＋组件</button><button id="hmDelPg">删本页</button><button id="hmTidy">排版</button><button id="hmMore">更多</button><button id="hmDone">完成</button>';
+            (desk.parentElement || desk).appendChild(b); $('hmDone').onclick = exit; $('hmDelPg').onclick = delPage; $('hmTidy').onclick = () => { if (window.DKP) DKP.openLayout(); else tidy(); }; $('hmMore').onclick = () => { exit(); origOpenEdit(); }; $('hmAdd').onclick = () => { if (window.CW) window.CW.openAdd(); };
         }
         return b;
     }
@@ -148,7 +150,7 @@
     new MutationObserver(() => { if (editing && desk.classList.contains('hidden')) { editing = false; desk.classList.remove('editing'); bar().classList.add('hidden'); } }).observe(desk, { attributes: true, attributeFilter: ['class'] });
 
     function decorate() {
-        desk.querySelectorAll('.hw[data-w]').forEach(el => { const it = (getHome().items.find(x => x.id === el.dataset.w)) || {}; el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="del">✕</button>' + (it.kind === 'photo' ? '' : it.kind === 'custom' ? '<button class="hm-sz" data-act="design">✎ 设计</button>' : '<button class="hm-sz" data-act="size">' + ZL[it.size || 'half'] + ' ⤢</button>')); });
+        desk.querySelectorAll('.hw[data-w]').forEach(el => { const it = (getHome().items.find(x => x.id === el.dataset.w)) || {}; el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="del">✕</button>' + (it.kind === 'custom' ? '<button class="hm-sz" data-act="design">✎ 设计</button>' : /^art_/.test(it.kind) ? ((it.kind === 'art_post' || it.kind === 'art_glass') ? '<button class="hm-sz" data-act="size" style="display:block!important">' + (it.sk ? Math.round(it.sk * 100) + '%' : '缩放') + ' ⤢</button>' : '') : '<button class="hm-sz" data-act="size">' + ((it.sw || it.sh) ? '自定义' : ZL[it.size || 'half']) + ' ⤢</button>')); });
         $('desktopGrid').querySelectorAll('.app-icon').forEach(el => el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="hide">−</button>'));
         $('desktopDock').querySelectorAll('.dock-icon').forEach(el => el.insertAdjacentHTML('beforeend', '<button class="hm-x" data-act="undock">−</button>'));
     }
@@ -165,7 +167,8 @@
         if (fo0) { if (window.HOMEFOLDER) HOMEFOLDER.dissolve(fo0.dataset.fo); return; }
         const item = b.closest('[data-app],[data-w]'); if (!item) return;
         const id = item.dataset.app || item.dataset.w, h = getHome(), act = b.dataset.act, it = h.items.find(x => x.id === id);
-        if (act === 'size' && it) { const i = Z.indexOf(it.size || 'half'); it.size = Z[(i + 1) % 3]; it.chk = 1; }   // chk：大小变了，下次排版时如果压到别的图标就自动挪开
+        if (act === 'size' && it && window.DKP) { DKP.sizePanel(id); return; }
+        if (act === 'size' && it) { const i = Z.indexOf(it.size || 'half'); it.size = Z[(i + 1) % Z.length]; delete it.sw; delete it.sh; it.chk = 1; }   // chk：大小变了，下次排版时如果压到别的图标就自动挪开
         else if (act === 'del') { uiConfirm('删除这个小组件吗？').then(ok => { if (!ok) return; const hh = getHome(); hh.items = hh.items.filter(x => x.id !== id); saveHome(hh); window.renderHome(); }); return; }
         else if (act === 'hide') { if (!h.hidden.includes(id)) h.hidden.push(id); }
         else if (act === 'undock') { h.dock = h.dock.filter(x => x !== id); }
@@ -459,6 +462,7 @@
         const pg = window.homePage || 0, h = getHome(), by = {}; h.items.forEach(i => { if ((i.page || 0) === pg) by[i.id] = i; });
         // 一次性：旧版本把 MCP 图标记在了两格中间的位置，清掉这个旧位置，让它重新对齐进格子
         let mig = false; if (!h.mcpFix) { h.mcpFix = 1; mig = true; const m = h.items.find(x => x.t === 'a' && x.id === 'mcphub'); if (m) { delete m.fx; delete m.fy; delete m.chk; } }
+        try { if (window.DKP) DKP.applySizes(kids, by, cw); } catch (e) { }   // 自定义大小：量位置之前先把宽 / 高写上去
         const L = kids.map(n => { const r = n.getBoundingClientRect(), it = by[n.dataset.app || n.dataset.w || n.dataset.fo]; return { n, it, w: Math.round(r.width), h: Math.round(r.height), nx: r.left - G.ox, ny: r.top - G.oy, widget: !!n.dataset.w }; }).filter(o => o.w > 0 && o.it);
         if (!L.length) return;
         const placed = [], fMaxY = Math.max(900, g.clientHeight * 2.5); let dirty = mig;
