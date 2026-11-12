@@ -43,12 +43,12 @@
         art_title: { text: 'softly, for you', sub: '{date} · {weekday}', font: 'script', align: 'left', sz: 'm' },
         art_div: { text: DIVS[2], sz: 'm', color: 'sub' },
         art_post: {
-            tone: 'light', metaL: '{time}', metaR: '{ymd}', pillL: FACES[0], pillR: FACES[1], name: '{name}',
+            tone: 'light', metaL: '', metaR: '', pillL: FACES[0], pillR: FACES[1], name: '{name}',
             tag: 'AIRMAIL · 별빛 한 장', title: '별이 지는 밤에도, 너였어', quote: '夜明けの前に、ひとつだけ願いごと',
             sig: 'yours, always', sig2: 'goodnight', avL: '', avR: ''
         },
         art_glass: {
-            tone: 'light', av: '', time: '{time}', say: 'stay a little longer, the night is soft ♡', date: '{ymd}',
+            tone: 'light', av: '', time: '', say: 'stay a little longer, the night is soft ♡', date: '',
             div: DIVS[1], face: FACES[0], p1: '', p2: '', p3: '', foot: 'almost tomorrow, almost you', pct: '{daypct}'
         }
     };
@@ -124,7 +124,7 @@
             const me = (() => { try { return myAvatarInner(); } catch (e) { return ''; } })();
             const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
             return root('ap-w', '<div class="art-c t-' + tone + ' ap">' +
-                '<div class="ap-top"><span>' + f(d.metaL) + '</span><span>' + f(d.metaR) + '</span></div>' +
+                ((d.metaL || d.metaR) ? '<div class="ap-top"><span>' + f(d.metaL) + '</span><span>' + f(d.metaR) + '</span></div>' : '') +
                 '<div class="ap-card"><i class="ap-n l"></i><i class="ap-n r"></i>' +
                 '<div class="ap-avs">' + (d.pillL ? '<b class="ap-pill l">' + f(d.pillL) + '</b>' : '') +
                 av(d.avL, me, 'avL', 'ap-av') + av(d.avR, ta, 'avR', 'ap-av') +
@@ -142,8 +142,8 @@
             const ps = String(fill(d.pct, X)).trim(), pct = parseFloat(ps), hasP = ps !== '' && isFinite(pct), pv = Math.max(0, Math.min(100, pct));
             return root('ag-w', '<div class="art-c t-' + tone + ' ag">' +
                 '<div class="ag-head">' + av(d.av, ta, 'av', 'ag-av') +
-                '<div class="ag-txt"><div class="ag-time">' + f(d.time) + '</div><div class="ag-say">' + f(d.say).replace(/\n/g, '<br>') + '</div></div>' +
-                '<div class="ag-date">' + f(d.date) + '</div></div>' +
+                '<div class="ag-txt">' + (d.time ? '<div class="ag-time">' + f(d.time) + '</div>' : '') + '<div class="ag-say">' + f(d.say).replace(/\n/g, '<br>') + '</div></div>' +
+                (d.date ? '<div class="ag-date">' + f(d.date) + '</div>' : '') + '</div>' +
                 (d.div ? '<div class="ag-div">' + f(d.div) + '</div>' : '') +
                 '<div class="ag-pics">' + pic('p1') + pic('p2') + pic('p3') + '</div>' +
                 ((d.face || d.foot || hasP) ? '<div class="ag-foot">' + (d.face ? '<span class="ag-face">' + f(d.face) + '</span>' : '') + '<b>' + f(d.foot) + '</b>' + (hasP ? '<em>' + Math.round(pv) + '%</em>' : '') + '</div>' : '') +
@@ -230,7 +230,7 @@
        底板（.hart-plate）是画上去的，不占位置、不挡点击；把某个图标拖走，底板会自己消失。
        手机屏幕矮、放不下时，会自动把最后一行挪到下一页。 */
     const mk = (id, kind) => ({ t: 'w', id: id, kind: kind, size: 'wide', data: {}, page: 0 });
-    const GAP_MIN = 20, GAP_MAX = 40, ROWG = 10, TOP = 10;
+    const GAP_MIN = 28, GAP_MAX = 44, ROWG = 10, TOP = 10;
     const PLATE = { x: 10, top: 9, bottom: 6 };            // 底板比图标多出来的边（要和 plates() 里一致）
     function probeH(kind, data, cw) {   // 在屏幕外量一下组件真实高度（跟字多字少有关）
         const fb = kind === 'art_post' ? 272 : kind === 'art_glass' ? 246 : 60, d = $('desktop'); if (!d) return fb;
@@ -251,7 +251,7 @@
         const others = h.items.filter(x => x.t === 'w' && !isArt(x.kind) && x.kind !== 'us');                      // 你自己放的别的组件：挪到最后一页
         const glass = h.items.find(x => x.kind === 'art_glass') || mk('w_aglass', 'art_glass');
         const post = h.items.find(x => x.kind === 'art_post') || mk('w_apost', 'art_post');
-        const gH = probeH('art_glass', glass.data, cw), pH = probeH('art_post', post.data, cw);
+        const gH = probeH('art_glass', glass.data, cw), pH = probeH('art_post', post.data, cw) + 30;
         // 每种行的高度 / 每个图标的位置（x 是像素，y 是行内偏移）
         const gx = Math.max(6, Math.min(ROWG, cw - 4 * Iw - 14));
         const SPOT = {

@@ -70,6 +70,35 @@
         const b = document.createElement('button'); b.id = 'myThemesBtn'; b.className = 'btn-primary'; b.style.cssText = 'margin-bottom:10px;width:100%'; b.textContent = '✦ 我的主题（保存 / 切换多套装扮）'; b.onclick = open;
         first.parentNode.insertBefore(b, first);
     }
+
+    // ---- v116：自定义过美化之后，点内置主题「没反应」的原因：自定义 CSS / 自定义变量 / CSS 片段 / 气泡色 / 锁屏字色 都比内置主题优先级高，一直把它盖住。
+    //      现在点内置主题时，如果发现这些还开着，就问一句要不要清掉；清之前会自动存一份到「我的主题」，随时能换回来。
+    function overrides() {
+        const o = [];
+        try { if ((store.getItem('customCss') || '').trim() && store.getItem('customCssOff') !== '1') o.push('自定义 CSS'); } catch (e) { }
+        try { const v = JSON.parse(store.getItem('cssVars') || '{}'); if (v && Object.keys(v).length) o.push('自定义变量'); } catch (e) { }
+        try { const a = JSON.parse(store.getItem('cssSnippets') || '[]'); if (Array.isArray(a) && a.some(x => x && x.on !== false && x.css)) o.push('CSS 片段'); } catch (e) { }
+        try { const u = getUI(); if (u.myBubble || u.aiBubble) o.push('气泡颜色'); if (u.lockColor) o.push('锁屏文字颜色'); } catch (e) { }
+        return o;
+    }
+    function clearOverrides() {
+        const a = list(); a.unshift({ id: uid(), name: ('套用前自动备份 ' + (d => d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'))(new Date())).slice(0, 16), ts: Date.now(), snap: snapNow() }); put(a.slice(0, 30));
+        store.removeItem('customCss'); store.removeItem('cssVars');
+        try { const sn = JSON.parse(store.getItem('cssSnippets') || '[]'); if (Array.isArray(sn)) store.setItem('cssSnippets', JSON.stringify(sn.map(x => Object.assign({}, x, { on: false })))); } catch (e) { }
+        try { const u = getUI(); u.myBubble = null; u.aiBubble = null; u.lockColor = null; saveUI(u); } catch (e) { }
+    }
+    document.addEventListener('click', async (e) => {
+        const el = e.target.closest && e.target.closest('.sty-card, .theme-dot'); if (!el) return;
+        const m = (el.getAttribute('onclick') || '').match(/setTheme\('(\w+)'\)/); if (!m) return;
+        const o = overrides(); if (!o.length) return;
+        e.stopPropagation(); e.preventDefault();
+        const pick = await uiChoose('你现在开着：' + o.join('、') + '。\n这些会盖住内置主题，所以点了看起来「没反应」。要先清掉再套用吗？（会先自动存一份到「我的主题」，随时能换回来）', [{ label: '清掉并套用', v: 'clear', primary: true }, { label: '保留，只改主题色', v: 'keep' }, { label: '取消', v: 'no' }]);
+        if (pick === 'no' || !pick) return;
+        if (pick === 'clear') clearOverrides();
+        try { setTheme(m[1]); } catch (er) { }
+        [() => applyCustomCss(), () => applyUI(), () => renderUIControls(), () => applyChatBg()].forEach(f => { try { f(); } catch (er) { } });
+        if (pick === 'clear') uiAlert('已套用，之前的自定义存在「我的主题」里了', 1800);
+    }, true);
     window.MyThemes = { open: open, snapshot: snapNow, apply: applySnap };
     hook(); setTimeout(hook, 1500);
 })();
