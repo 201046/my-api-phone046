@@ -9,11 +9,14 @@
     const snapNow = () => { const s = {}; KEYS.forEach(k => { const v = store.getItem(k); if (v != null) s[k] = v; }); return s; };
     const same = (a, b) => KEYS.every(k => (a[k] == null ? null : a[k]) === (b[k] == null ? null : b[k]));
     const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    function refreshAll() {
+        [() => applyUI(), () => applyCustomCss(), () => renderUIControls(), () => applyChatBg(), () => window.Doodle && Doodle.applyBubbles(), () => window.XsjCardCss && XsjCardCss(), () => renderHome(), () => markStyle()].forEach(f => { try { f(); } catch (e) { } });
+    }
     function applySnap(s) {
         KEYS.forEach(k => { if (s[k] == null) store.removeItem(k); else store.setItem(k, s[k]); });
         try { store.setItem('themeVer', '4'); } catch (e) { }
         try { applyMode(store.getItem('themeMode') || 'cream'); setAccent(store.getItem('themeColor') || THEMES.cream); } catch (e) { }
-        [() => applyUI(), () => applyCustomCss(), () => renderUIControls(), () => applyChatBg(), () => window.Doodle && Doodle.applyBubbles(), () => renderHome(), () => markStyle()].forEach(f => { try { f(); } catch (e) { } });
+        refreshAll();
     }
     function swatch(s) {
         let ui = {}; try { ui = JSON.parse(s.uiSettings || '{}'); } catch (e) { }
@@ -32,7 +35,7 @@
     }
     function open() {
         const m = mask('<h3 class="dd-h">我的主题</h3><p class="dd-tip" style="margin:-4px 0 10px">把现在的整套装扮存下来：主题色、壁纸、气泡颜色/装饰、头像图标、桌面布局都会一起保存。想换哪套，点「使用」就行。</p><div id="mtList"></div>'
-            + '<div class="dd-btns"><button id="mtNew" class="pri">＋ 把现在的装扮存为新主题</button></div><div class="dd-btns" style="margin-top:8px"><button id="mtImp">导入主题文件</button><button id="mtX">关闭</button></div><input type="file" id="mtFile" accept=".json,application/json" hidden>');
+            + '<div class="dd-btns"><button id="mtNew" class="pri">＋ 把现在的装扮存为新主题</button></div><div class="dd-btns" style="margin-top:8px"><button id="mtImp">导入主题（json / css）</button><button id="mtX">关闭</button></div><div class="dd-btns" style="margin-top:8px"><button id="mtPref">重置「换主题保留哪些」的记忆</button></div><input type="file" id="mtFile" accept=".json,.css,.txt,text/css,text/plain,application/json" multiple hidden>');
         const box = m.querySelector('#mtList');
         const draw = () => {
             const a = list(), now = snapNow();
@@ -41,6 +44,7 @@
                 + '<div class="mt-ops"><button data-a="use" class="pri">使用</button><button data-a="upd">用现在的覆盖</button><button data-a="ren">改名</button><button data-a="exp">导出</button><button data-a="del" class="del">删除</button></div></div></div>').join('')
                 : '<p class="dd-empty" style="padding:14px 4px">还没有存过主题。先去把美化调成喜欢的样子，再点下面的按钮存起来～</p>';
         };
+        try { draw(); } catch (e) { }
         box.onclick = async (e) => {
             const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('.mt-card').dataset.id, a = list(), t = a.find(x => x.id === id); if (!t) return; const act = b.dataset.a;
             if (act === 'use') { applySnap(t.snap); uiAlert('已换上「' + t.name + '」', 1400); }
@@ -56,13 +60,32 @@
         };
         const f = m.querySelector('#mtFile');
         m.querySelector('#mtImp').onclick = () => f.click();
-        f.onchange = () => {
-            const file = f.files && f.files[0]; if (!file) return; const r = new FileReader();
-            r.onload = () => { try { const j = JSON.parse(r.result); const snap = j.snap || j; if (!snap || typeof snap !== 'object' || !KEYS.some(k => snap[k] != null)) throw new Error('不是主题文件'); const s = {}; KEYS.forEach(k => { if (snap[k] != null) s[k] = String(snap[k]); }); const a = list(); a.unshift({ id: uid(), name: String(j.name || file.name.replace(/\.json$/i, '')).slice(0, 16), ts: Date.now(), snap: s }); if (put(a)) uiAlert('已导入', 1200); draw(); } catch (e) { uiAlert('导入失败：' + e.message); } f.value = ''; };
-            r.readAsText(file);
+        const impOne = (file) => new Promise((res) => {
+            const r = new FileReader();
+            r.onload = () => {
+                const txt = String(r.result || ''), base = file.name.replace(/\.[^.]+$/, '').slice(0, 16) || '导入的主题';
+                let s = null, name = base, j = null;
+                try { j = JSON.parse(txt); } catch (e) { }
+                if (j && typeof j === 'object') {
+                    const snap = j.snap || j; s = {};
+                    KEYS.forEach(k => { if (snap[k] != null) s[k] = typeof snap[k] === 'string' ? snap[k] : JSON.stringify(snap[k]); });
+                    if (!Object.keys(s).length) s = null; else if (j.name) name = String(j.name).slice(0, 16);
+                } else if (/[{}]/.test(txt) && txt.trim()) {
+                    s = snapNow(); s.customCss = txt; delete s.customCssOff;   // 纯 CSS：在现在的装扮上换成这份样式
+                }
+                res(s ? { id: uid(), name: name, ts: Date.now(), snap: s } : null);
+            };
+            r.onerror = () => res(null); r.readAsText(file);
+        });
+        f.onchange = async () => {
+            const files = Array.from(f.files || []); f.value = ''; if (!files.length) return;
+            const got = []; for (const fl of files) { const t = await impOne(fl); if (t) got.push(t); }
+            if (!got.length) { uiAlert('导入失败：没认出主题（支持主题 .json，或写了样式的 .css / .txt）'); return; }
+            const a = list(); got.reverse().forEach(t => a.unshift(t));
+            if (put(a)) uiAlert('已导入 ' + got.length + ' 套，点「使用」就能换上', 1600); draw();
         };
         m.querySelector('#mtX').onclick = () => m.remove();
-        m.querySelector('#mtPref').onclick = () => { try { store.removeItem(PREF); } catch (e) { } uiAlert('好了，下次换主题会重新问你要保留哪些', 1800); };
+        const pb = m.querySelector('#mtPref'); if (pb) pb.onclick = () => { try { store.removeItem(PREF); } catch (e) { } uiAlert('好了，下次换主题会重新问你要保留哪些', 1800); };
         draw();
     }
     function hook() {
@@ -135,12 +158,8 @@
         }
         const res = clearUnkept(items, keep); if (!res.ok) return;
         try { setTheme(m[1]); } catch (er) { }
-        [() => applyCustomCss(), () => applyUI(), () => renderUIControls(), () => applyChatBg(), () => window.Doodle && Doodle.applyBubbles(), () => renderHome(), () => markStyle()].forEach(f => { try { f(); } catch (er) { } });
-        if (res.cleared.some(it => it.reload)) {
-            uiAlert('已套用，之前的装扮存在「我的主题」里了。正在刷新让样式生效…', 1600);
-            try { store.flush(); } catch (er) { }
-            setTimeout(() => { try { store.flush(); } catch (er) { } location.reload(); }, 1000);
-        } else if (res.cleared.length) uiAlert('已套用，之前的装扮存在「我的主题」里了', 1800);
+        refreshAll();
+        if (res.cleared.length) uiAlert('已套用，之前的装扮存在「我的主题」里了', 1800);
     }, true);
     window.MyThemes = { _items: ITEMS, _clear: clearUnkept, open: open, snapshot: snapNow, apply: applySnap };
     hook(); setTimeout(hook, 1500);

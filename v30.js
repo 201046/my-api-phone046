@@ -105,6 +105,7 @@
         let st = $('csCss'); if (!st) { st = document.createElement('style'); st.id = 'csCss'; document.head.appendChild(st); }
         st.textContent = genCss();
     }
+    window.XsjCardCss = applyCss;
     const SWATCH = [['糖果粉', '#ffb6c8', '#ff8fb1', '#ffffff'], ['樱桃红', '#ff7a8a', '#e83a5f', '#ffffff'], ['奶油黄', '#ffe9a8', '#ffd166', '#6b4a00'], ['薄荷绿', '#b9f0d6', '#6fd3a8', '#14513a'], ['天空蓝', '#b9dcff', '#7ab8ff', '#143a66'], ['葡萄紫', '#d9c2ff', '#a98bff', '#3b1d7a'], ['黑金', '#2b2b2b', '#4a4036', '#f5d98a'], ['奶白', '#ffffff', '#f4ecef', '#5b3a4a']];
     let curT = 'transfer';
     const getO = () => { const a = ld('cardStyles', {}); return (a && a[curT]) || {}; };
