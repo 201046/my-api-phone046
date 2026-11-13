@@ -223,7 +223,7 @@
         if (!k) { box.style.display = 'none'; return; }
         box.style.display = '';
         const X = XMoneyCfg, o = X.cfg()[k], P = X.PATHS[k];
-        box.innerHTML = '<h5>图标（线条图案 / 文字 / 图片，优先级：图片 > 文字 > 图案）</h5>'
+        box.innerHTML = '<h5>图标 <small style="font-weight:400;opacity:.65;font-size:11px">图片 &gt; 文字 &gt; 图案，按这个顺序生效</small></h5>'
             + '<div class="mc-grid">' + Object.keys(P).map((id) => '<button type="button" class="mc-ico' + (!o.img && !o.text && o.icon === id ? ' on' : '') + '" data-i="' + id + '" title="' + P[id][0] + '"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true">' + P[id][1] + '</svg><small>' + P[id][0] + '</small></button>').join('') + '</div>'
             + '<div class="ci-row"><span>自定义文字 / 表情</span><input type="text" class="ci-tx" maxlength="2" placeholder="如 ¥ 或 🧧" value="' + esc(o.text || '') + '"></div>'
             + '<div class="ci-row"><span>自定义图片</span><span><button type="button" class="ci-up">选择图片</button> <button type="button" class="ci-clr">清除</button></span></div>'

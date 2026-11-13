@@ -58,7 +58,7 @@
   function toggle(k, force) {
     var on = force === undefined ? !cards[k].classList.contains('open') : force;
     SECS.forEach(function (s) { setOpen(s.k, s.k === k ? on : false); });
-    if (on) { pv.classList.toggle('min', ['style', 'chat', 'font'].indexOf(k) < 0); }
+    if (on) { pv.classList.toggle('min', k !== 'chat'); }
     if (on) { setTimeout(function () { var y = cards[k].offsetTop - pvH() - 6; sa.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }, 60); if (k === 'chat') refreshPreview(); }
   }
   function setOpen(k, on) {
@@ -109,6 +109,7 @@
   pvBox.classList.add('tn-room');
   hideTitle(pvTitle);
   pv.querySelector('#tnPvX').onclick = function () { pv.classList.toggle('min'); };
+  pv.classList.add('min');
 
   function avHTML(mine) {
     return safe(function () {
@@ -209,7 +210,8 @@
     var styGrid = $('styGrid'), pal = sa.querySelector('.theme-palette'), custom = sa.querySelector('.custom-color-row');
     sub('style', '整体风格（桌面和所有页面一起换）', [styGrid]);
     sub('style', '单色主题色（浅色底 + 一种强调色）', [pal, custom]);
-    late('style', '我的主题', ['myThemesBtn'], '把现在的整套装扮（风格 / 壁纸 / 气泡 / 字体 / CSS）存起来，以后一键切换。', 'btn-secondary');
+    var myW = late('style', '我的主题', ['myThemesBtn'], '把现在的整套装扮（风格 / 壁纸 / 气泡 / 字体 / CSS）存起来，以后一键切换。', 'btn-secondary');
+    if (myW && bodies.style.firstChild !== myW) bodies.style.insertBefore(myW, bodies.style.firstChild);
   })();
 
   /* ---------------- ② 壁纸与锁屏 ---------------- */
@@ -427,6 +429,41 @@
     window.applyUI = function () { var r = _apply.apply(this, arguments); syncBubbleVars(); refreshPreview(); return r; };
   }
   syncBubbleVars();
+
+  /* ---------------- 卡片副标题：显示当前设置 ---------------- */
+  var SUB0 = {}; SECS.forEach(function (x) { SUB0[x.k] = x.s; });
+  var MODE_NAME = { cream: '奶油日系', mpb: '白黑粉 · 简约', monodark: '液态玻璃 · 深色', mono: '黑白浅色', pinkblack: '粉黑', dark: '暗黑', light: '单色主题色' };
+  function jget(k, d) { try { var v = JSON.parse(store.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function curSub(k) {
+    try {
+      if (k === 'style') {
+        var m = MODE_NAME[safe(function () { return store.getItem('themeMode'); }, '') || 'cream'] || '';
+        var n = 0; try { n = (JSON.parse(store.getItem('myThemes') || '[]') || []).length; } catch (e) { }
+        return (m || '整体风格') + (n ? ' · 我的主题 ' + n + ' 套' : '');
+      }
+      if (k === 'paper') {
+        var u = safe(function () { return getUI(); }, {}) || {};
+        var cw = u.wallpaper === 'custom' && !!u.wallpaperData;
+        return (cw ? '自己的壁纸' : '内置壁纸') + (u.lockColor ? ' · 锁屏字色已改' : '');
+      }
+      if (k === 'chat') { var t = $('tnPvMode'); var tx = t && t.textContent.trim(); return tx || SUB0.chat; }
+      if (k === 'adv') {
+        var css = (store.getItem('customCss') || '').trim(), off = store.getItem('customCssOff') === '1' || store.getItem('customCssOff') === 'true';
+        return css ? ('自定义 CSS ' + (off ? '已关闭' : '已开启')) : SUB0.adv;
+      }
+    } catch (e) { }
+    return SUB0[k];
+  }
+  function refreshSubs() {
+    ['style', 'paper', 'chat', 'adv'].forEach(function (k) {
+      var el = cards[k] && cards[k].querySelector('.tn-s'); if (!el) return;
+      var v = curSub(k) || SUB0[k]; if (el.textContent !== v) el.textContent = v;
+    });
+  }
+  var _rt; function soon() { clearTimeout(_rt); _rt = setTimeout(refreshSubs, 260); }
+  document.addEventListener('click', soon, true); document.addEventListener('change', soon, true);
+  window.addEventListener('themechange', soon);
+  setTimeout(refreshSubs, 300); setTimeout(refreshSubs, 1500);
   window.themeNav = { open: toggle, refresh: function () { drawPreview(); refreshPreview(true); } };
   drawPreview(); refreshPreview(true);
 })();

@@ -10,7 +10,7 @@
     const same = (a, b) => KEYS.every(k => (a[k] == null ? null : a[k]) === (b[k] == null ? null : b[k]));
     const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     function refreshAll() {
-        [() => applyUI(), () => applyCustomCss(), () => renderUIControls(), () => applyChatBg(), () => window.Doodle && Doodle.applyBubbles(), () => window.XsjCardCss && XsjCardCss(), () => renderHome(), () => markStyle()].forEach(f => { try { f(); } catch (e) { } });
+        [() => applyUI(), () => applyCustomCss(), () => renderUIControls(), () => applyChatBg(), () => window.Doodle && Doodle.applyBubbles(), () => window.XsjCardCss && XsjCardCss(), () => renderHome(), () => markStyle(), () => window.dispatchEvent(new Event('themechange'))].forEach(f => { try { f(); } catch (e) { } });
     }
     function applySnap(s) {
         KEYS.forEach(k => { if (s[k] == null) store.removeItem(k); else store.setItem(k, s[k]); });

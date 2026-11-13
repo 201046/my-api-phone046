@@ -89,3 +89,17 @@ html.font-chat #tnRoom, html.font-chat #tnRoom *:not(svg):not(svg *) { font-fami
 #settingsApp .sx-chip[hidden] { display: none; }
 
 @media (prefers-reduced-motion: reduce) { #themeApp .tn-body, #themeApp .tn-chev, #themeApp .tn-in, #themeApp .tn-pv-x i { transition: none; } }
+
+/* v119：设置更省力 */
+#themeApp .tn-in .sty-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#themeApp .tn-in .sty-card { padding: 8px; gap: 6px; border-radius: 14px; }
+#themeApp .tn-in .sty-card .sty-sw { height: 34px; border-radius: 10px; }
+#themeApp .tn-in .sty-card b { font-size: 12px; line-height: 1.3; }
+#themeApp .tn-in .sty-card small { display: none; }
+#themeApp #csC1, #themeApp #csC2, #themeApp #csTx {
+  -webkit-appearance: none; appearance: none; width: 30px; height: 30px; min-width: 30px; padding: 0; margin: 0;
+  border: 2px solid rgba(128, 128, 128, .35); border-radius: 50%; background: none; overflow: hidden; flex: none;
+}
+#themeApp #csC1::-webkit-color-swatch-wrapper, #themeApp #csC2::-webkit-color-swatch-wrapper, #themeApp #csTx::-webkit-color-swatch-wrapper { padding: 0; }
+#themeApp #csC1::-webkit-color-swatch, #themeApp #csC2::-webkit-color-swatch, #themeApp #csTx::-webkit-color-swatch { border: none; border-radius: 50%; }
+#themeApp #csC1::-moz-color-swatch, #themeApp #csC2::-moz-color-swatch, #themeApp #csTx::-moz-color-swatch { border: none; border-radius: 50%; }
