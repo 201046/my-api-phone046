@@ -3331,6 +3331,7 @@ async function askGroup(gid, nudge) {
         sys += '\n\n【性别与称呼（必须写对，优先级最高）】群成员：' + ln.join('、') + '。我（用户「' + myName + '」）' + (me.p === '她' ? '是女生，提到我只能用「她」，不能用「他」' : me.p === '他' ? '是男生，提到我只能用「他」，不能用「她」' : '性别没说，不要猜，提到我用「TA」') + '。成员之间互相提到对方、或提到我时，一律按这里的性别用「他 / 她」，男生不能写成「她」，女生不能写成「他」；落笔前核对一遍。';
     } catch (e) { }
     sys += '\n\n输出规则：1~3位成员回复，每位1~2句，用颜文字不用emoji。格式：成员名：内容。不要替用户说话。';
+    try { if (window.RB && RB.group) sys += RB.group(); } catch (e) { }
     const hist = (g.chatHistory || []).filter(m => m.role === 'user' || m.role === 'assistant').slice(-30).map(m =>
         m.role === 'user' ? { role: 'user', content: String(m.content) } : { role: 'assistant', content: (m.speaker || '') + '：' + m.content });
     const messages = [{ role: 'system', content: sys }].concat(hist);

@@ -283,10 +283,10 @@
     // ================= ⑤ 提示词体检 =================
     function audit(charId) {
         const c = getChar(charId); if (!c) return null;
-        let m; try { m = buildChatMessages('（体检）', true, charId, { chat: true, noTimeCheck: true }); } catch (e) { return null; }
+        let m; try { m = buildChatMessages('（体检）', true, charId, { chat: true, noTimeCheck: true, noRulebook: true }); } catch (e) { return null; }
         const s = String(m[0].content || ''), segs = s.split(/\n(?=\s*【)/), rows = [], cnt = {};
         segs.forEach((x, i) => { const h = (/^\s*(【[^】]*】)/.exec(x) || [])[1] || (i === 0 ? '角色卡' : '（其他）'); const key = h.replace(/（[^）]*）/g, ''); cnt[key] = (cnt[key] || 0) + 1; rows.push({ h: h, n: x.length, key: key }); });
-        return { total: s.length, rows: rows, dup: Object.keys(cnt).filter((k) => cnt[k] > 1), hist: m.length - 1 };
+        return { total: s.length + (window.RB && RB.size ? RB.size(c) : 0), rows: rows, dup: Object.keys(cnt).filter((k) => cnt[k] > 1), hist: m.length - 1 };
     }
     function openAudit(charId) {
         const esc = (x) => (typeof escapeHtml === 'function' ? escapeHtml(String(x)) : String(x));

@@ -5,7 +5,7 @@
    2. 所有缓存读取只读「当前版本」这一个缓存（以前 caches.match 会按创建顺序先命中最老的缓存 → 退回旧版本 / 白屏）
    3. 打开页面（navigate）不再因为「网络慢」就退回缓存，只有真的断网 / 请求失败才用缓存
    4. 不缓存「把 HTML 当成 js / css 返回」的响应（文件被删后服务器可能回首页，缓存了就会一直白屏） */
-const CACHE = 'xsj-v125';
+const CACHE = 'xsj-v128';
 const HOME = () => new URL('./', self.registration.scope).href;
 
 self.addEventListener('install', e => {
