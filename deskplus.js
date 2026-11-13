@@ -7,7 +7,7 @@
     'use strict';
     const $ = (id) => document.getElementById(id), desk = $('desktop'); if (!desk) return;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const NOSCALE = /^(custom|stack|photo)$/;      // 自带尺寸 / 内容本来就跟着框走的，不做文字缩放
+    const NOSCALE = /^(custom|stack|photo|fx_\w+)$/;      // 自带尺寸 / 内容本来就跟着框走的，不做文字缩放
     const SZL = { s: '小', half: '中', tall: '高', wide: '大' };
     const COLS = 4, CG = 8, RG = 14;
     let busy = false;

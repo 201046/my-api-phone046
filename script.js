@@ -5365,7 +5365,7 @@ const HOME_APPS = [
     { id: 'theme', name: '主题', cls: 'theme-icon', face: '(灬╹ω╹灬)', go: () => openApp('theme') },
     { id: 'settings', name: '设置', cls: 'settings-icon', face: '(・ω・)ゞ', go: () => openApp('settings') }
 ];
-const HOME_WIDGETS = { us: '我们', weather: '天气', music: '一起听', cal: '月历', clock: '时钟', status: 'TA的状态', anni: '纪念日', pet: '小窝宠物', streak: '打卡', note: '便签', photo: '照片', stack: '照片堆叠', custom: '自定义组件', art_title: '花体标题', art_div: '颜文字分割线', art_post: '明信片卡', art_glass: '毛玻璃信息卡' };
+const HOME_WIDGETS = { us: '我们', weather: '天气', music: '一起听', cal: '月历', clock: '时钟', status: 'TA的状态', anni: '纪念日', pet: '小窝宠物', streak: '打卡', note: '便签', photo: '照片', stack: '照片堆叠', custom: '自定义组件', art_title: '花体标题', art_div: '颜文字分割线', art_post: '明信片卡', art_glass: '毛玻璃信息卡', fx_plan: '今日手账', fx_days: '倒数日卡' };
 // 软糯风格用的线条图标（原创，viewBox 24）
 const GLYPH = {
     tarot: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M7 7l10 10M17 7L7 17"/><path d="M12 7.5l2 4.5-2 4.5-2-4.5z"/>',
@@ -5446,6 +5446,7 @@ function iconHtml(a, h, dock) {
     return '<div class="' + (dock ? 'dock-icon' : 'app-icon') + '" data-app="' + a.id + '"><div class="' + cls + '"' + style + '>' + (inner || '') + '</div><span>' + escapeHtml(nm) + '</span></div>';
 }
 function widgetHtml(w) {
+    if (/^fx_/.test(w.kind)) return window.FXW ? window.FXW.html(w) : '<div class="hw hw-fx" data-w="' + w.id + '"></div>';
     if (/^art_/.test(w.kind)) return window.HART ? window.HART.html(w) : '<div class="hw hw-art art wide" data-w="' + w.id + '"></div>';
     if (w.kind === 'stack') return window.PSTACK ? window.PSTACK.html(w) : '<div class="hw hw-stack ' + (w.size || 'half') + '" data-w="' + w.id + '"></div>';
     if (w.kind === 'custom') return window.CW ? window.CW.html(w) : '<div class="hw hw-custom" data-w="' + w.id + '"></div>';
@@ -5521,6 +5522,7 @@ function homeClick(e) {
     const fo = e.target.closest('[data-fo]'); if (fo) { if (window.HOMEFOLDER) HOMEFOLDER.open(fo.dataset.fo); return; }
     const ap = e.target.closest('[data-app]'); if (ap) { const a = appBy(ap.dataset.app); if (a) a.go(); return; }
     const w = e.target.closest('[data-w]'); if (!w) return; const h = getHome(), it = h.items.find(x => x.id === w.dataset.w); if (!it) return;
+    if (/^fx_/.test(it.kind)) { if (window.FXW) window.FXW.click(it, e); return; }
     if (/^art_/.test(it.kind)) { if (window.HART) window.HART.click(it, e); return; }
     if (it.kind === 'stack') { if (window.PSTACK) window.PSTACK.click(it, e); return; }
     if (it.kind === 'custom') { if (window.CW) window.CW.click(it, e); return; }
@@ -5542,7 +5544,7 @@ $('desktopGrid').addEventListener('click', homeClick); $('desktopDock').addEvent
     d.addEventListener('mousedown', start); d.addEventListener('mouseup', stop); d.addEventListener('mousemove', move); d.addEventListener('mouseleave', stop);
     d.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-app],[data-fo],[data-w]')) e.preventDefault(); });
 })();
-setInterval(() => { const d = $('desktop'); if (!d || d.classList.contains('hidden') || document.hidden || window.__homeTouching) return; if (window.__homeSig && window.__homeSig === homeSig()) return; renderHome(); }, 20000);
+setInterval(() => { const d = $('desktop'); if (!d || d.classList.contains('hidden') || document.hidden || window.__homeTouching || window.__fxBusy) return; if (window.__homeSig && window.__homeSig === homeSig()) return; renderHome(); }, 20000);
 
 // ---- 编辑主屏 ----
 function openHomeEdit() { openApp('homeEdit'); renderHomeEdit(); }
@@ -5596,7 +5598,7 @@ on('homeAddWidgets', 'click', (e) => {
     const b = e.target.closest('[data-addw]'); if (!b) return; const k = b.dataset.addw;
     if (k === 'custom') { if (window.CW) window.CW.openAdd(); return; }
     if (/^art_/.test(k)) { if (window.HART) window.HART.add(k); return; }
-    const h = getHome(), pg = window.homePage || 0, w = { t: 'w', id: 'w_' + k + Date.now().toString(36), kind: k, size: (k === 'clock' || k === 'photo' || k === 'cal') ? 'wide' : 'half', data: {}, page: pg };
+    const h = getHome(), pg = window.homePage || 0, w = { t: 'w', id: 'w_' + k + Date.now().toString(36), kind: k, size: (k === 'clock' || k === 'photo' || k === 'cal' || k === 'fx_plan') ? 'wide' : 'half', data: {}, page: pg };
     // 放在这一页情侣卡片的后面，不会把卡片挤到下面去
     let at = 0; h.items.forEach((x, i) => { if (x.t === 'w' && x.kind === 'us' && (x.page || 0) === pg) at = i + 1; });
     h.items.splice(at, 0, w); saveHome(h); renderHomeEdit(); renderHome(); uiAlert('已添加到第 ' + (pg + 1) + ' 页，可以用 ↑↓ 调整位置');

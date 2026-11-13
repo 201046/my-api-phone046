@@ -1,0 +1,65 @@
+/* fxw.css —— 第三页 2 个实用小组件：今日手账（日期 + 待办 + 支出）/ 倒数日卡（圆环）
+   白 · 墨黑 · 樱粉，杂志手账的排版：衬线大数字、细虚线、小号字距。深色主题自动换色。 */
+
+#desktop .hw.hw-fx {
+    display: flex !important; flex-direction: row !important; position: relative; padding: 0 !important; min-height: 0 !important; align-self: start !important;
+    overflow: hidden !important; cursor: pointer; border-radius: 26px !important; border: 1px solid rgba(255, 255, 255, .85) !important;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; color: #18181b;
+    backdrop-filter: blur(14px) saturate(1.2) !important; -webkit-backdrop-filter: blur(14px) saturate(1.2) !important;
+    box-shadow: 0 14px 28px -18px rgba(60, 30, 44, .42), inset 0 1px 0 rgba(255, 255, 255, .9) !important; transition: transform .2s ease;
+}
+#desktop .hw.hw-fx:active { transform: scale(.987); }
+.hw-fx .fx-script { font-family: var(--art-script, "Pinyon Script", "Snell Roundhand", "Apple Chancery", cursive); font-weight: 400; font-style: normal; }
+.hw-fx .fx-serif { font-family: var(--art-serif, "Cormorant Garamond", "Songti SC", Georgia, serif); font-style: italic; }
+
+/* ================= 今日手账 ================= */
+#desktop .hw.fx-plan { height: 150px; background: linear-gradient(158deg, rgba(255, 255, 255, .92), rgba(255, 255, 255, .6)) !important; }
+.fxp-date {
+    flex: 0 0 74px; margin: 8px 0 8px 8px; border-radius: 20px; position: relative; overflow: hidden; color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(120% 70% at 100% 0%, rgba(243, 166, 189, .5), transparent 60%), linear-gradient(165deg, #2c2c33, #131316);
+}
+.fxp-date small { font-size: 10px; letter-spacing: .34em; margin-right: -.34em; color: #f7b6c9; font-weight: 700; }
+.fxp-date b { font-family: var(--art-serif, "Cormorant Garamond", Georgia, serif); font-style: italic; font-weight: 500; font-size: 44px; line-height: 1; margin: 3px 0 2px; letter-spacing: -.02em; }
+.fxp-date em { font-style: normal; font-size: 9.5px; letter-spacing: .3em; margin-right: -.3em; color: rgba(255, 255, 255, .6); }
+.fxp-date::after { content: ""; position: absolute; left: 50%; bottom: 9px; width: 16px; height: 1.5px; margin-left: -8px; background: rgba(255, 255, 255, .35); border-radius: 1px; }
+.fxp-main { flex: 1; min-width: 0; padding: 9px 14px 8px 12px; display: flex; flex-direction: column; }
+.fxp-hd { display: flex; align-items: baseline; justify-content: space-between; }
+.fxp-hd span { font-size: 21px; line-height: 1; color: #d8718f; }
+.fxp-hd i { font-style: normal; font-size: 10px; letter-spacing: .08em; padding: 3px 9px; border-radius: 999px; background: rgba(232, 132, 159, .14); color: #b0506f; font-weight: 700; }
+.fxp-list { list-style: none; margin: 5px 0 0; padding: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.fxp-list li { display: flex; align-items: center; gap: 7px; height: 25px; font-size: 12.5px; border-bottom: 1px dashed rgba(24, 24, 27, .13); min-width: 0; }
+.fxp-list li:last-child { border-bottom: 0; }
+.fxp-list u { flex: 0 0 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 255, 255, .8); }
+.fxp-list time { flex: 0 0 auto; font-size: 10px; color: #8a8a94; letter-spacing: .03em; min-width: 30px; font-variant-numeric: tabular-nums; }
+.fxp-list li span { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fxp-list li.fxp-empty { flex-direction: column; align-items: flex-start; justify-content: center; height: auto; gap: 2px; border: 0; }
+.fxp-empty .fx-script { font-size: 20px; color: #d8718f; font-weight: 400 !important; flex: none !important; }
+.fxp-empty span:last-child { font-size: 11.5px; font-weight: 500; color: #7b7b86; white-space: normal !important; }
+.fxp-ft { display: flex; align-items: baseline; gap: 5px; margin-top: 3px; padding: 5px 10px; border-radius: 12px; background: rgba(24, 24, 27, .05); font-size: 10px; color: #7b7b86; white-space: nowrap; overflow: hidden; }
+.fxp-ft b { font-size: 12.5px; color: #18181b; font-variant-numeric: tabular-nums; font-weight: 700; }
+.fxp-ft i { flex: 1; }
+
+/* ================= 倒数日卡 ================= */
+#desktop .hw.fx-days { height: 96px; align-items: center; gap: 10px; padding: 0 12px 0 10px !important; background: radial-gradient(90% 100% at 0% 0%, rgba(255, 255, 255, .85), transparent 60%), linear-gradient(150deg, #ffe0ea, #fff1f5) !important; }
+.fxd-ring { position: relative; flex: 0 0 58px; width: 58px; height: 58px; }
+.fxd-ring svg { width: 100%; height: 100%; display: block; fill: none; stroke: rgba(216, 113, 143, .2); stroke-width: 3.2; }
+.fxd-ring svg .v { stroke: #d8718f; stroke-linecap: round; }
+.fxd-ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--art-serif, "Cormorant Garamond", Georgia, serif); font-style: italic; font-weight: 600; font-size: 24px; color: #34202a; letter-spacing: -.02em; }
+.fxd-tx { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.fxd-tx em { font-size: 17px; line-height: 1.1; color: #d8718f; font-style: normal; }
+.fxd-tx strong { font-size: 12.5px; font-weight: 700; color: #34202a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fxd-tx span { font-size: 10px; color: #a2697e; letter-spacing: .06em; line-height: 1.4; }
+
+/* ================= 深色主题 ================= */
+html[data-theme~="dark"] #desktop .hw.hw-fx, html[data-theme~="monodark"] #desktop .hw.hw-fx, html[data-theme~="pinkblack"] #desktop .hw.hw-fx { color: #fff; border-color: rgba(255, 255, 255, .12) !important; }
+html[data-theme~="dark"] #desktop .hw.fx-plan, html[data-theme~="monodark"] #desktop .hw.fx-plan, html[data-theme~="pinkblack"] #desktop .hw.fx-plan { background: linear-gradient(158deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .05)) !important; }
+html[data-theme~="dark"] .fxp-date, html[data-theme~="monodark"] .fxp-date, html[data-theme~="pinkblack"] .fxp-date { background: radial-gradient(120% 70% at 100% 0%, rgba(243, 166, 189, .55), transparent 60%), linear-gradient(165deg, #3a3a44, #1a1a20); }
+html[data-theme~="dark"] .fxp-list li, html[data-theme~="monodark"] .fxp-list li, html[data-theme~="pinkblack"] .fxp-list li { border-bottom-color: rgba(255, 255, 255, .14); }
+html[data-theme~="dark"] .fxp-list time, html[data-theme~="monodark"] .fxp-list time, html[data-theme~="pinkblack"] .fxp-list time,
+html[data-theme~="dark"] .fxp-ft, html[data-theme~="monodark"] .fxp-ft, html[data-theme~="pinkblack"] .fxp-ft, html[data-theme~="dark"] .fxp-empty span:last-child, html[data-theme~="monodark"] .fxp-empty span:last-child, html[data-theme~="pinkblack"] .fxp-empty span:last-child { color: rgba(255, 255, 255, .6); }
+html[data-theme~="dark"] .fxp-ft, html[data-theme~="monodark"] .fxp-ft, html[data-theme~="pinkblack"] .fxp-ft { background: rgba(255, 255, 255, .08); }
+html[data-theme~="dark"] .fxp-ft b, html[data-theme~="monodark"] .fxp-ft b, html[data-theme~="pinkblack"] .fxp-ft b { color: #fff; }
+html[data-theme~="dark"] #desktop .hw.fx-days, html[data-theme~="monodark"] #desktop .hw.fx-days, html[data-theme~="pinkblack"] #desktop .hw.fx-days { background: radial-gradient(90% 100% at 0% 0%, rgba(243, 166, 189, .2), transparent 60%), linear-gradient(150deg, #34262e, #241d25) !important; }
+html[data-theme~="dark"] .fxd-ring b, html[data-theme~="monodark"] .fxd-ring b, html[data-theme~="pinkblack"] .fxd-ring b, html[data-theme~="dark"] .fxd-tx strong, html[data-theme~="monodark"] .fxd-tx strong, html[data-theme~="pinkblack"] .fxd-tx strong { color: #ffe6ee; }
+html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span, html[data-theme~="pinkblack"] .fxd-tx span { color: rgba(255, 220, 232, .6); }
