@@ -475,7 +475,14 @@
         // 2) 刚改过大小的 / 上面发现重叠的：挪到最近的空位
         clash.concat(L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk)).forEach(o => put(o, nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.min(fMaxY, Math.max(0, o.it.fy)), o.w, o.h, cw), true));
         // 3) 没记过的：自然位置没被占就用自然位置，否则找最靠前的空位；然后记下来，以后别的图标动了也不会连带乱跑
-        L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h }; put(o, fFree(placed, q) ? q : ((!o.widget && gridSpot(placed, o.w, o.h, cw, CG, RG)) || firstSpot(placed, o.w, o.h, cw)), true); });
+        L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => {
+            const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h };
+            let use = fFree(placed, q);
+            // v125 修图标错位：新图标的「自然位置」是在字体 / 样式还没完全稳定时量的，量偏几个像素就会被永久记下来，
+            // 看上去就是这个图标比同一行的别人低 / 高一截。所以量出来的 y 如果对不上同一页已有图标的任何一行，就不信它，改成对齐到格子里
+            if (use && !o.widget) { const sm = placed.filter(p => Math.abs(p.h - o.h) <= 3); if (sm.length && !sm.some(p => Math.abs(p.y - q.y) <= 3)) use = false; }
+            put(o, use ? q : ((!o.widget && gridSpot(placed, o.w, o.h, cw, CG, RG)) || firstSpot(placed, o.w, o.h, cw)), true);
+        });
         if (dirty) saveHome(h);
         g.classList.add('free'); let bottom = 0;
         L.forEach(o => { const s = o.n.style; s.position = 'absolute'; s.left = (G.pl + o.x) + 'px'; s.top = (G.pt + o.y) + 'px'; s.width = o.w + 'px'; s.margin = '0'; if (o.widget && !s.height) { s.height = o.h + 'px'; o.n.dataset.fh = '1'; } bottom = Math.max(bottom, o.y + o.h); });
