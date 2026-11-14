@@ -152,3 +152,48 @@ html[data-theme="mpb"] .phone:has(#lockScreen:not(.hidden)) .status-bar { color:
 html[data-theme="mpb"] .lock-screen { color: #18181b; }
 html[data-theme="mpb"] .lock-time { text-shadow: none; }
 html[data-theme="mpb"] .lock-widget { background: rgba(255, 255, 255, .62); border-color: rgba(255, 255, 255, .95); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+
+/* =================== 挂夹拍立得墙（v130） =================== */
+.aw { position: relative; border-radius: 30px; padding: 0 0 9px; overflow: hidden; background: var(--k-bg2);
+    border: 1px solid var(--k-edge); box-shadow: 0 14px 30px -16px rgba(40, 24, 32, .34), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.aw.t-light { background: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(246, 244, 247, .86)); }
+.aw.t-ink { background: linear-gradient(180deg, #202025, #151518); border-color: rgba(255, 255, 255, .08); }
+.aw.t-pink { background: linear-gradient(180deg, #ffeef3, #ffdde8); }
+.aw-stage { position: relative; height: 66cqw; container-type: inline-size; }
+@supports not (width: 1cqw) { .aw-stage { height: 231px; } }
+.aw-h { position: absolute; top: 0; }
+.aw-str { position: relative; z-index: 0; display: block; width: 1px; height: var(--len, 20cqw); margin: 0 auto; background: var(--k-line); opacity: .95; }
+.aw-piv { position: relative; z-index: 2; transform-origin: 50% 0; transform: rotate(var(--rot, 0deg)); margin-top: -1px; }
+.aw-h:not(:has(.aw-str)) .aw-piv { margin-top: var(--len, 20cqw); }
+.aw-clip { position: absolute; z-index: 3; left: 50%; top: -2.6cqw; width: 6.4cqw; height: 5cqw; margin-left: -3.2cqw; border-radius: 1cqw 1cqw .6cqw .6cqw;
+    background: linear-gradient(180deg, #8d8d96, #4a4a52); box-shadow: 0 .6cqw 1.2cqw -.4cqw rgba(0, 0, 0, .45), inset 0 .4cqw 0 rgba(255, 255, 255, .35); }
+.aw-clip::before { content: ""; position: absolute; left: 50%; top: -2.4cqw; width: 4cqw; height: 3cqw; margin-left: -2cqw; border: .55cqw solid #6d6d76; border-bottom: 0; border-radius: 2cqw 2cqw 0 0; }
+.aw-fr { position: relative; padding: 2.4cqw 2.4cqw 0; border-radius: .8cqw; background: #fbfbfc; color: #18181b;
+    box-shadow: 0 1.6cqw 3.2cqw -1.4cqw rgba(0, 0, 0, .5), 0 0 0 .25cqw rgba(0, 0, 0, .06); }
+.aw-ph { display: block; width: 100%; aspect-ratio: 1 / 1; border-radius: .4cqw; background: #e9e5e8 center/cover no-repeat; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.aw-ph.e { background: linear-gradient(150deg, #f2eef1, #e4dde2); }
+.aw-sp { width: 38%; fill: rgba(255, 255, 255, .95); stroke: none; filter: drop-shadow(0 .3cqw .6cqw rgba(0, 0, 0, .12)); }
+.aw-cap { display: block; height: 6.8cqw; line-height: 6.8cqw; text-align: center; font-weight: 400; font-size: 4.8cqw; color: #4b3a42; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+/* 相纸颜色：自动 = 白底配白纸 / 黑底配黑纸 / 粉底配白纸 */
+.aw.fr-black .aw-fr, .aw.t-ink.fr-auto .aw-fr { background: #0b0b0d; color: #fff; box-shadow: 0 1.6cqw 3.2cqw -1.4cqw rgba(0, 0, 0, .8), 0 0 0 .3cqw rgba(255, 255, 255, .12); }
+.aw.fr-black .aw-ph, .aw.t-ink.fr-auto .aw-ph { background-color: #1a1a1e; }
+.aw.fr-black .aw-ph.e, .aw.t-ink.fr-auto .aw-ph.e { background: linear-gradient(150deg, #232328, #151518); }
+.aw.fr-black .aw-sp, .aw.t-ink.fr-auto .aw-sp { fill: rgba(255, 255, 255, .34); }
+.aw.fr-black .aw-cap, .aw.t-ink.fr-auto .aw-cap { color: rgba(255, 255, 255, .86); }
+.aw.fr-pink .aw-fr { background: #ffe3ec; box-shadow: 0 1.6cqw 3.2cqw -1.4cqw rgba(140, 60, 90, .5), 0 0 0 .25cqw rgba(255, 255, 255, .7); }
+.aw.fr-pink .aw-ph.e { background: linear-gradient(150deg, #ffd0de, #f6b4c8); }
+.aw.fr-pink .aw-cap { color: #8b4660; }
+.aw.t-pink:not(.fr-black):not(.fr-white) .aw-ph.e { background: linear-gradient(150deg, #ffd0de, #f6b4c8); }
+.aw.t-ink .aw-str { background: rgba(255, 255, 255, .38); }
+.aw.t-pink .aw-str { background: rgba(139, 70, 96, .45); }
+.aw-star { position: absolute; z-index: 1; display: block; aspect-ratio: 1; pointer-events: none; }
+.aw-star .aw-sp { width: 100%; fill: var(--k-ink); opacity: .7; filter: none; }
+.aw.t-pink .aw-star .aw-sp { fill: #f08aa8; }
+.aw-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 18px; margin-top: -2px; position: relative; z-index: 2; }
+.aw-ft { min-width: 0; }
+.aw-title { font-size: 28px; line-height: 1.05; color: var(--k-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-sub { margin-top: 3px; font-size: 10.5px; letter-spacing: .16em; color: var(--k-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-face { flex: none; font-size: 12px; color: var(--k-sub); white-space: nowrap; padding-bottom: 2px; }
+
+/* 默认没有背景：相纸直接挂在壁纸上；选「加一块底板」才有圆角底 */
+.aw.bg-none, .aw.bg-none.t-light, .aw.bg-none.t-ink, .aw.bg-none.t-pink { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; -webkit-backdrop-filter: none; backdrop-filter: none; }

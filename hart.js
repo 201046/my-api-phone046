@@ -1,4 +1,4 @@
-/* hart.js —— 白黑粉主页：4 款可以自己改图、改字、改装饰的桌面小组件 + 一键套用模板（v113：卡片变小、图标四个一组垫底板）
+/* hart.js —— 白黑粉主页：5 款可以自己改图、改字、改装饰的桌面小组件 + 一键套用模板（v113：卡片变小、图标四个一组垫底板）
  *   art_title  花体标题        art_div    颜文字分割线
  *   art_post   明信片卡        art_glass  毛玻璃信息卡
  * 数据存在桌面布局里：{ t:'w', kind:'art_*', data:{…} }，所以「我的主题」会连组件一起存、一起导出。
@@ -47,13 +47,18 @@
             tag: 'AIRMAIL · 별빛 한 장', title: '별이 지는 밤에도, 너였어', quote: '夜明けの前に、ひとつだけ願いごと',
             sig: 'yours, always', sig2: 'goodnight', avL: '', avR: ''
         },
+        art_wall: {
+            tone: 'light', bg: 'none', frame: 'auto', tilt: 'nat', str: 'on', deco: 'on', title: 'memories', sub: '{date} · little moments', face: FACES[0],
+            c1: 'us', c2: 'daydream', c3: 'sweet', c4: 'kept', c5: 'always',
+            p1: '', p2: '', p3: '', p4: '', p5: ''
+        },
         art_glass: {
             tone: 'light', av: '', time: '', say: 'stay a little longer, the night is soft ♡', date: '',
             div: DIVS[1], face: FACES[0], p1: '', p2: '', p3: '', foot: 'almost tomorrow, almost you', pct: '{daypct}'
         }
     };
-    const SLOTS = { art_post: ['avL', 'avR'], art_glass: ['av', 'p1', 'p2', 'p3'] };
-    const TITLES = { art_title: '花体标题', art_div: '颜文字分割线', art_post: '明信片卡', art_glass: '毛玻璃信息卡' };
+    const SLOTS = { art_wall: ['p1', 'p2', 'p3', 'p4', 'p5'], art_post: ['avL', 'avR'], art_glass: ['av', 'p1', 'p2', 'p3'] };
+    const TITLES = { art_title: '花体标题', art_div: '颜文字分割线', art_post: '明信片卡', art_glass: '毛玻璃信息卡', art_wall: '挂夹拍立得墙' };
 
     const TONE = ['tone', '底色', 'pick', [['light', '白'], ['ink', '黑'], ['pink', '粉']]];
     const SIZE = ['sz', '大小', 'pick', [['s', '小'], ['m', '中'], ['l', '大']]];
@@ -78,6 +83,22 @@
             ['name', '@ 后面的名字（可以写 {name}）', 'text'], ['tag', '邮戳标签', 'text'],
             ['title', '标题', 'text'], ['quote', '引用的话', 'area'],
             ['sig', '落款', 'text'], ['sig2', '落款右边', 'text']
+        ],
+        art_wall: [
+            TONE,
+            ['bg', '背景', 'pick', [['none', '透明（直接挂在壁纸上）'], ['card', '加一块底板']]],
+            ['frame', '相纸颜色', 'pick', [['auto', '跟着底色'], ['white', '白'], ['black', '黑'], ['pink', '粉']]],
+            ['tilt', '歪歪的程度', 'pick', [['neat', '整齐'], ['nat', '自然'], ['wild', '夸张']]],
+            ['str', '挂绳', 'pick', [['on', '有'], ['off', '没有']]],
+            ['deco', '小星星点缀', 'pick', [['on', '有'], ['off', '没有']]],
+            ['title', '花体标题（留空不显示）', 'text'],
+            ['sub', '小字（可以用 {date} {weekday} {time} {name} {days}）', 'text'],
+            ['face', '右下角小颜文字（点下面的，或自己粘贴；不想要就留空）', 'text', 'face'],
+            ['p1', '照片 1（也可以直接点桌面上的相纸换图）', 'img'], ['c1', '照片 1 的花体小字', 'text'],
+            ['p2', '照片 2', 'img'], ['c2', '照片 2 的花体小字', 'text'],
+            ['p3', '照片 3', 'img'], ['c3', '照片 3 的花体小字', 'text'],
+            ['p4', '照片 4', 'img'], ['c4', '照片 4 的花体小字', 'text'],
+            ['p5', '照片 5', 'img'], ['c5', '照片 5 的花体小字', 'text']
         ],
         art_glass: [
             TONE,
@@ -135,6 +156,31 @@
                 (d.quote ? '<div class="ap-quote">“' + f(d.quote).replace(/\n/g, '<br>') + '”</div>' : '') +
                 ((d.sig || d.sig2) ? '<div class="ap-sig">' + (d.sig ? '<span>—— ' + f(d.sig) + '</span>' : '') + (d.sig2 ? '<em>' + f(d.sig2) + '</em>' : '') + '</div>' : '') +
                 '</div></div>');
+        }
+        if (k === 'art_wall') {
+            const TL = { neat: .35, nat: 1, wild: 1.7 }, tm = TL[d.tilt] != null ? TL[d.tilt] : 1;
+            const fr = ['white', 'black', 'pink'].indexOf(d.frame) >= 0 ? d.frame : 'auto';
+            // 五张相纸：left / width 是占整块宽度的百分比；len 是挂绳长度（cqw）；rot 是歪的角度
+            const HG = [
+                { l: 4, w: 25, len: 15, rot: -2.2 }, { l: 37, w: 24, len: 2, rot: 13 }, { l: 33, w: 25, len: 36, rot: -4.5 },
+                { l: 69, w: 25, len: 2, rot: 2.4 }, { l: 66, w: 25, len: 37, rot: -1.8 }
+            ];
+            const sp = '<svg class="aw-sp" viewBox="0 0 40 40"><path d="M20 3c1.4 9 3.7 15.6 17 17-13.3 1.4-15.6 8-17 17-1.4-9-3.7-15.6-17-17C16.3 18.6 18.6 12 20 3z"/></svg>';
+            const hang = HG.map((g, i) => {
+                const n = i + 1, ph = d['p' + n], cp = f(d['c' + n]);
+                return '<div class="aw-h h' + n + '" style="left:' + g.l + '%;width:' + g.w + '%;--len:' + g.len + 'cqw;--rot:' + (g.rot * tm).toFixed(1) + 'deg">' +
+                    (d.str === 'off' ? '' : '<i class="aw-str"></i>') +
+                    '<div class="aw-piv"><i class="aw-clip"></i><div class="aw-fr">' +
+                    '<span class="aw-ph' + (ph ? '' : ' e') + '" data-slot="p' + n + '"' + (ph ? ' style="' + bgOf(ph) + '"' : '') + '>' + (ph ? '' : sp) + '</span>' +
+                    '<b class="aw-cap ff-script">' + cp + '</b></div></div></div>';
+            }).join('');
+            const star = (x, y, s, o) => '<i class="aw-star" style="left:' + x + '%;top:' + y + '%;width:' + s + 'cqw;opacity:' + o + '">' + sp + '</i>';
+            const deco = d.deco === 'off' ? '' : star(14, 5, 5.5, .9) + star(87, 60, 4, .7) + star(55, 70, 3, .55) + star(6, 62, 3.4, .6);
+            return root('aw-w', '<div class="art-c t-' + tone + ' aw bg-' + (d.bg === 'card' ? 'card' : 'none') + ' fr-' + fr + '">' +
+                '<div class="aw-stage">' + deco + hang + '</div>' +
+                ((d.title || d.sub || d.face) ? '<div class="aw-foot"><div class="aw-ft">' + (d.title ? '<div class="aw-title ff-script">' + f(d.title) + '</div>' : '') +
+                (d.sub ? '<div class="aw-sub">' + f(d.sub) + '</div>' : '') + '</div>' + (d.face ? '<span class="aw-face">' + f(d.face) + '</span>' : '') + '</div>' : '') +
+                '</div>');
         }
         if (k === 'art_glass') {
             const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
@@ -233,7 +279,7 @@
     const GAP_MIN = 28, GAP_MAX = 44, ROWG = 10, TOP = 10;
     const PLATE = { x: 10, top: 9, bottom: 6 };            // 底板比图标多出来的边（要和 plates() 里一致）
     function probeH(kind, data, cw) {   // 在屏幕外量一下组件真实高度（跟字多字少有关）
-        const fb = kind === 'art_post' ? 272 : kind === 'art_glass' ? 246 : 60, d = $('desktop'); if (!d) return fb;
+        const fb = kind === 'art_post' ? 272 : kind === 'art_glass' ? 246 : kind === 'art_wall' ? 285 : 60, d = $('desktop'); if (!d) return fb;
         const box = document.createElement('div');
         box.style.cssText = 'position:absolute;left:-9999px;top:0;width:' + cw + 'px;visibility:hidden;pointer-events:none';
         try { box.innerHTML = html({ id: 'probe', kind: kind, data: data || {} }); d.appendChild(box); const hh = box.firstElementChild ? box.firstElementChild.offsetHeight : 0; box.remove(); return hh > 40 ? hh : fb; }
@@ -251,7 +297,8 @@
         const others = h.items.filter(x => x.t === 'w' && !isArt(x.kind) && x.kind !== 'us');                      // 你自己放的别的组件：挪到最后一页
         const glass = h.items.find(x => x.kind === 'art_glass') || mk('w_aglass', 'art_glass');
         const post = h.items.find(x => x.kind === 'art_post') || mk('w_apost', 'art_post');
-        const gH = probeH('art_glass', glass.data, cw), pH = probeH('art_post', post.data, cw) + 30;
+        const wall = h.items.find(x => x.kind === 'art_wall') || mk('w_awall', 'art_wall');
+        const gH = probeH('art_glass', glass.data, cw), pH = probeH('art_post', post.data, cw) + 30, wH = probeH('art_wall', wall.data, cw);
         // 每种行的高度 / 每个图标的位置（x 是像素，y 是行内偏移）
         const gx = Math.max(6, Math.min(ROWG, cw - 4 * Iw - 14));
         const SPOT = {
@@ -271,9 +318,15 @@
             });
             pages.push({ w: w, wH: wH, rows: out });
         };
-        build(glass, gH, ['W', 'Q', 'S']);
-        build(post, pH, ['W', 'S', 'Q']);
-        while (q.length) build(null, 0, ['Q', 'S', 'Q']);
+        // v130：固定三页（毛玻璃卡 / 明信片 / 挂夹拍立得墙），图标平均分到三页，每页 7~8 个，不会一页很满一页很空
+        const total = q.length, cnt = [0, 1, 2].map(i => Math.floor(total / 3) + (i < total % 3 ? 1 : 0));
+        const rowsFor = (i, c) => {
+            if (c <= 0) return ['W'];
+            if (i % 2 === 0 && c >= 8) return ['W', 'Q'].concat(Array(Math.ceil((c - 8) / 4)).fill('S'));   // 第 1 页：左右两块 2×2
+            return ['W'].concat(Array(Math.ceil(c / 4)).fill('S'));                                          // 其余页：一整条一整条横着排
+        };
+        [[glass, gH], [post, pH], [wall, wH]].forEach((sp, i) => build(sp[0], sp[1], rowsFor(i, cnt[i])));
+        while (q.length) build(null, 0, ['Q', 'S', 'Q']);                                                    // 屏幕太矮放不下时，多出来的才会去第 4 页
         h.items.forEach(x => { delete x.pg; });
         pages.forEach((p, i) => {
             const rows = p.rows, hs = rows.map(r => rowH(r.kind, p.wH)), total = hs.reduce((a, b) => a + b, 0), n = rows.length;
@@ -282,7 +335,9 @@
             rows.forEach((r, ri) => {
                 if (r.kind === 'W') { p.w.fx = 0; p.w.fy = Math.round(y); }
                 else r.list.forEach((it, k) => {
-                    const sp = SPOT[r.kind][k]; it.fx = +(sp[0] / cw).toFixed(4); it.fy = Math.round(y + (r.kind === 'Q' ? sp[1] : 0));
+                    const L = r.list.length, sp = (r.kind === 'S' && L < 4)
+                        ? [Math.round(L === 1 ? (cw - Iw) / 2 : L === 2 ? (cw - Iw) * (1 + k) / 3 : k * (cw - Iw) / 2), 0]   // 一行不满 4 个：均匀摆开，别全挤在左边
+                        : SPOT[r.kind][k]; it.fx = +(sp[0] / cw).toFixed(4); it.fy = Math.round(y + (r.kind === 'Q' ? sp[1] : 0));
                     it.pg = r.gid + (r.kind === 'Q' ? (k < 4 ? 'a' : 'b') : '');
                 });
                 y += hs[ri] + gap;
@@ -291,10 +346,10 @@
             [p.w].concat(p.list).forEach(x => { if (!x) return; x.page = i; delete x.chk; delete x.gr; delete x.gc; });
         });
         const last = pages.length - 1;
-        others.forEach(x => { wipe(x); x.page = last; });
+        others.forEach(x => { wipe(x); x.page = Math.min(last, 2); });
         fixed.forEach(x => { if ((x.page || 0) > last) x.page = last; });
         h.items = [].concat.apply([], pages.map(p => (p.w ? [p.w] : []).concat(p.list))).concat(others, fixed);
-        h.pages = pages.length; h.hartFix = 1; h.hartLay = 2;
+        h.pages = pages.length; h.hartFix = 1; h.hartLay = 3;
         h.art = h.art || {}; for (let i = 0; i <= last; i++) h.art[i] = 1;      // 告诉「错落排版」这几页已经排好了，别再自动重排盖掉
     }
 
@@ -374,7 +429,7 @@
 
     // v113 新排版：以前套用过 / 默认就是白黑粉桌面的人，第一次打开自动换成新排版一次（旧样子会备份在 homeLayoutBeforeBento）
     function needBento() {
-        try { const h = getHome(); return h.hartLay !== 2 && h.items.some(x => x.t === 'w' && isArt(x.kind)); } catch (e) { return false; }
+        try { const h = getHome(); return h.hartLay !== 3 && h.items.some(x => x.t === 'w' && isArt(x.kind)); } catch (e) { return false; }
     }
     function whenVisible(fn, tries) {
         const g = $('desktopGrid'), dk = $('desktop');
@@ -387,5 +442,12 @@
     const fresh = fixShellPositions();
     const mig = !fresh && needBento();
     setTimeout(() => { try { renderHome(); } catch (e) { } if (fresh) setTimeout(settle, 200); }, 0);
-    if (mig) whenVisible(() => { try { const h = getHome(); if (h.hartLay === 2) return; store.setItem('homeLayoutBeforeBento', JSON.stringify(h)); } catch (e) { } settle(); }, 0);
+    if (mig) whenVisible(() => {
+        try {
+            const h = getHome(); if (h.hartLay === 3) return;
+            store.setItem('homeLayoutBeforeWall', JSON.stringify(h));                               // 旧桌面先备份一份，想找回照片堆叠可以从这里找
+            h.items = h.items.filter(x => !(x.t === 'w' && x.kind === 'stack')); saveHome(h);       // 第三页旧的拍立得堆叠换成新的挂夹拍立得墙
+        } catch (e) { }
+        settle();
+    }, 0);
 })();

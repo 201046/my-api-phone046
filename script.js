@@ -5365,7 +5365,7 @@ const HOME_APPS = [
     { id: 'theme', name: '主题', cls: 'theme-icon', face: '(灬╹ω╹灬)', go: () => openApp('theme') },
     { id: 'settings', name: '设置', cls: 'settings-icon', face: '(・ω・)ゞ', go: () => openApp('settings') }
 ];
-const HOME_WIDGETS = { us: '我们', weather: '天气', music: '一起听', cal: '月历', clock: '时钟', status: 'TA的状态', anni: '纪念日', pet: '小窝宠物', streak: '打卡', note: '便签', photo: '照片', stack: '照片堆叠', custom: '自定义组件', art_title: '花体标题', art_div: '颜文字分割线', art_post: '明信片卡', art_glass: '毛玻璃信息卡', fx_plan: '今日手账', fx_days: '倒数日卡' };
+const HOME_WIDGETS = { us: '我们', weather: '天气', music: '一起听', cal: '月历', clock: '时钟', status: 'TA的状态', anni: '纪念日', pet: '小窝宠物', streak: '打卡', note: '便签', photo: '照片', stack: '照片堆叠', custom: '自定义组件', art_title: '花体标题', art_div: '颜文字分割线', art_post: '明信片卡', art_glass: '毛玻璃信息卡', art_wall: '挂夹拍立得墙', fx_plan: '今日手账', fx_days: '倒数日卡' };
 // 软糯风格用的线条图标（原创，viewBox 24）
 const GLYPH = {
     tarot: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M7 7l10 10M17 7L7 17"/><path d="M12 7.5l2 4.5-2 4.5-2-4.5z"/>',
@@ -5404,11 +5404,11 @@ const HOME_GONE = ['flight', 'swap']; // 已并进「心动小游戏」/「TA的
 const homePageOfApp = (id) => HOME_PAGE0.indexOf(id) >= 0 ? 0 : 1;
 function homeDefault() {
     return {
-        v: 3, hidden: [], dock: ['chat', 'mcp', 'intimate', 'settings'], icons: {}, pages: 2, art: {},   // art：新桌面每页第一次显示时自动错落排一次
+        v: 3, hidden: [], dock: ['chat', 'mcp', 'intimate', 'settings'], icons: {}, pages: 3, art: {},   // art：新桌面每页第一次显示时自动错落排一次
        
         items: [{ t: 'w', id: 'w_aglass', kind: 'art_glass', size: 'wide', data: {}, page: 0 }]
             .concat(HOME_APPS.map(a => ({ t: 'a', id: a.id, page: homePageOfApp(a.id) })))
-            .concat([{ t: 'w', id: 'w_apost', kind: 'art_post', size: 'wide', data: {}, page: 1 }])
+            .concat([{ t: 'w', id: 'w_apost', kind: 'art_post', size: 'wide', data: {}, page: 1 }, { t: 'w', id: 'w_awall', kind: 'art_wall', size: 'wide', data: {}, page: 2 }])
     };
 }
 function getHome() {
