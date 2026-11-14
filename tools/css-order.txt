@@ -44,3 +44,5 @@ hart.css
 fxw.css
 deskplus.css
 lockart.css
+modelpick.css
+think.css

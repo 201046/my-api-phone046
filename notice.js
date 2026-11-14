@@ -46,6 +46,7 @@
                 (e.title ? '<h3 class="nt-title">' + esc(e.title) + '</h3>' : '') + sections(e) + (e.note ? '<div class="nt-note">' + esc(e.note) + '</div>' : '') + '</div>';
         });
         if (L.length) h += '<div class="nt-end nt-script" aria-hidden="true">with love, Rinrin</div>';
+        h += '<div style="text-align:center;font-size:11px;opacity:.45;margin:10px 0 18px">当前版本 ' + esc(window.XSJ_VER || '') + '</div>';
         b.innerHTML = h;
         if (L[0]) wr(SEEN, L[0].id);   // 进公告页 = 看过最新一条了
     }

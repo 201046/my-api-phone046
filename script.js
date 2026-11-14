@@ -954,6 +954,7 @@ async function askAI(userMessage, useHistory, charId, opts) {
     if (!response.ok) throw await apiFail(response);
     const data = await apiJson(response);
     const t = replyTextOf(data);
+    if (opts.thinkBox && window.XThink) { const th = XThink.reasoningOf(data.choices[0].message); if (th) opts.thinkBox.t = th; }   // v139：模型的思考过程
     if (!t && data && data.error) throw new Error('接口返回了错误：' + (typeof data.error === 'string' ? data.error : (data.error.message || JSON.stringify(data.error))).slice(0, 160));
     return t;
 }
@@ -1378,7 +1379,9 @@ async function askAIStreamOnce(userMessage, useHistory, charId, opts, onDelta) {
     const response = await fetchChat(messages, true, opts.signal);
     if (!response.ok) throw await apiFail(response);
     if (!response.body || !response.body.getReader) {
-        const d = await response.json(); const t = replyTextOf(d); if (t) onDelta(t); return t;
+        const d = await response.json(); const t = replyTextOf(d); if (t) onDelta(t);
+        try { if (opts.thinkBox && window.XThink) { const th = XThink.reasoningOf(d.choices[0].message); if (th) opts.thinkBox.t = th; } } catch (e) { }
+        return t;
     }
     const reader = response.body.getReader(), dec = new TextDecoder();
     let buf = '', raw = '', full = '', srvErr = '';
@@ -1397,6 +1400,7 @@ async function askAIStreamOnce(userMessage, useHistory, charId, opts, onDelta) {
                 const j = JSON.parse(payload);
                 if (j && j.error && !srvErr) srvErr = typeof j.error === 'string' ? j.error : (j.error.message || JSON.stringify(j.error));
                 const delta = contentText(j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content);
+                if (opts.thinkBox && window.XThink) { const rs = XThink.reasoningOf(j.choices && j.choices[0] && j.choices[0].delta); if (rs) { opts.thinkBox.t += rs; if (opts.onThink) opts.onThink(opts.thinkBox.t); } }   // v139：思考过程（流式）
                 if (delta) { full += delta; onDelta(delta); }
             } catch (e) {}
         }
@@ -1454,14 +1458,17 @@ async function chatReply(charId, prompt, opts) {
     };
     const controller = new AbortController();
     currentAbort = controller; setSendBusy(true);
-    const aiOpts = { chat: true, signal: controller.signal, image: opts.image || null, quote: opts.quote || null };
+    const thinkBox = { t: '' };   // v139：这次回复里模型的思考过程
+    const aiOpts = { chat: true, signal: controller.signal, image: opts.image || null, quote: opts.quote || null, thinkBox: thinkBox, onThink: (t) => { if (window.XThink && here()) XThink.live(bubbles[0], t); } };
     const bubbles = [];
     setTimeout(() => markUserRead(charId, false), 700);
     if (here()) bubbles.push(typingBubble());
     let full = '';
     const setText = (el, t) => { const b = el.querySelector('.bubble'); if (!b) return; el.classList.remove('typing-ph'); if (window.ChatX) t = ChatX.live(t); const st = stickerOf(t); if (st) { b.className = 'bubble ' + (st.face ? 'sticker-face' : 'sticker-img'); b.innerHTML = st.face ? escapeHtml(st.face) : '<img src="' + st.data + '" referrerpolicy="no-referrer">'; } else b.innerHTML = escapeHtml(t).replace(/\n/g, '<br>'); };
     let needRender = false;
-    const histMsg = (seg) => {
+    let thinkUsed = false;
+    const histMsg = (seg) => { const o = histMsg0(seg); if (!thinkUsed && o && window.XThink) { const th = XThink.final(thinkBox.t, full); if (th) { o.think = th; thinkUsed = true; } } return o; };   // 思考过程挂在这次回复的第一条消息上
+    const histMsg0 = (seg) => {
         const mn = window.XMoney && XMoney.parse(seg); // TA 主动发转账 / 红包（v4.0）
         if (mn) { needRender = true; return { role: 'assistant', content: mn.content, cmoney: mn.kind }; }
         const X = window.ChatX, qm = X ? X.splitQuote(seg, charId) : null, body = qm ? qm.text : seg, gm = X ? X.imgTag(body) : null;
@@ -1491,7 +1498,9 @@ async function chatReply(charId, prompt, opts) {
                 }
             }
         } catch (e) { }
-        const el = ensureBubble(i, seg); setText(el, seg); el.dataset.idx = idx; return el;
+        const el = ensureBubble(i, seg); setText(el, seg); el.dataset.idx = idx;
+        try { const mm = getHistory(charId)[idx]; if (mm && mm.think && window.XThink) XThink.decorate(el, mm.think, true); } catch (e) { }
+        return el;
     };
     const finish = (segs) => {
         segs.forEach((seg, i) => {
@@ -1536,7 +1545,7 @@ async function chatReply(charId, prompt, opts) {
     try {
         if (stream) {
             await askAIStream(prompt, true, charId, aiOpts, (d) => {
-                full += d;
+                full += d; if (window.XThink) XThink.liveEnd(bubbles[0]);
                 if (paced) return; // 要有节奏地显示：先攒着，等回复完整了再一条一条出来
                 if (window.XV37 && XV37.leakStart && XV37.leakStart(full)) return; // 开头像「思考过程」就先别画，等整段到齐再过滤（v4.2.5）
                 if (!here() || (bubbles[0] && !bubbles[0].isConnected)) return;
@@ -1626,6 +1635,7 @@ function renderHistMsg(m, avatarHtml, speaker) {
     if (m.quote && el && window.ChatX) ChatX.addQuote(el, m.quote);
     if (el && isUser && m.rej) { try { const bb = el.querySelector('.bubble'); if (bb) { el.classList.add('msg-rej'); const mk = document.createElement('span'); mk.className = 'rej-mark'; mk.textContent = '!'; mk.setAttribute('aria-label', '消息未送达'); bb.appendChild(mk); const rs = el.querySelector('.read-status'); if (rs) rs.style.display = 'none'; } } catch (e) { } }   // 被删 / 被拉黑后发的消息：气泡前面一个红色感叹号
     if (el && window.XTrans) XTrans.decorate(el, m);
+    if (el && m.think && !isUser && !m.off && window.XThink) XThink.decorate(el, m.think);
     if (el && m.thought && !isUser && !m.off && window.XThought) XThought.decorate(el, m.thought);   // 线下的消息不显示心声
     return el;
 }
@@ -1858,7 +1868,7 @@ try { if (store.getItem('bracketCheck') == null && /^(0|false)$/.test(String(sto
         show();
     } catch (e) { }
 })();
-[['chatStreamToggle', 'chatStream', true], ['chatSplitToggle', 'chatSplit', true], ['chatLiveToggle', 'liveOn', true], ['strictToggle', 'strictCheck', true], ['bracketToggle', 'bracketCheck', true]].forEach(a => {
+[['chatStreamToggle', 'chatStream', true], ['chatSplitToggle', 'chatSplit', true], ['chatThinkToggle', 'chatThink', false], ['chatThinkOpenToggle', 'chatThinkOpen', false], ['chatLiveToggle', 'liveOn', true], ['strictToggle', 'strictCheck', true], ['bracketToggle', 'bracketCheck', true]].forEach(a => {
     const el = document.getElementById(a[0]); if (!el) return;
     el.checked = getBool(a[1], a[2]);
     el.addEventListener('change', () => { try { store.setItem(a[1], String(el.checked)); } catch (e) {} });
@@ -3081,6 +3091,21 @@ function editCharacter(id) {
         if (ur.error) { say(ur.error, 'err'); return; }
         if (!kr.key) { say('请先填好 API Key，再获取模型列表。', 'err'); return; }
         if (kr.error) { say(kr.error, 'err'); return; }
+        if (window.XSJ_MODELS) {   // v138：新的分类选择面板（按用途 / 厂商分好类，不用一路往下滑）
+            say('正在向接口获取模型列表…', 'busy');
+            window.XSJ_MODELS.open({
+                purpose: 'chat', title: '选择聊天模型', url: ur.url || API_DEFAULT_URL, key: kr.key, current: cleanModel(modelEl.value),
+                onLoaded: (n) => say('获取到 ' + n + ' 个模型，上面按用途、下面按厂商分类，点一下想用的就行（会自动保存）。', 'ok'),
+                onError: (m) => say('获取模型列表失败：' + m + '\n也可以直接在上面手动填写模型名。', 'err'),
+                onPick: (id) => {
+                    modelEl.value = id;
+                    const res = applyForm();
+                    if (!res.ok) { say(res.msg, 'err'); return; }
+                    say('已选择并保存：' + id + '\n可以点「测试连接」确认能不能用。', 'ok');
+                }
+            });
+            return;
+        }
         const btn = $('fetchModelsBtn'); btn.disabled = true; const t0 = btn.textContent; btn.textContent = '获取中…';
         say('正在向接口获取模型列表…', 'busy');
         try {

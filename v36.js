@@ -85,6 +85,7 @@
                 if (!/<\/?(?:think|thinking|thought|reasoning)\b/i.test(txt)) return r;
                 const j = JSON.parse(txt), m = j && j.choices && j.choices[0] && j.choices[0].message;
                 if (!m || typeof m.content !== 'string') return r;
+                try { const inner = []; m.content.replace(/<(think|thinking|thought|reasoning)>([\s\S]*?)<\/\1>/gi, (a, b, c) => { if (c.trim()) inner.push(c.trim()); return a; }); if (inner.length && !m.reasoning_content) m.reasoning_content = inner.join('\n\n'); } catch (e) { }   // v139：思考过程留给「显示思考过程」
                 m.content = stripThink(m.content);
                 return new Response(JSON.stringify(j), { status: r.status, statusText: r.statusText, headers: { 'Content-Type': 'application/json' } });
             }).catch(() => r);

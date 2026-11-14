@@ -6574,3 +6574,37 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .lock-screen.la .char-widget { display: none !important; }
 .lock-screen.la .la-stars { margin-left: auto; margin-right: 6px; }
 
+/* ==== modelpick.css ==== */
+/* modelpick.css —— 拉取模型分类面板（v138） */
+.xmp-mask { position: absolute; inset: 0; z-index: 100000; background: rgba(0,0,0,.38); display: flex; align-items: flex-end; justify-content: center; }
+.xmp-sheet { width: 100%; max-height: 82%; display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 12px; background: var(--card-bg, #fff); color: var(--theme-dark, #222); border-radius: 22px 22px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.18); }
+.xmp-top { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+.xmp-x { border: 0; background: color-mix(in srgb, var(--theme-color, #e8a0b4) 14%, transparent); color: inherit; width: 28px; height: 28px; border-radius: 50%; font-size: 13px; cursor: pointer; }
+.xmp-q { margin: 0 !important; }
+.xmp-tabs, .xmp-vend { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 1px 0 3px; scrollbar-width: none; flex: none; }
+.xmp-tabs::-webkit-scrollbar, .xmp-vend::-webkit-scrollbar { display: none; }
+.xmp-chip { flex: none; border: .5px solid var(--border-color, rgba(0,0,0,.12)); background: transparent; color: inherit; border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.xmp-chip i { font-style: normal; opacity: .5; font-size: 11px; margin-left: 2px; }
+.xmp-chip.on { background: color-mix(in srgb, var(--theme-color, #e8a0b4) 26%, transparent); border-color: transparent; font-weight: 600; }
+.xmp-vend .xmp-chip { font-size: 12px; padding: 4px 9px; }
+.xmp-meta { font-size: 12px; color: var(--text-sub, #888); padding: 0 2px; }
+.xmp-list { flex: 1 1 auto; min-height: 120px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.xmp-sec { font-size: 12px; color: var(--text-sub, #888); padding: 8px 4px 3px; }
+.xmp-item { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px; border-radius: 10px; font-size: 14px; line-height: 1.35; cursor: pointer; }
+.xmp-item:active { background: color-mix(in srgb, var(--theme-color, #e8a0b4) 16%, transparent); }
+.xmp-item.on { background: color-mix(in srgb, var(--theme-color, #e8a0b4) 24%, transparent); font-weight: 600; }
+.xmp-name { word-break: break-all; }
+.xmp-pill { font-style: normal; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,.06); color: var(--text-sub, #777); white-space: nowrap; }
+.xmp-pill.vs { background: color-mix(in srgb, var(--theme-color, #e8a0b4) 22%, transparent); color: inherit; }
+.xmp-empty { padding: 26px 10px; text-align: center; font-size: 13px; color: var(--text-sub, #888); line-height: 1.6; }
+.xmp-foot { font-size: 11px; color: var(--text-sub, #999); line-height: 1.5; }
+.xmp-attach { margin: 6px 0; }
+.xmp-attach .xmp-pull { font-size: 13px; padding: 8px 10px; }
+
+/* ==== think.css ==== */
+/* think.css —— 聊天里的「思考过程」（v139） */
+.xtk-bar { display: block; margin: 0 0 4px; }
+.xtk-btn { border: .5px solid var(--border-color, rgba(0,0,0,.12)); background: color-mix(in srgb, var(--theme-color, #e8a0b4) 12%, transparent); color: var(--text-sub, #777); border-radius: 999px; padding: 2px 10px; font-size: 11.5px; line-height: 1.6; cursor: pointer; }
+.xtk-btn.on { background: color-mix(in srgb, var(--theme-color, #e8a0b4) 26%, transparent); color: var(--theme-dark, #333); }
+.xtk-card { margin: 0 0 6px; padding: 8px 11px; max-height: 240px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-left: 2.5px solid color-mix(in srgb, var(--theme-color, #e8a0b4) 55%, transparent); background: color-mix(in srgb, var(--theme-color, #e8a0b4) 8%, transparent); border-radius: 0 10px 10px 0; color: var(--text-sub, #777); font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+

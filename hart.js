@@ -140,7 +140,8 @@
             return root('ad sz-' + sz + ' co-' + (['sub', 'pink', 'ink'].indexOf(d.color) >= 0 ? d.color : 'sub'), '<div class="ad-t">' + f(d.text) + '</div>');
         }
         const tone = ['light', 'ink', 'pink'].indexOf(d.tone) >= 0 ? d.tone : 'light';
-        const av = (img, fallback, slot, cls) => '<span class="' + cls + '" data-slot="' + slot + '"' + (img ? ' style="' + bgOf(img) + '"' : '') + '>' + (img ? '' : fallback) + '</span>';
+        const star0 = () => { try { return DEFAV(); } catch (e) { return ''; } };
+        const av = (img, fallback, slot, cls) => { const has = img && img !== 'none'; return '<span class="' + cls + '" data-slot="' + slot + '"' + (has ? ' style="' + bgOf(img) + '"' : '') + '>' + (has ? '' : img === 'none' ? star0() : fallback) + '</span>'; };
         if (k === 'art_post') {
             const me = (() => { try { return myAvatarInner(); } catch (e) { return ''; } })();
             const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
@@ -229,7 +230,7 @@
             if (fd[3]) { const L = fd[3] === 'face' ? FACES : DIVS; o += '<div class="hart-chips">' + L.map((x, i) => '<button type="button" data-chip="' + i + '" data-set="' + (fd[3] === 'face' ? 'face' : 'div') + '" data-for="' + k + '">' + esc(x) + '</button>').join('') + '</div>'; }
         } else if (type === 'area') o += '<textarea data-k="' + k + '" rows="3">' + esc(v) + '</textarea>';
         else if (type === 'pick') o += '<div class="hart-pick" data-k="' + k + '">' + fd[3].map(p => '<button type="button" data-pk="' + p[0] + '" class="' + (String(v) === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>';
-        else if (type === 'img') o += '<div class="hart-img" data-k="' + k + '"><span class="hi-pv"' + (v ? ' style="' + bgOf(v) + '"' : '') + '></span><button type="button" data-a="pick" data-k="' + k + '">换图</button><button type="button" data-a="clear" data-k="' + k + '">清除</button></div>';
+        else if (type === 'img') o += '<div class="hart-img" data-k="' + k + '"><span class="hi-pv"' + (v && v !== 'none' ? ' style="' + bgOf(v) + '"' : '') + '></span><button type="button" data-a="pick" data-k="' + k + '">换图</button><button type="button" data-a="clear" data-k="' + k + '">清除</button>' + (/^av/.test(k) ? '<button type="button" data-a="none" data-k="' + k + '">不用头像</button>' : '') + '</div>';
         return o;
     }
     function edit(id) {
@@ -239,7 +240,7 @@
             '<p class="dd-tip hart-tip">文字想改就改，留空就不显示。可以写 {date}（11.11）{weekday}（Wed）{time} {name} {days}，会自动换成真的日期、时间和天数。</p>' +
             '<div class="hart-form">' + SCHEMA[it.kind].map(fd => fieldHtml(fd, cur)).join('') + '</div>' +
             '<div class="dd-btns"><button data-a="reset">恢复默认</button><button data-a="cancel">取消</button><button data-a="ok" class="pri">保存</button></div>');
-        const refreshPv = (k) => { const pv = m.querySelector('.hart-img[data-k="' + k + '"] .hi-pv'); if (pv) pv.setAttribute('style', cur[k] ? bgOf(cur[k]) : ''); };
+        const refreshPv = (k) => { const pv = m.querySelector('.hart-img[data-k="' + k + '"] .hi-pv'); if (pv) pv.setAttribute('style', cur[k] && cur[k] !== 'none' ? bgOf(cur[k]) : ''); };
         const done = () => { m.remove(); try { renderHome(); } catch (e) { } try { const ed = $('homeEditApp'); if (ed && !ed.classList.contains('hidden')) renderHomeEdit(); } catch (e) { } };
         m.addEventListener('click', async (e) => {
             const b = e.target.closest('button'); if (!b) return;
@@ -248,6 +249,7 @@
             const a = b.dataset.a, k = b.dataset.k;
             if (a === 'pick') { homePickImage((data) => { cur[k] = data; refreshPv(k); }, k[0] === 'p' ? 640 : 360); }
             else if (a === 'clear') { cur[k] = ''; refreshPv(k); }
+            else if (a === 'none') { cur[k] = 'none'; refreshPv(k); }
             else if (a === 'cancel') m.remove();
             else if (a === 'reset') {
                 if (!(await uiConfirm('这一块恢复成默认的文字和样子吗？（图片也会清掉）'))) return;
@@ -278,7 +280,7 @@
        底板（.hart-plate）是画上去的，不占位置、不挡点击；把某个图标拖走，底板会自己消失。
        手机屏幕矮、放不下时，会自动把最后一行挪到下一页。 */
     const mk = (id, kind) => ({ t: 'w', id: id, kind: kind, size: 'wide', data: {}, page: 0 });
-    const GAP_MIN = 28, GAP_MAX = 44, ROWG = 10, TOP = 10;
+    const GAP_MIN = 14, GAP_MAX = 40, ROWG = 10, TOP = 10;
     const PLATE = { x: 10, top: 9, bottom: 6 };            // 底板比图标多出来的边（要和 plates() 里一致）
     function probeH(kind, data, cw) {   // 在屏幕外量一下组件真实高度（跟字多字少有关）
         const fb = kind === 'art_post' ? 272 : kind === 'art_glass' ? 246 : kind === 'art_wall' ? 285 : 60, d = $('desktop'); if (!d) return fb;
@@ -311,8 +313,8 @@
         const need = (rr, wH) => rr.reduce((t, k) => t + rowH(k, wH), 0) + GAP_MIN * (rr.length - 1) + TOP;
         const fit = (pat, wH) => { const r = pat.slice(); while (r.length > 1 && need(r, wH) > H) r.pop(); return r; };
         const q = icons.slice(), pages = [];
-        const build = (w, wH, pat) => {
-            const rows = fit(pat, wH), out = [], pi = pages.length;
+        const build = (w, wH, pat, nofit) => {
+            const rows = nofit ? pat : fit(pat, wH), out = [], pi = pages.length;
             rows.forEach((kind, ri) => {
                 if (kind === 'W') { out.push({ kind: 'W' }); return; }
                 const take = q.splice(0, kind === 'Q' ? 8 : 4); if (!take.length) return;
@@ -322,12 +324,30 @@
         };
         // v130：固定三页（毛玻璃卡 / 明信片 / 挂夹拍立得墙），图标平均分到三页，每页 7~8 个，不会一页很满一页很空
         const total = q.length, cnt = [0, 1, 2].map(i => Math.floor(total / 3) + (i < total % 3 ? 1 : 0));
+        // v137：先算每页最多放得下几个（屏幕矮的手机放得少），放不下的挪到还有空的页，不再多出一页只放两三个
+        const WSTEP = Ih + PLATE.top + PLATE.bottom + 6, hs3 = [gH, pH, wH];
+        const capOf = (i) => {
+            if (i === 2) return 4 * Math.max(1, Math.floor((H - (4 + hs3[2] + 12) + 6) / WSTEP));
+            let rr = ['W'], c = 0;
+            if (i % 2 === 0 && need(['W', 'Q'], hs3[i]) <= H) { rr = ['W', 'Q']; c = 8; }
+            while (need(rr.concat('S'), hs3[i]) <= H && c < 16) { rr.push('S'); c += 4; }
+            return c;
+        }, cap = [0, 1, 2].map(capOf);
+        for (let pass = 0; pass < 40; pass++) {
+            let moved = false;
+            for (let i = 0; i < 3; i++) {
+                if (cnt[i] <= cap[i]) continue;
+                const js = [0, 1, 2].filter(x => x !== i && cnt[x] < cap[x]).sort((a, b) => cnt[a] - cnt[b]);
+                if (js.length) { cnt[i]--; cnt[js[0]]++; moved = true; }
+            }
+            if (!moved) break;
+        }
         const rowsFor = (i, c) => {
             if (c <= 0) return ['W'];
-            if (i % 2 === 0 && c >= 8) return ['W', 'Q'].concat(Array(Math.ceil((c - 8) / 4)).fill('S'));   // 第 1 页：左右两块 2×2
+            if (i % 2 === 0 && c >= 8 && need(['W', 'Q'], hs3[i]) <= H) return ['W', 'Q'].concat(Array(Math.ceil((c - 8) / 4)).fill('S'));   // 第 1 页：左右两块 2×2
             return ['W'].concat(Array(Math.ceil(c / 4)).fill('S'));                                          // 其余页：一整条一整条横着排
         };
-        [[glass, gH], [post, pH], [wall, wH]].forEach((sp, i) => build(sp[0], sp[1], rowsFor(i, cnt[i])));
+        [[glass, gH], [post, pH], [wall, wH]].forEach((sp, i) => build(sp[0], sp[1], rowsFor(i, cnt[i]), i === 2));
         while (q.length) build(null, 0, ['Q', 'S', 'Q']);                                                    // 屏幕太矮放不下时，多出来的才会去第 4 页
         h.items.forEach(x => { delete x.pg; });
         pages.forEach((p, i) => {
@@ -372,7 +392,8 @@
         const isI = (x) => (x.t === 'a' || x.t === 'f') && dock.indexOf(x.id) < 0 && hid.indexOf(x.id) < 0;
         const np = Math.max(h.pages || 1, pg + 1), cnt = (p) => h.items.filter(x => isI(x) && (x.page || 0) === p).length;
         const tot = h.items.filter(isI).length, base = Math.floor(tot / np);
-        for (let n = 0; n < 12 && cnt(pg) < base; n++) {
+        const wcap = 4 * Math.max(1, Math.floor((H - (WTOP + probeH('art_wall', wall.data, cw) + 12) + 6) / STEP));
+        for (let n = 0; n < 12 && cnt(pg) < base && cnt(pg) < wcap; n++) {
             let best = -1, bc = 0; for (let p = 0; p < np; p++) { if (p !== pg && cnt(p) > bc) { bc = cnt(p); best = p; } }
             if (best < 0 || bc <= cnt(pg) + 1) break;
             const mv = h.items.filter(x => isI(x) && (x.page || 0) === best).pop(); if (!mv) break;
