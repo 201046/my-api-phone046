@@ -144,6 +144,7 @@
 
     // 第一次更新到这个版本：自动给第 3 页排一次（只排一次；之后你怎么拖都不会被改回去）
     function autoOnce(tries) {
+        return;   // v133：第三页不再放手账卡 / 倒数日卡，不再自动排版
         try {
             const h = getHome(); if (h.fxAuto2 || h.pages < 3) return;
             const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden') || !g.clientWidth || !g.querySelector('.app-icon')) { if ((tries || 0) < 40) setTimeout(() => autoOnce((tries || 0) + 1), 400); return; }

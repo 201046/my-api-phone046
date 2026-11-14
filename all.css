@@ -6328,21 +6328,24 @@ html[data-theme="mpb"] .lock-widget { background: rgba(255, 255, 255, .62); bord
 .aw.t-light { background: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(246, 244, 247, .86)); }
 .aw.t-ink { background: linear-gradient(180deg, #202025, #151518); border-color: rgba(255, 255, 255, .08); }
 .aw.t-pink { background: linear-gradient(180deg, #ffeef3, #ffdde8); }
-.aw-stage { position: relative; height: 66cqw; container-type: inline-size; }
-@supports not (width: 1cqw) { .aw-stage { height: 231px; } }
-.aw-h { position: absolute; top: 0; }
-.aw-str { position: relative; z-index: 0; display: block; width: 1px; height: var(--len, 20cqw); margin: 0 auto; background: var(--k-line); opacity: .95; }
-.aw-piv { position: relative; z-index: 2; transform-origin: 50% 0; transform: rotate(var(--rot, 0deg)); margin-top: -1px; }
-.aw-h:not(:has(.aw-str)) .aw-piv { margin-top: var(--len, 20cqw); }
+.aw-stage { position: relative; height: 69cqw; container-type: inline-size; }
+@supports not (width: 1cqw) { .aw-stage { height: 241px; } }
+.aw-h { position: absolute; }
+.aw-lines { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.aw-lines path { fill: none; stroke: var(--k-ink); stroke-opacity: .5; stroke-width: .32; stroke-linecap: round; }
+.aw-lines circle { fill: var(--k-ink); fill-opacity: .6; }
+.aw.t-ink .aw-lines path { stroke: #fff; stroke-opacity: .42; } .aw.t-ink .aw-lines circle { fill: #fff; fill-opacity: .5; }
+.aw.t-pink .aw-lines path { stroke: #8b4660; stroke-opacity: .55; } .aw.t-pink .aw-lines circle { fill: #8b4660; fill-opacity: .6; }
+.aw-piv { position: relative; z-index: 2; transform-origin: 50% 0; transform: rotate(var(--rot, 0deg)); }
 .aw-clip { position: absolute; z-index: 3; left: 50%; top: -2.6cqw; width: 6.4cqw; height: 5cqw; margin-left: -3.2cqw; border-radius: 1cqw 1cqw .6cqw .6cqw;
     background: linear-gradient(180deg, #8d8d96, #4a4a52); box-shadow: 0 .6cqw 1.2cqw -.4cqw rgba(0, 0, 0, .45), inset 0 .4cqw 0 rgba(255, 255, 255, .35); }
 .aw-clip::before { content: ""; position: absolute; left: 50%; top: -2.4cqw; width: 4cqw; height: 3cqw; margin-left: -2cqw; border: .55cqw solid #6d6d76; border-bottom: 0; border-radius: 2cqw 2cqw 0 0; }
-.aw-fr { position: relative; padding: 2.4cqw 2.4cqw 0; border-radius: .8cqw; background: #fbfbfc; color: #18181b;
+.aw-fr { position: relative; padding: 2.2cqw 2.2cqw 0; border-radius: .8cqw; background: #fbfbfc; color: #18181b;
     box-shadow: 0 1.6cqw 3.2cqw -1.4cqw rgba(0, 0, 0, .5), 0 0 0 .25cqw rgba(0, 0, 0, .06); }
 .aw-ph { display: block; width: 100%; aspect-ratio: 1 / 1; border-radius: .4cqw; background: #e9e5e8 center/cover no-repeat; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .aw-ph.e { background: linear-gradient(150deg, #f2eef1, #e4dde2); }
 .aw-sp { width: 38%; fill: rgba(255, 255, 255, .95); stroke: none; filter: drop-shadow(0 .3cqw .6cqw rgba(0, 0, 0, .12)); }
-.aw-cap { display: block; height: 6.8cqw; line-height: 6.8cqw; text-align: center; font-weight: 400; font-size: 4.8cqw; color: #4b3a42; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.aw-cap { display: block; height: 6cqw; line-height: 6cqw; text-align: center; font-weight: 400; font-size: 4.4cqw; color: #4b3a42; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 /* 相纸颜色：自动 = 白底配白纸 / 黑底配黑纸 / 粉底配白纸 */
 .aw.fr-black .aw-fr, .aw.t-ink.fr-auto .aw-fr { background: #0b0b0d; color: #fff; box-shadow: 0 1.6cqw 3.2cqw -1.4cqw rgba(0, 0, 0, .8), 0 0 0 .3cqw rgba(255, 255, 255, .12); }
 .aw.fr-black .aw-ph, .aw.t-ink.fr-auto .aw-ph { background-color: #1a1a1e; }
@@ -6358,9 +6361,9 @@ html[data-theme="mpb"] .lock-widget { background: rgba(255, 255, 255, .62); bord
 .aw-star { position: absolute; z-index: 1; display: block; aspect-ratio: 1; pointer-events: none; }
 .aw-star .aw-sp { width: 100%; fill: var(--k-ink); opacity: .7; filter: none; }
 .aw.t-pink .aw-star .aw-sp { fill: #f08aa8; }
-.aw-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 18px; margin-top: -2px; position: relative; z-index: 2; }
+.aw-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 18px; margin-top: -4px; position: relative; z-index: 2; }
 .aw-ft { min-width: 0; }
-.aw-title { font-size: 28px; line-height: 1.05; color: var(--k-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-title { font-size: 24px; line-height: 1.05; color: var(--k-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aw-sub { margin-top: 3px; font-size: 10.5px; letter-spacing: .16em; color: var(--k-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aw-face { flex: none; font-size: 12px; color: var(--k-sub); white-space: nowrap; padding-bottom: 2px; }
 

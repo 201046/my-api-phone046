@@ -160,24 +160,26 @@
         if (k === 'art_wall') {
             const TL = { neat: .35, nat: 1, wild: 1.7 }, tm = TL[d.tilt] != null ? TL[d.tilt] : 1;
             const fr = ['white', 'black', 'pink'].indexOf(d.frame) >= 0 ? d.frame : 'auto';
-            // 五张相纸：left / width 是占整块宽度的百分比；len 是挂绳长度（cqw）；rot 是歪的角度
-            const HG = [
-                { l: 4, w: 25, len: 15, rot: -2.2 }, { l: 37, w: 24, len: 2, rot: 13 }, { l: 33, w: 25, len: 36, rot: -4.5 },
-                { l: 69, w: 25, len: 2, rot: 2.4 }, { l: 66, w: 25, len: 37, rot: -1.8 }
-            ];
+            // v133：两根细线横着拉过去，相纸用夹子夹在线上（上面一排 3 张、下面一排 2 张错开夹在缝里，更紧凑）。
+            // 坐标全是「占整块宽度」的 cqw：PW 相纸宽；y 是线的高度；xs 是每张相纸的左边；线是下垂的弧，夹子夹在弧线上
+            const PW = 25.5, SAG = 2.6, SH = 69, XA = 2, XB = 98;
+            const ROWS = [{ y: 2.2, xs: [4.5, 37, 69.5] }, { y: 32, xs: [20.75, 53.25] }];
+            const HG = [{ r: 0, i: 0, rot: -2.4 }, { r: 0, i: 1, rot: 1.6 }, { r: 0, i: 2, rot: 2.6 }, { r: 1, i: 0, rot: 2 }, { r: 1, i: 1, rot: -2.2 }];
             const sp = '<svg class="aw-sp" viewBox="0 0 40 40"><path d="M20 3c1.4 9 3.7 15.6 17 17-13.3 1.4-15.6 8-17 17-1.4-9-3.7-15.6-17-17C16.3 18.6 18.6 12 20 3z"/></svg>';
+            const lines = d.str === 'off' ? '' : '<svg class="aw-lines" viewBox="0 0 100 ' + SH + '" preserveAspectRatio="none">' +
+                ROWS.map(r => '<path d="M' + XA + ' ' + r.y + ' Q' + (XA + XB) / 2 + ' ' + (r.y + 2 * SAG) + ' ' + XB + ' ' + r.y + '"/><circle cx="' + XA + '" cy="' + r.y + '" r=".95"/><circle cx="' + XB + '" cy="' + r.y + '" r=".95"/>').join('') + '</svg>';
             const hang = HG.map((g, i) => {
-                const n = i + 1, ph = d['p' + n], cp = f(d['c' + n]);
-                return '<div class="aw-h h' + n + '" style="left:' + g.l + '%;width:' + g.w + '%;--len:' + g.len + 'cqw;--rot:' + (g.rot * tm).toFixed(1) + 'deg">' +
-                    (d.str === 'off' ? '' : '<i class="aw-str"></i>') +
+                const n = i + 1, ph = d['p' + n], cp = f(d['c' + n]), row = ROWS[g.r], x = row.xs[g.i];
+                const t = (x + PW / 2 - XA) / (XB - XA), top = row.y + 4 * SAG * t * (1 - t) + 3.6;      // 夹子正好夹在线上
+                return '<div class="aw-h h' + n + '" style="left:' + x + '%;top:' + top.toFixed(2) + 'cqw;width:' + PW + '%;z-index:' + (2 + g.r) + ';--rot:' + (g.rot * tm).toFixed(1) + 'deg">' +
                     '<div class="aw-piv"><i class="aw-clip"></i><div class="aw-fr">' +
                     '<span class="aw-ph' + (ph ? '' : ' e') + '" data-slot="p' + n + '"' + (ph ? ' style="' + bgOf(ph) + '"' : '') + '>' + (ph ? '' : sp) + '</span>' +
                     '<b class="aw-cap ff-script">' + cp + '</b></div></div></div>';
             }).join('');
-            const star = (x, y, s, o) => '<i class="aw-star" style="left:' + x + '%;top:' + y + '%;width:' + s + 'cqw;opacity:' + o + '">' + sp + '</i>';
-            const deco = d.deco === 'off' ? '' : star(14, 5, 5.5, .9) + star(87, 60, 4, .7) + star(55, 70, 3, .55) + star(6, 62, 3.4, .6);
+            const star = (x, y, s, o) => '<i class="aw-star" style="left:' + x + '%;top:' + y + 'cqw;width:' + s + 'cqw;opacity:' + o + '">' + sp + '</i>';
+            const deco = d.deco === 'off' ? '' : star(7, 53, 5, .9) + star(90, 56, 3.8, .7) + star(50, 62, 3.2, .55) + star(13, 64, 3, .6);
             return root('aw-w', '<div class="art-c t-' + tone + ' aw bg-' + (d.bg === 'card' ? 'card' : 'none') + ' fr-' + fr + '">' +
-                '<div class="aw-stage">' + deco + hang + '</div>' +
+                '<div class="aw-stage">' + lines + deco + hang + '</div>' +
                 ((d.title || d.sub || d.face) ? '<div class="aw-foot"><div class="aw-ft">' + (d.title ? '<div class="aw-title ff-script">' + f(d.title) + '</div>' : '') +
                 (d.sub ? '<div class="aw-sub">' + f(d.sub) + '</div>' : '') + '</div>' + (d.face ? '<span class="aw-face">' + f(d.face) + '</span>' : '') + '</div>' : '') +
                 '</div>');
@@ -351,6 +353,46 @@
         h.items = [].concat.apply([], pages.map(p => (p.w ? [p.w] : []).concat(p.list))).concat(others, fixed);
         h.pages = pages.length; h.hartFix = 1; h.hartLay = 3;
         h.art = h.art || {}; for (let i = 0; i <= last; i++) h.art[i] = 1;      // 告诉「错落排版」这几页已经排好了，别再自动重排盖掉
+        arrangeWall(h);                                                          // 拍立得墙那一页：墙在最上面，图标紧挨着往下排
+    }
+
+    /* v133：拍立得墙那一页（第 3 页）只放：顶部挂绳拍立得 + 下面一行 4 个图标往下排。
+       不放手账卡 / 倒数日卡（旧的会被拿掉）；这一页放不下的图标会去后面新的一页。别的页不动。 */
+    function arrangeWall(h) {
+        const g = $('desktopGrid'), cs = g ? getComputedStyle(g) : null, num = (v) => parseFloat(v) || 0;
+        const cw = g && g.clientWidth ? g.clientWidth - num(cs.paddingLeft) - num(cs.paddingRight) : 0;
+        if (!(cw > 100)) return false;
+        const wall = h.items.find(x => x.t === 'w' && x.kind === 'art_wall'); if (!wall) return false;
+        const H = (g.clientHeight ? g.clientHeight - num(cs.paddingTop) - num(cs.paddingBottom) : 634) - 10;
+        const ai = g.querySelector('.app-icon'), Ih = ai && ai.offsetHeight > 40 ? ai.offsetHeight : 81, Iw = ai && ai.offsetWidth > 40 ? ai.offsetWidth : Math.floor((cw - 24) / 4);
+        const pg = wall.page || 0, dock = h.dock || [], hid = h.hidden || [], STEP = Ih + PLATE.top + PLATE.bottom + 6, WTOP = 4;
+        h.items = h.items.filter(x => !(x.t === 'w' && /^fx_/.test(x.kind)));      // 手账卡 / 倒数日卡：拿掉
+        const icons = h.items.filter(x => (x.t === 'a' || x.t === 'f') && (x.page || 0) === pg && dock.indexOf(x.id) < 0 && hid.indexOf(x.id) < 0);
+        // 这一页的图标比别的页少：从最多的那一页，把最后几个挪过来，让每页数量差不多（密一点）
+        const isI = (x) => (x.t === 'a' || x.t === 'f') && dock.indexOf(x.id) < 0 && hid.indexOf(x.id) < 0;
+        const np = Math.max(h.pages || 1, pg + 1), cnt = (p) => h.items.filter(x => isI(x) && (x.page || 0) === p).length;
+        const tot = h.items.filter(isI).length, base = Math.floor(tot / np);
+        for (let n = 0; n < 12 && cnt(pg) < base; n++) {
+            let best = -1, bc = 0; for (let p = 0; p < np; p++) { if (p !== pg && cnt(p) > bc) { bc = cnt(p); best = p; } }
+            if (best < 0 || bc <= cnt(pg) + 1) break;
+            const mv = h.items.filter(x => isI(x) && (x.page || 0) === best).pop(); if (!mv) break;
+            mv.page = pg; icons.push(mv);
+        }
+        const wH = probeH('art_wall', wall.data, cw);
+        ['gr', 'gc', 'chk', 'pg', 'sw', 'sh'].forEach(k => { delete wall[k]; }); wall.fx = 0; wall.fy = WTOP;
+        const y0 = WTOP + wH + 12, fit1 = Math.max(1, Math.floor((H - y0 + 6) / STEP)), fitN = Math.max(1, Math.floor((H - TOP + 6) / STEP));
+        const putRow = (list, p, y, tag) => list.forEach((it, k) => {
+            const x = k * (cw - Iw) / 3;      // 一行最多 4 个，不满的靠左，和上面的格子对齐
+            ['gr', 'gc', 'chk', 'sw', 'sh'].forEach(c => { delete it[c]; });
+            it.page = p; it.fx = +(x / cw).toFixed(4); it.fy = Math.round(y); it.pg = tag;
+        });
+        let q = icons.slice(), p = pg, ri = 0, y = y0, cap = fit1;
+        while (q.length) {
+            if (ri >= cap) { p = (p === pg ? Math.max(h.pages || 0, pg + 1) : p + 1); ri = 0; y = TOP; cap = fitN; h.art = h.art || {}; h.art[p] = 1; h.pages = Math.max(h.pages || 0, p + 1); }
+            putRow(q.splice(0, 4), p, y, 'w' + p + '_' + ri); ri++; y += STEP;
+        }
+        h.art = h.art || {}; h.art[pg] = 1; h.fxAuto2 = 1; h.hartLay = 4;
+        return true;
     }
 
     /* ---------- 底板：同一小组的图标后面垫一块圆角毛玻璃 ---------- */
@@ -429,7 +471,7 @@
 
     // v113 新排版：以前套用过 / 默认就是白黑粉桌面的人，第一次打开自动换成新排版一次（旧样子会备份在 homeLayoutBeforeBento）
     function needBento() {
-        try { const h = getHome(); return h.hartLay !== 3 && h.items.some(x => x.t === 'w' && isArt(x.kind)); } catch (e) { return false; }
+        try { const h = getHome(); return !(h.hartLay >= 3) && h.items.some(x => x.t === 'w' && isArt(x.kind)); } catch (e) { return false; }
     }
     function whenVisible(fn, tries) {
         const g = $('desktopGrid'), dk = $('desktop');
@@ -437,17 +479,26 @@
         if (tries > 150) return; setTimeout(() => whenVisible(fn, (tries || 0) + 1), 700);
     }
 
-    window.HART = { arrange: arrange, settle: settle, html: html, click: click, edit: edit, add: add, applyPreset: applyPreset, undo: undo, DIVS: DIVS, FACES: FACES, plates: plates };
+    window.HART = { arrange: arrange, arrangeWall: arrangeWall, settle: settle, html: html, click: click, edit: edit, add: add, applyPreset: applyPreset, undo: undo, DIVS: DIVS, FACES: FACES, plates: plates };
     // 默认桌面里的新组件在这个文件加载之前画的是空壳，加载完补画一次
     const fresh = fixShellPositions();
     const mig = !fresh && needBento();
     setTimeout(() => { try { renderHome(); } catch (e) { } if (fresh) setTimeout(settle, 200); }, 0);
     if (mig) whenVisible(() => {
         try {
-            const h = getHome(); if (h.hartLay === 3) return;
+            const h = getHome(); if (h.hartLay >= 3) return;
             store.setItem('homeLayoutBeforeWall', JSON.stringify(h));                               // 旧桌面先备份一份，想找回照片堆叠可以从这里找
             h.items = h.items.filter(x => !(x.t === 'w' && x.kind === 'stack')); saveHome(h);       // 第三页旧的拍立得堆叠换成新的挂夹拍立得墙
         } catch (e) { }
         settle();
+    }, 0);
+    // v133：已经是 v130~v132 排版的桌面（hartLay 3）：第一次打开，把第 3 页重排成「顶部拍立得 + 下面图标」，旧样子备份在 homeLayoutBeforeP3
+    if (!fresh && !mig) whenVisible(() => {
+        try {
+            const h = getHome(); if (h.hartLay !== 3 || !h.items.some(x => x.t === 'w' && x.kind === 'art_wall')) return;
+            store.setItem('homeLayoutBeforeP3', JSON.stringify(h));
+            if (arrangeWall(h)) saveHome(h);
+            renderHome(); try { renderHomeEdit(); } catch (e) { }
+        } catch (e) { console.warn('hart wall page', e); }
     }, 0);
 })();
