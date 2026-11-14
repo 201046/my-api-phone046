@@ -137,7 +137,22 @@
         try { localStorage.setItem('xsj_font', JSON.stringify({ family: f.family, css: f.css || '', scope: c.scope, sys: SYS })); } catch (e) { }
         const okf = await loadFont(f); if (okf && f.__okcss) { try { localStorage.setItem('xsj_font', JSON.stringify({ family: f.family, css: f.__okcss, scope: c.scope, sys: SYS })); } catch (e) { } } setTimeout(() => { try { localStorage.removeItem('xsj_fontpend'); } catch (e) { } }, 3000); return okf;
     }
-    window.XFonts = { apply: apply, list: () => ALL.concat(customs()), sources: sources };
+    // v140：名片小组件也能选字体：开放「找字体 / 加载字体 / 分组列表 / 导入字体文件」给 hart.js 用
+    async function importFile(file, nm) {
+        if (!file) return null;
+        if (file.size > 30 * 1024 * 1024) { uiAlert('这个字体文件太大了（超过 30MB），换个小一点的或先裁剪'); return null; }
+        if (nm == null) nm = await uiPrompt('给这个字体起个名字', file.name.replace(/\.[^.]+$/, '').slice(0, 20));
+        if (!nm) return null;
+        try {
+            const buf = await file.arrayBuffer(), id = 'cf' + Date.now().toString(36), family = 'XSJ-' + id;
+            const face = new FontFace(family, buf.slice(0)); await face.load(); document.fonts.add(face);
+            await dbPut(id, { buf: buf, name: nm });
+            const f = { id: id, name: String(nm).trim().slice(0, 20), family: family, type: 'file', note: file.name };
+            const a = customs(); a.push(f); saveCustoms(a); try { rebuild(); } catch (e) { }
+            return f;
+        } catch (err) { uiAlert('导入失败：这个文件可能不是有效的字体（支持 ttf / otf / woff / woff2）'); return null; }
+    }
+    window.XFonts = { apply: apply, list: () => ALL.concat(customs()), sources: sources, find: findFont, load: loadFont, groups: GROUPS, customs: customs, importFile: importFile };
 
     // ---------- 面板 ----------
     const SAMPLE = '你好呀，今天也要开心～ ご機嫌いかが？ 안녕하세요 Hello 0123';

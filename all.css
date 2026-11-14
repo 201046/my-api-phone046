@@ -6315,6 +6315,29 @@ html[data-theme~="dark"] #desktopGrid .hart-plate, html[data-theme~="monodark"] 
 .hart-img button { border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main, var(--theme-dark)); border-radius: 999px; padding: 8px 16px; font-size: 13px; cursor: pointer; }
 #hartBar { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* =================== v140：名片卡 背景图 / 字体 / 头像「不显示」 =================== */
+.av-off { display: none !important; }
+.ap-av.av-off + .ap-av { margin-left: 0; }
+.ap-card.noav { margin-top: 8px; padding-top: 18px; }
+.ap-card.noav .ap-avs { display: none; }
+.art-c[data-cf] .ap-sig em { font-family: inherit; }
+/* 桌面「花体字」和全局字体都带 !important，要选择器更具体才压得住它们 */
+#desktop .hw .art-c.art-c.art-c[data-cf],
+#desktop .hw .art-c.art-c.art-c[data-cf] *:not(svg):not(svg *):not(.hm-x):not(.hm-sz),
+#desktop.dk-script .hw .art-c.art-c.art-c[data-cf] *:not(svg):not(svg *):not(.hm-x):not(.hm-sz) { font-family: var(--card-font) !important; }
+.hart-sep { margin: 20px 0 2px; padding-top: 12px; border-top: 1px dashed var(--border-color); font-size: 13px; font-weight: 700; color: var(--text-main, var(--theme-dark)); }
+.hart-img { flex-wrap: wrap; }
+.hart-img .hi-st { flex-basis: 100%; font-style: normal; font-size: 11px; color: var(--text-sub); margin-top: -2px; }
+.hart-clr { display: flex; align-items: center; gap: 10px; }
+.hart-clr input[type="color"] { width: 46px; height: 36px; padding: 0; border: 1px solid var(--border-color); border-radius: 10px; background: none; cursor: pointer; }
+.hart-clr .hc-st { flex: 1; font-size: 12px; color: var(--text-sub); }
+.hart-clr button { border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main, var(--theme-dark)); border-radius: 999px; padding: 8px 14px; font-size: 12px; cursor: pointer; }
+.hart-rng { display: flex; align-items: center; gap: 10px; }
+.hart-rng input[type="range"] { flex: 1; min-width: 0; }
+.hart-rng b { width: 42px; text-align: right; font-size: 12px; color: var(--text-sub); font-weight: 600; }
+.hart-sel { width: 100%; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main, var(--theme-dark)); border-radius: 12px; padding: 10px 12px; font-size: 14px; font-family: inherit; outline: none; }
+.hart-fprev { margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--border-color); background: var(--card-bg); color: var(--text-main, var(--theme-dark)); font-size: 15px; line-height: 1.55; }
+
 /* =================== 白黑粉 · 浅色壁纸上的文字用墨黑（状态栏 / 锁屏） =================== */
 html[data-theme="mpb"] .phone:has(#desktop:not(.hidden)) .status-bar,
 html[data-theme="mpb"] .phone:has(#lockScreen:not(.hidden)) .status-bar { color: #18181b; text-shadow: none; }

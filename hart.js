@@ -45,7 +45,8 @@
         art_post: {
             tone: 'light', metaL: '', metaR: '', pillL: FACES[0], pillR: FACES[1], name: '{name}',
             tag: 'AIRMAIL · 별빛 한 장', title: '별이 지는 밤에도, 너였어', quote: '夜明けの前に、ひとつだけ願いごと',
-            sig: 'yours, always', sig2: 'goodnight', avL: '', avR: ''
+            sig: 'yours, always', sig2: 'goodnight', avL: '', avR: '',
+            bgImg: '', bgMask: '0', bgColor: '', txtColor: '', font: ''
         },
         art_wall: {
             tone: 'light', bg: 'none', frame: 'auto', tilt: 'nat', str: 'on', deco: 'on', title: 'memories', sub: '{date} · little moments', face: FACES[0],
@@ -54,7 +55,8 @@
         },
         art_glass: {
             tone: 'light', av: '', time: '', say: 'stay a little longer, the night is soft ♡', date: '',
-            div: DIVS[1], face: FACES[0], p1: '', p2: '', p3: '', foot: 'almost tomorrow, almost you', pct: '{daypct}'
+            div: DIVS[1], face: FACES[0], p1: '', p2: '', p3: '', foot: 'almost tomorrow, almost you', pct: '{daypct}',
+            bgImg: '', bgMask: '0', bgColor: '', txtColor: '', font: ''
         }
     };
     const SLOTS = { art_wall: ['p1', 'p2', 'p3', 'p4', 'p5'], art_post: ['avL', 'avR'], art_glass: ['av', 'p1', 'p2', 'p3'] };
@@ -62,6 +64,15 @@
 
     const TONE = ['tone', '底色', 'pick', [['light', '白'], ['ink', '黑'], ['pink', '粉']]];
     const SIZE = ['sz', '大小', 'pick', [['s', '小'], ['m', '中'], ['l', '大']]];
+    // v140：两张名片卡（明信片 / 毛玻璃）可以自己换背景图、背景色、文字颜色、字体
+    const LOOK = [
+        ['_sep', '背景与字体', 'sep'],
+        ['bgImg', '自定义背景图（自己上传一张当卡片背景）', 'img'],
+        ['bgMask', '背景图上盖一层纸（图太花、字看不清，就往右拉）', 'range', [0, 90, 5]],
+        ['bgColor', '背景颜色（不选就跟着上面的「底色」；和背景图一起用时，当作盖在图上的那层纸的颜色）', 'color'],
+        ['txtColor', '文字颜色（不选就跟着底色）', 'color'],
+        ['font', '字体（不选就用全局字体）', 'font']
+    ];
     const SCHEMA = {
         art_title: [
             ['text', '标题', 'text'],
@@ -78,16 +89,16 @@
         art_post: [
             TONE,
             ['metaL', '左上角小字', 'text'], ['metaR', '右上角小字', 'text'],
-            ['avL', '左边头像（不选就用我的头像）', 'img'], ['avR', '右边头像（不选就用 TA 的头像）', 'img'],
+            ['avL', '左边头像（不选 = 我自己的头像；不想要就点「不显示」）', 'img'], ['avR', '右边头像（不选 = 你最近打开的聊天里的 TA；不想要就点「不显示」）', 'img'],
             ['pillL', '左边小气泡（点下面的颜文字，或自己粘贴）', 'text', 'face'], ['pillR', '右边小气泡', 'text', 'face'],
             ['name', '@ 后面的名字（可以写 {name}）', 'text'], ['tag', '邮戳标签', 'text'],
             ['title', '标题', 'text'], ['quote', '引用的话', 'area'],
             ['sig', '落款', 'text'], ['sig2', '落款右边', 'text']
-        ],
+        ].concat(LOOK),
         art_wall: [
             TONE,
             ['bg', '背景', 'pick', [['none', '透明（直接挂在壁纸上）'], ['card', '加一块底板']]],
-            ['frame', '相纸颜色', 'pick', [['auto', '跟着底色'], ['white', '白'], ['black', '黑'], ['pink', '粉']]],
+            ['frame', '相纸颜色（选了白 / 黑 / 粉就固定了；想让相纸跟着上面的「底色」变，点「跟着底色」）', 'pick', [['auto', '跟着底色'], ['white', '白'], ['black', '黑'], ['pink', '粉']]],
             ['tilt', '歪歪的程度', 'pick', [['neat', '整齐'], ['nat', '自然'], ['wild', '夸张']]],
             ['str', '挂绳', 'pick', [['on', '有'], ['off', '没有']]],
             ['deco', '小星星点缀', 'pick', [['on', '有'], ['off', '没有']]],
@@ -102,13 +113,13 @@
         ],
         art_glass: [
             TONE,
-            ['av', '头像（不选就用 TA 的头像）', 'img'],
+            ['av', '头像（不选 = 你最近打开的聊天里的 TA；不想要就点「不显示」）', 'img'],
             ['time', '时间', 'text'], ['say', '一句话', 'area'], ['date', '日期', 'text'],
             ['div', '分割线', 'text', true],
             ['p1', '照片 1', 'img'], ['p2', '照片 2', 'img'], ['p3', '照片 3', 'img'],
             ['face', '底部小颜文字（点下面的，或自己粘贴）', 'text', 'face'],
             ['foot', '底部小字', 'text'], ['pct', '进度条（0–100；写 {daypct} = 今天已经过去了百分之几；留空就不显示）', 'text']
-        ]
+        ].concat(LOOK)
     };
 
     /* ---------- 文字里的占位符 ---------- */
@@ -124,6 +135,30 @@
         };
     }
     const fill = (s, X) => String(s == null ? '' : s).replace(/\{(\w+)\}/g, (m, k) => (k !== '_c' && k in X) ? X[k] : m);
+    /* v140：背景图 / 背景色 / 文字颜色 / 字体 → 内联样式（变量写在整张卡上，背景图写在「卡片本体」上） */
+    const hex6 = (v) => /^#[0-9a-f]{6}$/i.test(v || '') ? v : '';
+    const FLD = {};
+    function fontCss(id) {
+        if (!id) return '';
+        let f = null; try { f = window.XFonts && window.XFonts.find(id); } catch (e) { }
+        if (!f) return '';
+        const now = Date.now();
+        if (!(FLD[f.family] && (f.type === 'file' || now - FLD[f.family] < 20000))) { FLD[f.family] = now; try { window.XFonts.load(f); } catch (e) { } }
+        return '"' + f.family + '", -apple-system, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+    }
+    function look(d) {
+        let v = '', bg = '';
+        const fam = fontCss(d.font), tc = hex6(d.txtColor), bc = hex6(d.bgColor);
+        if (fam) v += 'font-family:' + fam + ';--card-font:' + fam + ';';
+        if (tc) v += '--k-ink:' + tc + ';--k-sub:color-mix(in srgb,' + tc + ' 68%,transparent);';
+        if (bc) v += '--k-bg:' + bc + ';--k-bg2:' + bc + ';';
+        if (d.bgImg && d.bgImg !== 'none') {
+            const m = Math.max(0, Math.min(90, parseInt(d.bgMask, 10) || 0)), u = String(avSrc(d.bgImg)).replace(/'/g, '%27');
+            const paper = 'color-mix(in srgb,var(--k-bg2) ' + m + '%,transparent)';
+            bg = 'background-image:' + (m > 0 ? 'linear-gradient(' + paper + ',' + paper + '),' : '') + 'url(\'' + u + '\');background-size:cover;background-position:center;-webkit-backdrop-filter:none;backdrop-filter:none;';
+        }
+        return { v: v, bg: bg, cf: fam ? ' data-cf="1"' : '' };
+    }
     const bgOf = (img) => 'background-image:url(\'' + String(avSrc(img)).replace(/'/g, '%27') + '\')';
 
     /* ---------- 渲染 ---------- */
@@ -141,13 +176,15 @@
         }
         const tone = ['light', 'ink', 'pink'].indexOf(d.tone) >= 0 ? d.tone : 'light';
         const star0 = () => { try { return DEFAV(); } catch (e) { return ''; } };
-        const av = (img, fallback, slot, cls) => { const has = img && img !== 'none'; return '<span class="' + cls + '" data-slot="' + slot + '"' + (has ? ' style="' + bgOf(img) + '"' : '') + '>' + (has ? '' : img === 'none' ? star0() : fallback) + '</span>'; };
+        const av = (img, fallback, slot, cls) => { const has = img && img !== 'none', off = img === 'none'; return '<span class="' + cls + (off ? ' av-off' : '') + '" data-slot="' + slot + '"' + (has ? ' style="' + bgOf(img) + '"' : '') + '>' + (has || off ? '' : fallback) + '</span>'; };   // v140：「不显示」真的不显示（以前会塞一个默认头像，所以怎么清都清不掉）
+        const lk = (k === 'art_post' || k === 'art_glass') ? look(d) : { v: '', bg: '', cf: '' };
         if (k === 'art_post') {
-            const me = (() => { try { return myAvatarInner(); } catch (e) { return ''; } })();
+            const me = (() => { try { return defMyAvatarInner(); } catch (e) { try { return myAvatarInner(); } catch (e2) { return ''; } } })();   // v140：用主号自己的头像；以前用 myAvatarInner，会跟着「最近打开的聊天」里的小号头像乱变
             const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
-            return root('ap-w', '<div class="art-c t-' + tone + ' ap">' +
+            const noAv = d.avL === 'none' && d.avR === 'none';
+            return root('ap-w', '<div class="art-c t-' + tone + ' ap"' + lk.cf + (lk.v ? ' style="' + esc(lk.v) + '"' : '') + '>' +
                 ((d.metaL || d.metaR) ? '<div class="ap-top"><span>' + f(d.metaL) + '</span><span>' + f(d.metaR) + '</span></div>' : '') +
-                '<div class="ap-card"><i class="ap-n l"></i><i class="ap-n r"></i>' +
+                '<div class="ap-card' + (noAv ? ' noav' : '') + '"' + (lk.bg ? ' style="' + esc(lk.bg) + '"' : '') + '><i class="ap-n l"></i><i class="ap-n r"></i>' +
                 '<div class="ap-avs">' + (d.pillL ? '<b class="ap-pill l">' + f(d.pillL) + '</b>' : '') +
                 av(d.avL, me, 'avL', 'ap-av') + av(d.avR, ta, 'avR', 'ap-av') +
                 (d.pillR ? '<b class="ap-pill r">' + f(d.pillR) + '</b>' : '') + '</div>' +
@@ -189,7 +226,7 @@
             const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
             const pic = (slot) => d[slot] ? '<span class="ag-p" data-slot="' + slot + '" style="' + bgOf(d[slot]) + '"></span>' : '<span class="ag-p e" data-slot="' + slot + '"><i>✧</i></span>';
             const ps = String(fill(d.pct, X)).trim(), pct = parseFloat(ps), hasP = ps !== '' && isFinite(pct), pv = Math.max(0, Math.min(100, pct));
-            return root('ag-w', '<div class="art-c t-' + tone + ' ag">' +
+            return root('ag-w', '<div class="art-c t-' + tone + ' ag"' + lk.cf + (lk.v || lk.bg ? ' style="' + esc(lk.v + lk.bg) + '"' : '') + '>' +
                 '<div class="ag-head">' + av(d.av, ta, 'av', 'ag-av') +
                 '<div class="ag-txt">' + (d.time ? '<div class="ag-time">' + f(d.time) + '</div>' : '') + '<div class="ag-say">' + f(d.say).replace(/\n/g, '<br>') + '</div></div>' +
                 (d.date ? '<div class="ag-date">' + f(d.date) + '</div>' : '') + '</div>' +
@@ -222,15 +259,27 @@
         m.addEventListener('mousedown', (e) => { if (e.target === m) m.remove(); });
         (document.querySelector('.phone') || document.body).appendChild(m); return m;
     }
+    const avStatus = (v) => v === 'none' ? '当前：不显示' : v ? '当前：自己上传的图' : '当前：自动';
+    function fontSelect(k, v) {
+        const X = window.XFonts; if (!X) return '<p class="hart-tip">字体模块还没加载好，稍后再打开试试</p>';
+        let h = '<select class="hart-sel" data-fk="' + k + '"><option value="">跟随全局字体（默认）</option>';
+        X.groups.forEach(g => { h += '<optgroup label="' + esc(g[0]) + '">' + g[1].map(f => '<option value="' + esc(f[0]) + '"' + (v === f[0] ? ' selected' : '') + '>' + esc(f[1]) + '</option>').join('') + '</optgroup>'; });
+        const cu = X.customs(); if (cu.length) h += '<optgroup label="我导入的字体">' + cu.map(f => '<option value="' + esc(f.id) + '"' + (v === f.id ? ' selected' : '') + '>' + esc(f.name) + '</option>').join('') + '</optgroup>';
+        return h + '</select>';
+    }
     function fieldHtml(fd, cur) {
         const k = fd[0], label = fd[1], type = fd[2], v = cur[k] == null ? '' : cur[k];
+        if (type === 'sep') return '<div class="hart-sep">' + esc(label) + '</div>';
         let o = '<label>' + esc(label) + '</label>';
         if (type === 'text') {
             o += '<input type="text" data-k="' + k + '" value="' + esc(v) + '" autocomplete="off">';
             if (fd[3]) { const L = fd[3] === 'face' ? FACES : DIVS; o += '<div class="hart-chips">' + L.map((x, i) => '<button type="button" data-chip="' + i + '" data-set="' + (fd[3] === 'face' ? 'face' : 'div') + '" data-for="' + k + '">' + esc(x) + '</button>').join('') + '</div>'; }
         } else if (type === 'area') o += '<textarea data-k="' + k + '" rows="3">' + esc(v) + '</textarea>';
         else if (type === 'pick') o += '<div class="hart-pick" data-k="' + k + '">' + fd[3].map(p => '<button type="button" data-pk="' + p[0] + '" class="' + (String(v) === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>';
-        else if (type === 'img') o += '<div class="hart-img" data-k="' + k + '"><span class="hi-pv"' + (v && v !== 'none' ? ' style="' + bgOf(v) + '"' : '') + '></span><button type="button" data-a="pick" data-k="' + k + '">换图</button><button type="button" data-a="clear" data-k="' + k + '">清除</button>' + (/^av/.test(k) ? '<button type="button" data-a="none" data-k="' + k + '">不用头像</button>' : '') + '</div>';
+        else if (type === 'img') o += '<div class="hart-img" data-k="' + k + '"><span class="hi-pv"' + (v && v !== 'none' ? ' style="' + bgOf(v) + '"' : '') + '></span><button type="button" data-a="pick" data-k="' + k + '">换图</button>' + (/^av/.test(k) ? '<button type="button" data-a="clear" data-k="' + k + '">自动</button><button type="button" data-a="none" data-k="' + k + '">不显示</button><em class="hi-st">' + avStatus(v) + '</em>' : '<button type="button" data-a="clear" data-k="' + k + '">清除</button>') + '</div>';
+        else if (type === 'color') { const ok = !!hex6(v); o += '<div class="hart-clr" data-k="' + k + '"><input type="color" data-ck="' + k + '" value="' + (ok ? v : '#ffffff') + '"><span class="hc-st">' + (ok ? v : '跟随默认') + '</span><button type="button" data-a="cclear" data-k="' + k + '">恢复默认</button></div>'; }
+        else if (type === 'range') { const n = parseInt(v, 10) || 0; o += '<div class="hart-rng"><input type="range" data-rk="' + k + '" min="' + fd[3][0] + '" max="' + fd[3][1] + '" step="' + fd[3][2] + '" value="' + n + '"><b>' + n + '%</b></div>'; }
+        else if (type === 'font') o += '<div class="hart-fsel" data-k="' + k + '">' + fontSelect(k, v) + '</div><div class="hart-fprev" data-fp="' + k + '"' + (fontCss(v) ? ' style="font-family:' + esc(fontCss(v)) + '"' : '') + '>你好呀，今天也要开心～ Hello 0123</div><div class="hart-chips"><button type="button" data-a="fontfile" data-k="' + k + '">＋ 导入我自己的字体文件（ttf / otf / woff）</button></div>';
         return o;
     }
     function edit(id) {
@@ -240,14 +289,33 @@
             '<p class="dd-tip hart-tip">文字想改就改，留空就不显示。可以写 {date}（11.11）{weekday}（Wed）{time} {name} {days}，会自动换成真的日期、时间和天数。</p>' +
             '<div class="hart-form">' + SCHEMA[it.kind].map(fd => fieldHtml(fd, cur)).join('') + '</div>' +
             '<div class="dd-btns"><button data-a="reset">恢复默认</button><button data-a="cancel">取消</button><button data-a="ok" class="pri">保存</button></div>');
-        const refreshPv = (k) => { const pv = m.querySelector('.hart-img[data-k="' + k + '"] .hi-pv'); if (pv) pv.setAttribute('style', cur[k] && cur[k] !== 'none' ? bgOf(cur[k]) : ''); };
+        const refreshPv = (k) => { const pv = m.querySelector('.hart-img[data-k="' + k + '"] .hi-pv'); if (pv) pv.setAttribute('style', cur[k] && cur[k] !== 'none' ? bgOf(cur[k]) : ''); const st = m.querySelector('.hart-img[data-k="' + k + '"] .hi-st'); if (st) st.textContent = avStatus(cur[k]); };
+        const setFp = (k) => { const fp = m.querySelector('[data-fp="' + k + '"]'), ff = fontCss(cur[k]); if (fp) fp.style.fontFamily = ff; };
+        m.addEventListener('input', (e) => {
+            const t = e.target;
+            if (t.dataset.ck) { cur[t.dataset.ck] = t.value; const st = t.parentNode.querySelector('.hc-st'); if (st) st.textContent = t.value; }
+            else if (t.dataset.rk) { cur[t.dataset.rk] = String(t.value); const b = t.parentNode.querySelector('b'); if (b) b.textContent = t.value + '%'; }
+        });
+        m.addEventListener('change', (e) => { const t = e.target; if (t.dataset && t.dataset.fk) { cur[t.dataset.fk] = t.value; setFp(t.dataset.fk); } });
         const done = () => { m.remove(); try { renderHome(); } catch (e) { } try { const ed = $('homeEditApp'); if (ed && !ed.classList.contains('hidden')) renderHomeEdit(); } catch (e) { } };
         m.addEventListener('click', async (e) => {
             const b = e.target.closest('button'); if (!b) return;
-            if (b.dataset.pk != null) { const row = b.parentNode; cur[row.dataset.k] = b.dataset.pk; row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
+            if (b.dataset.pk != null) {
+                const row = b.parentNode; cur[row.dataset.k] = b.dataset.pk; row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+                if (row.dataset.k === 'tone' && it.kind === 'art_wall') {      // v140：换底色时，相纸也跟着底色变（以前相纸颜色一旦点过「黑」就固定死了，再换底色看起来像「换不了颜色」）
+                    cur.frame = 'auto'; const fr = m.querySelector('.hart-pick[data-k="frame"]'); if (fr) fr.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.pk === 'auto'));
+                }
+                return;
+            }
             if (b.dataset.chip != null) { const inp = m.querySelector('input[data-k="' + b.dataset['for'] + '"]'); if (inp) inp.value = (b.dataset.set === 'face' ? FACES : DIVS)[+b.dataset.chip]; return; }
             const a = b.dataset.a, k = b.dataset.k;
-            if (a === 'pick') { homePickImage((data) => { cur[k] = data; refreshPv(k); }, k[0] === 'p' ? 640 : 360); }
+            if (a === 'cclear') { cur[k] = ''; const ci = m.querySelector('input[data-ck="' + k + '"]'); if (ci) { ci.value = '#ffffff'; const st = ci.parentNode.querySelector('.hc-st'); if (st) st.textContent = '跟随默认'; } return; }
+            if (a === 'fontfile') {
+                const fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.ttf,.otf,.woff,.woff2,font/*'; fi.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;'; document.body.appendChild(fi);
+                fi.onchange = async () => { const f = fi.files && fi.files[0]; try { fi.remove(); } catch (x) { } if (!f || !window.XFonts) return; const nf = await window.XFonts.importFile(f); if (!nf) return; cur[k] = nf.id; const box = m.querySelector('.hart-fsel[data-k="' + k + '"]'); if (box) box.innerHTML = fontSelect(k, nf.id); setFp(k); };
+                fi.click(); return;
+            }
+            if (a === 'pick') { homePickImage((data) => { cur[k] = data; refreshPv(k); }, /^bg/.test(k) ? 900 : k[0] === 'p' ? 640 : 360); }
             else if (a === 'clear') { cur[k] = ''; refreshPv(k); }
             else if (a === 'none') { cur[k] = 'none'; refreshPv(k); }
             else if (a === 'cancel') m.remove();
