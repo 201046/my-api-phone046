@@ -2043,6 +2043,7 @@ function openChatDetail() {
     const memEl = document.getElementById('memText'); if (memEl) memEl.value = (c && c.memory && c.memory.text) || '';
     const rm = document.getElementById('cdRemark'); if (rm) { rm.value = (c && c.remark) || ''; rm.placeholder = c ? c.name : '备注名'; }
     const lk = document.getElementById('cdLook'); if (lk) lk.value = (c && c.look) || '';
+    { const a1 = document.getElementById('cdImgSty'), a2 = document.getElementById('cdImgNeg'); if (a1) a1.value = (c && c.imgSty) || ''; if (a2) a2.value = (c && c.imgNeg) || ''; }
     paintChatDetailAv();
     openApp('chatDetail');
 }
@@ -2076,6 +2077,8 @@ function pickChatAvatar(field) { // field: 'chatAv'（TA）或 'myChatAv'（我�
         else if (v === 'reset') { const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return; delete c[field]; if (saveChars(cs)) refreshChatIdentity(); }
     });
 }
+['cdImgSty:imgSty', 'cdImgNeg:imgNeg'].forEach((kv) => { const [id, f] = kv.split(':'); on(id, 'change', (e) => { const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return; const v = e.target.value.trim().slice(0, 300); if (v) c[f] = v; else delete c[f]; saveChars(cs); }); });
+on('cdImgTpl', 'click', () => { const T = window.ChatX && ChatX.consistTpl; if (!T) return; const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return; c.imgSty = T.sty; c.imgNeg = T.neg; if (saveChars(cs)) { document.getElementById('cdImgSty').value = T.sty; document.getElementById('cdImgNeg').value = T.neg; uiAlert('已套用，这个角色的照片会带上这套提示词'); } });
 on('cdLook', 'change', (e) => { const cs = getChars(), c = cs.find(x => x.id === currentChatCharId); if (!c) return; const v = e.target.value.trim().slice(0, 400); if (v) c.look = v; else delete c.look; saveChars(cs); });
 on('cdRefRow', 'click', () => {
     const c0 = getChar(currentChatCharId); if (!c0) return;

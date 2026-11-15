@@ -104,6 +104,98 @@
         w.__wx = 1; window.applyCustomCss = w;
     })();
 
+
+    /* ---------------- 多套方案 + 检查「为什么没生效」 ---------------- */
+    const KP = 'wxCssPresets', KA = 'wxCssActive', MAXP = 30;
+    const presets = () => { try { const a = JSON.parse(sget(KP) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+    const savePresets = (a) => sset(KP, JSON.stringify(a));
+    const activeId = () => sget(KA) || '';
+    const escH = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function chunks(src) {   // 按最外层拆成一条一条规则：{ t: 原文, unclosed: 是否没写完 }
+        const s = String(src || '').replace(/\/\*[\s\S]*?\*\//g, ''), n = s.length, out = []; let i = 0;
+        while (i < n) {
+            while (i < n && /\s/.test(s[i])) i++; if (i >= n) break;
+            let q = '', p = 0, hit = -1;
+            for (let j = i; j < n; j++) {
+                const ch = s[j];
+                if (q) { if (ch === '\\') { j++; continue; } if (ch === q) q = ''; continue; }
+                if (ch === '"' || ch === "'") { q = ch; continue; }
+                if (ch === '(') { p++; continue; } if (ch === ')') { p--; continue; }
+                if (p <= 0 && (ch === '{' || ch === ';' || ch === '}')) { hit = j; break; }
+            }
+            if (hit < 0) { out.push({ t: s.slice(i).trim(), unclosed: 1 }); break; }
+            if (s[hit] === '}') { i = hit + 1; continue; }
+            if (s[hit] === ';') { out.push({ t: s.slice(i, hit + 1) }); i = hit + 1; continue; }
+            let d = 1, k = hit + 1; q = ''; p = 0;
+            for (; k < n; k++) {
+                const ch = s[k];
+                if (q) { if (ch === '\\') { k++; continue; } if (ch === q) q = ''; continue; }
+                if (ch === '"' || ch === "'") { q = ch; continue; }
+                if (ch === '(') { p++; continue; } if (ch === ')') { p--; continue; }
+                if (p > 0) continue;
+                if (ch === '{') d++; else if (ch === '}') { d--; if (!d) break; }
+            }
+            if (d > 0) { out.push({ t: s.slice(i).trim(), unclosed: 1 }); break; }
+            out.push({ t: s.slice(i, k + 1) }); i = k + 1;
+        }
+        return out;
+    }
+    // 返回 { fatal, rules, bad:[{snip,why}], unmatched:[snip] }；fatal = 这份 CSS 根本没法用
+    function diagnose(raw) {
+        const res = { fatal: '', rules: 0, bad: [], unmatched: [] }, txt = String(raw || '');
+        if (!txt.trim()) { res.fatal = '内容是空的'; return res; }
+        if (txt.length > MAX) { res.fatal = '太大了（' + Math.round(txt.length / 1000) + 'K，最多 ' + Math.round(MAX / 1000) + 'K）'; return res; }
+        const plain = txt.replace(/\/\*[\s\S]*?\*\//g, '').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+        const o = (plain.match(/\{/g) || []).length, c = (plain.match(/\}/g) || []).length;
+        if (o !== c) res.bad.push({ snip: '', why: '花括号不配对：{ 有 ' + o + ' 个，} 有 ' + c + ' 个，多半是漏写或多写了一个' });
+        if (/\/\*/.test(txt.replace(/\/\*[\s\S]*?\*\//g, ''))) res.bad.push({ snip: '', why: '有一段 /* 注释没有用 */ 结尾，它后面的内容会被浏览器整个吞掉' });
+        const list = chunks(txt);
+        if (!list.some((x) => /\{/.test(x.t))) { res.fatal = '没认出任何样式规则，需要写成「选择器{属性:值;}」的样子'; return res; }
+        const tmp = document.createElement('style'); tmp.media = 'not all'; document.head.appendChild(tmp);
+        try {
+            list.slice(0, 600).forEach((ch) => {
+                const snip = ch.t.replace(/\s+/g, ' ').slice(0, 36);
+                if (ch.unclosed) { res.bad.push({ snip, why: '这条规则没写完（少了 }）' }); return; }
+                if (!/\{/.test(ch.t)) return;
+                tmp.textContent = ch.t; const sh = tmp.sheet, n = sh ? sh.cssRules.length : 0;
+                if (!n) { res.bad.push({ snip, why: '浏览器没认出这条规则，多半是选择器或写法有误' }); return; }
+                res.rules += n;
+                const r = sh.cssRules[0];
+                if (r.type === 1) {
+                    if (!r.style.length && /\{\s*[^}\s]/.test(ch.t)) res.bad.push({ snip, why: '里面的属性浏览器都不认识，检查属性名、冒号和分号' });
+                    else { try { const sel = r.selectorText.replace(/::?[\w-]+(\([^)]*\))?/g, ''); if (sel.trim() && !document.querySelector(sel)) res.unmatched.push(snip); } catch (e) { } }
+                }
+            });
+        } finally { tmp.remove(); }
+        return res;
+    }
+    // 把「现在用的这份」的状态说成人话：{ ok, text }
+    function statusNow() {
+        if (/[?&]nocss=1/.test(location.search)) return { ok: false, text: '没生效：网址里带着 ?nocss=1，微信 CSS 被临时关掉了，去掉它重新打开就行' };
+        if (!on()) return { ok: false, text: '没生效：「启用微信专用 CSS」开关是关着的' };
+        const d = diagnose(css()); if (d.fatal) return { ok: false, text: '没生效：' + d.fatal };
+        const lines = ['✓ 已生效，共 ' + d.rules + ' 条规则' + (scoped() ? '（只作用在微信里）' : '')];
+        d.bad.slice(0, 4).forEach((b) => lines.push('⚠ ' + (b.snip ? '「' + b.snip + '…」' : '') + b.why));
+        if (d.bad.length > 4) lines.push('⚠ 还有 ' + (d.bad.length - 4) + ' 处类似问题');
+        if (d.unmatched.length) lines.push('ℹ ' + d.unmatched.length + ' 条规则现在没匹配到元素（可能对应的页面还没打开过，或选择器写错了）：「' + d.unmatched.slice(0, 2).join('」「') + '…」');
+        return { ok: true, warn: d.bad.length > 0, text: lines.join('\n') };
+    }
+    function toast(st, okMsg) {
+        if (!st.ok) uiAlert(st.text, 5000);
+        else if (st.warn) uiAlert((okMsg || '已应用') + '，但有部分没生效：\n' + st.text.split('\n').slice(1).join('\n'), 5500);
+        else uiAlert((okMsg || '已应用') + '，' + st.text.replace(/^✓ /, ''), 2200);
+    }
+    function usePreset(id) {
+        const p = presets().find((x) => x.id === id);
+        if (!p) { uiAlert('没有用上：找不到这个方案，可能已经被删除了'); return false; }
+        const d = diagnose(p.css);
+        if (d.fatal) { uiAlert('没有用上「' + p.name + '」：' + d.fatal + '。界面保持原来的样子'); return false; }
+        if (!sset(K, p.css)) { uiAlert('没有用上「' + p.name + '」：手机存储空间不够，写不进去了。可以先删掉几个不用的方案再试'); return false; }
+        if (p.scope === 'off') sset(KSC, '0'); else sdel(KSC);
+        sdel(KOFF); sset(KA, p.id); apply();
+        toast(statusNow(), '已使用「' + p.name + '」'); return true;
+    }
+
     /* ---------------- 导出 / 导入 ---------------- */
     const HEAD = '/* 小手机 · 微信专用美化 CSS */\n';
     function fileText() { return HEAD + '/* @wx-scope: ' + (scoped() ? 'on' : 'off') + ' */\n' + css() + (css().endsWith('\n') ? '' : '\n'); }
@@ -134,6 +226,8 @@
         s.textContent = '.wx-ta{width:100%;box-sizing:border-box;min-height:170px;font-family:Consolas,Menlo,monospace;font-size:12px;line-height:1.5;resize:vertical}'
             + '.wx-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px;font-size:14px}.wx-row small{display:block;font-size:11px;opacity:.6;margin-top:2px;font-weight:400}'
             + '.wx-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.wx-btns button{flex:1 1 40%}'
+            + '.wx-pl{max-height:170px;overflow:auto;border:1px solid rgba(128,128,128,.25);border-radius:10px;margin-bottom:8px}.wx-pe{padding:12px;font-size:12px;opacity:.6;text-align:center}.wx-pi{display:flex;align-items:center;gap:5px;padding:7px 10px;border-bottom:1px solid rgba(128,128,128,.15);font-size:13px}.wx-pi:last-child{border:0}.wx-pi b{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wx-pi.on b{color:var(--primary,#07c160)}.wx-pi button{border:0;background:rgba(128,128,128,.15);color:inherit;border-radius:8px;padding:3px 9px;font-size:12px;flex:none}.wx-pi button.pri{background:var(--primary,#07c160);color:#fff}'
+            + '.wx-st{font-size:12px;line-height:1.6;margin:6px 2px 0;white-space:pre-wrap}.wx-st.bad{color:#e5484d}.wx-st.warn{color:#d9822b}.wx-st.ok{color:#2e9e5b}'
             + '.wx-tip{font-size:12px;opacity:.7;line-height:1.7;margin:8px 2px 0}.wx-tip code{font-family:Consolas,Menlo,monospace;font-size:11px;background:rgba(128,128,128,.14);border-radius:4px;padding:0 4px}';
         document.head.appendChild(s);
     }
@@ -149,7 +243,9 @@
             + '<p class="dd-tip" style="margin:-4px 0 8px">只管微信里的样子（聊天列表、聊天页、通讯录、发现、我、群聊、聊天详情），不会改到桌面和别的 App。可以单独导出分享，也可以导入别人的。</p>'
             + '<div class="wx-row"><span>启用微信专用 CSS</span><input type="checkbox" class="ios-switch" id="wxOn"></div>'
             + '<div class="wx-row"><span>只作用在微信里<small>开着：别人分享的 CSS 不用改选择器，自动只在微信里生效；关掉：原样生效，可能影响别处</small></span><input type="checkbox" class="ios-switch" id="wxSc"></div>'
+            + '<div class="wx-row"><span>我的方案<small id="wxPCnt"></small></span><button id="wxPNew" class="btn-secondary" style="flex:none;padding:5px 12px">＋ 把现在的存为新方案</button></div><div id="wxPl" class="wx-pl"></div>'
             + '<textarea id="wxTa" class="input-text wx-ta" spellcheck="false" placeholder="把微信美化的 CSS 粘贴到这里，会立刻生效。&#10;例如：&#10;.user-message .bubble{background:#ffd6e0}&#10;.ai-message .bubble{border-radius:18px}"></textarea>'
+            + '<div id="wxSt" class="wx-st"></div>'
             + '<div class="wx-btns"><button id="wxImp" class="btn-secondary">导入 .css</button><button id="wxExp" class="btn-secondary">导出 .css</button><button id="wxCp" class="btn-secondary">复制全部</button><button id="wxClr" class="btn-secondary">清空</button></div>'
             + '<p class="wx-tip">常用选择器：<code>.user-message .bubble</code>（我的气泡）、<code>.ai-message .bubble</code>（TA 的气泡）、<code>.avatar-small</code>（聊天头像）、<code>#chatBox</code>（聊天区）、<code>#wechatTabs</code>（底部标签栏）、<code>#chatList</code>（聊天列表）。<br>写坏了界面乱掉：网址后面加 <code>?nocss=1</code> 打开，会暂时不加载。</p>'
             + '<input type="file" id="wxFile" accept=".css,.txt,.json,text/css,text/plain,application/json" hidden>'
@@ -157,12 +253,45 @@
         const ta = m.querySelector('#wxTa'), swOn = m.querySelector('#wxOn'), swSc = m.querySelector('#wxSc'), file = m.querySelector('#wxFile');
         const fill = () => { ta.value = css(); swOn.checked = on(); swSc.checked = scoped(); };
         fill();
+        const st = m.querySelector('#wxSt'), pl = m.querySelector('#wxPl');
+        const paintSt = () => { const r = statusNow(); st.className = 'wx-st ' + (!r.ok ? 'bad' : r.warn ? 'warn' : 'ok'); st.textContent = r.text; };
+        const renderList = () => {
+            const a = presets(), act = activeId(); m.querySelector('#wxPCnt').textContent = a.length ? '共 ' + a.length + ' 套，点「使用」切换' : '还没有，先写好 CSS 再存一套';
+            pl.innerHTML = a.length ? a.map((p) => '<div class="wx-pi' + (p.id === act ? ' on' : '') + '" data-id="' + escH(p.id) + '"><b>' + escH(p.name) + (p.id === act ? (ta.value === p.css ? ' · 使用中' : ' · 使用中（有未保存修改）') : '') + '</b>'
+                + (p.id === act ? '<button data-a="upd">更新</button>' : '<button class="pri" data-a="use">使用</button>') + '<button data-a="ren">改名</button><button data-a="del">删除</button></div>').join('') : '<div class="wx-pe">还没有保存过方案</div>';
+        };
+        pl.onclick = async (e) => {
+            const b = e.target.closest('button[data-a]'); if (!b) return; const id = b.parentNode.dataset.id, a = presets(), p = a.find((x) => x.id === id); if (!p) return;
+            if (b.dataset.a === 'use') { clearTimeout(tm); if (usePreset(id)) fill(); renderList(); paintSt(); }
+            else if (b.dataset.a === 'upd') {
+                if (!ta.value.trim()) { uiAlert('没更新：现在的 CSS 是空的，不能覆盖掉方案「' + p.name + '」'); return; }
+                p.css = ta.value; p.scope = scoped() ? 'on' : 'off'; p.ts = Date.now();
+                if (!savePresets(a)) { uiAlert('没更新：手机存储空间不够了'); return; }
+                sset(K, ta.value); apply(); renderList(); paintSt(); uiAlert('已把当前修改存进「' + p.name + '」', 1500);
+            } else if (b.dataset.a === 'ren') {
+                const nm = await uiPrompt('新的名字：', p.name); if (nm === null) return; const t = nm.trim().slice(0, 20); if (!t) { uiAlert('没改：名字不能是空的'); return; }
+                p.name = t; if (!savePresets(a)) { uiAlert('没改成：手机存储空间不够了'); return; } renderList();
+            } else if (b.dataset.a === 'del') {
+                if (!(await uiConfirm('删除方案「' + p.name + '」吗？（现在界面上用着的样子不会变）'))) return;
+                if (!savePresets(a.filter((x) => x.id !== id))) { uiAlert('没删掉：存储写入失败'); return; }
+                if (activeId() === id) sdel(KA); renderList();
+            }
+        };
+        m.querySelector('#wxPNew').onclick = async () => {
+            if (!ta.value.trim()) { uiAlert('没保存：现在的 CSS 是空的，先粘贴或写一点再存'); return; }
+            const a = presets(); if (a.length >= MAXP) { uiAlert('没保存：最多存 ' + MAXP + ' 套，先删掉几套不用的'); return; }
+            const nm = await uiPrompt('给这套方案起个名字：', '方案 ' + (a.length + 1)); if (nm === null) return;
+            const p = { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: nm.trim().slice(0, 20) || '方案 ' + (a.length + 1), css: ta.value, scope: scoped() ? 'on' : 'off', ts: Date.now() };
+            a.push(p); if (!savePresets(a)) { uiAlert('没保存：手机存储空间不够了，可以先删掉不用的方案'); return; }
+            clearTimeout(tm); sset(K, ta.value); sset(KA, p.id); apply(); renderList(); paintSt(); uiAlert('已存为「' + p.name + '」，现在用的就是它', 1800);
+        };
+        renderList(); paintSt();
         let tm = null;
-        ta.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { if (ta.value.length > MAX) { uiAlert('CSS 太大了（最多 ' + Math.round(MAX / 1000) + 'K）'); return; } if (!sset(K, ta.value)) uiAlert('保存失败：存储空间不够了'); apply(); }, 300); });
-        swOn.onchange = () => { if (swOn.checked) sdel(KOFF); else sset(KOFF, '1'); apply(); };
-        swSc.onchange = () => { if (swSc.checked) sdel(KSC); else sset(KSC, '0'); apply(); };
-        m.querySelector('#wxX').onclick = () => { clearTimeout(tm); sset(K, ta.value); apply(); m.remove(); };
-        m.querySelector('#wxClr').onclick = async () => { if (!ta.value.trim()) return; if (!(await uiConfirm('清空微信专用 CSS 吗？建议先导出备份。'))) return; sdel(K); fill(); apply(); };
+        ta.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { if (ta.value.length > MAX) { uiAlert('CSS 太大了（最多 ' + Math.round(MAX / 1000) + 'K）'); return; } if (!sset(K, ta.value)) uiAlert('保存失败：手机存储空间不够了，改动没有存上'); apply(); paintSt(); renderList(); }, 300); });
+        swOn.onchange = () => { if (swOn.checked) sdel(KOFF); else sset(KOFF, '1'); apply(); paintSt(); };
+        swSc.onchange = () => { if (swSc.checked) sdel(KSC); else sset(KSC, '0'); apply(); paintSt(); };
+        m.querySelector('#wxX').onclick = () => { clearTimeout(tm); if (!sset(K, ta.value)) { uiAlert('没保存成功：手机存储空间不够了'); return; } apply(); const r = statusNow(); m.remove(); if (ta.value.trim() || !r.ok) toast(r, '已保存'); };
+        m.querySelector('#wxClr').onclick = async () => { if (!ta.value.trim()) return; if (!(await uiConfirm('清空微信专用 CSS 吗？建议先导出备份。'))) return; sdel(K); sdel(KA); fill(); apply(); renderList(); paintSt(); };
         m.querySelector('#wxCp').onclick = async () => { const t = fileText(); let ok = false; try { ok = await copyText(t); } catch (e) { } uiAlert(ok === false ? '复制失败，可以用「导出 .css」' : '已复制', 1400); };
         m.querySelector('#wxExp').onclick = () => {
             if (!css().trim()) { uiAlert('现在还没有内容可以导出'); return; }
@@ -184,7 +313,7 @@
                 if (next.length > MAX) { uiAlert('这份 CSS 太大了，放不下'); return; }
                 if (!sset(K, next)) { uiAlert('保存失败：存储空间不够了'); return; }
                 sdel(KOFF); if (got.scope === 'off') sset(KSC, '0'); else if (got.scope === 'on') sdel(KSC);
-                fill(); apply(); uiAlert('已导入 ' + f.name, 1500);
+                sdel(KA); fill(); apply(); renderList(); paintSt(); toast(statusNow(), '已导入 ' + f.name + '（还没存成方案，需要的话点上面「存为新方案」）');
             };
             r.onerror = () => uiAlert('文件读取失败'); r.readAsText(f);
         };
@@ -206,5 +335,5 @@
     }
     hook(); setTimeout(hook, 1500);
     apply();
-    window.WxCss = { open: open, apply: apply, scope: scopeCss, export: fileText };
+    window.WxCss = { diagnose: diagnose, status: statusNow, use: usePreset, presets: presets, open: open, apply: apply, scope: scopeCss, export: fileText };
 })();

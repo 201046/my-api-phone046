@@ -236,7 +236,7 @@
     // 提示词 = 画面描述 + 角色外貌 + 固定画风 + 避免项；有参考图时再加一句「保持人物一致」
     function buildPrompt(charId, m, hasRef) {
         var c = (typeof getChar === 'function' && getChar(charId)) || {}, look = String(c.look || '').trim(),
-            sty = String(sget('imgGenSuf', '') || '').trim(), neg = String(sget('imgGenNeg', '') || '').trim(), p = String(m.gen || '');
+            sty = String(c.imgSty || sget('imgGenSuf', '') || '').trim(), neg = String(c.imgNeg || sget('imgGenNeg', '') || '').trim(), p = String(m.gen || '');   // 角色自己填了就用角色的，没填用全局
         if (look) p += '。如果画面里有人物，人物的外貌是：' + look;
         if (hasRef) p += '。如果画面里有人物，请让人物的脸和整体外貌与参考图中的人物保持一致';
         p += sty ? '，' + sty : '，高清，柔和自然光，细节丰富';
@@ -258,6 +258,7 @@
     }
     var chain = Promise.resolve();   // 付费请求一次只跑一个，避免同时刷出好几张
     function queued(fn) { var p = chain.then(fn, fn); chain = p.catch(function () { }); return p; }
+    var CONSIST = { sty: 'consistent facial features, same face shape, same hairstyle and hair color, stable facial structure, symmetrical eyes', neg: 'face swap, new character, distorted face, asymmetrical eyes, plastic face, text watermark' };
     function overlay(html) {
         var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px';
         o.innerHTML = '<div style="background:var(--card-bg,#fff);color:var(--text,#222);border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:80vh;overflow:auto">' + html + '<button type="button" style="margin-top:12px;width:100%;padding:9px;border:0;border-radius:10px;background:rgba(128,128,128,.15);color:inherit">关闭</button></div>';
@@ -372,6 +373,10 @@
             PRE.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = function () { var parts = suf.value.split(/[，,、]\s*/).filter(Boolean), i = parts.indexOf(t); if (i >= 0) parts.splice(i, 1); else parts.push(t); suf.value = parts.join('，'); sset('imgGenSuf', suf.value); paint(); }; box.appendChild(b); });
             suf.addEventListener('input', paint); paint();
         }
+        var tp = document.getElementById('imgGenTpl'); if (tp) tp.addEventListener('click', function () {
+            var a = document.getElementById('imgGenSuf'), b = document.getElementById('imgGenNeg'); if (!a || !b) return;
+            a.value = CONSIST.sty; b.value = CONSIST.neg; sset('imgGenSuf', a.value); sset('imgGenNeg', b.value); a.dispatchEvent(new Event('input')); uiAlert('已套用全局的「人物一致性」模板');
+        });
         var pv = document.getElementById('imgGenPreview'); if (pv) pv.addEventListener('click', function () {
             var cid = (typeof currentChatCharId !== 'undefined' && currentChatCharId) || '', ref = (sget('imgGenMode', 'card') === 'api' && sget('imgGenRef', 'edits') !== 'off' && ((getChar(cid) || {}).lookRef)) ? 1 : 0;
             var txt = buildPrompt(cid, { gen: '窗边桌上一杯冒着热气的咖啡，清晨的光' }, !!ref);
@@ -394,7 +399,7 @@
         });
     }
 
-    window.ChatX = { request: request, reroll: reroll, cardHtml: cardHtml, rrBtn: rrBtn, stripActions: stripActions, voiceText: voiceText, playVoice: playVoice, splitQuote: splitQuote, imgTag: imgTag, isRecall: isRecall, live: live, recallLastAi: recallLastAi, addQuote: addQuote, takeQuote: takeQuote, clearQuote: clearQuote, genHtml: genHtml, imgFail: imgFail, recalledRow: recalledRow, sheet: sheet, hint: hint, askPhoto: askPhoto, afterReply: afterReply, briefOf: briefOf };
+    window.ChatX = { consistTpl: CONSIST, request: request, reroll: reroll, cardHtml: cardHtml, rrBtn: rrBtn, stripActions: stripActions, voiceText: voiceText, playVoice: playVoice, splitQuote: splitQuote, imgTag: imgTag, isRecall: isRecall, live: live, recallLastAi: recallLastAi, addQuote: addQuote, takeQuote: takeQuote, clearQuote: clearQuote, genHtml: genHtml, imgFail: imgFail, recalledRow: recalledRow, sheet: sheet, hint: hint, askPhoto: askPhoto, afterReply: afterReply, briefOf: briefOf };
     window.chatxHint = hint;
     bar(); bindSettings();
 })();
