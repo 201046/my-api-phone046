@@ -11,9 +11,16 @@
     const sget = (k, d) => { try { const v = store.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
     const sset = (k, v) => { try { store.setItem(k, v); } catch (e) { } };
     const enabled = () => sget('xnCharMoney', '1') !== '0';
+    // 出手档位：auto 按人设（提示词已校准过量级）/ big 大方 / rich 阔绰。以前提示词里的例子（23.5、68、147.2）和「学生党几十块」把模型锚得太小，所以 TA 总是发几十块。
+    const scale = () => { const v = sget('xnCharMoneyScale', 'auto'); return v === 'big' || v === 'rich' ? v : 'auto'; };
+    const SCALE_TXT = {
+        auto: '金额的量级（参考，别总往小里取）：随手的小心意（奶茶、夜宵）50~200；正经的心意（请吃饭、买礼物、哄我、感谢我）200~1000；认真表达、节日生日纪念日、你很在乎我的时候 1000~5200，甚至更多；你经济宽裕、亲密度高时，大方的数目很自然。除非你的设定里明确很穷，否则不要老是发几十块——几十块只适合真的是一杯饮料的小事。',
+        big: '你出手大方：随手的小心意也有 100~500，正经的心意 500~2000，认真表达或重要的日子 2000~8000，别发几十块这种小数目。',
+        rich: '你出手阔绰、不在意钱：日常的心意 1000~5000，重要的日子 5000~20000 甚至更高，520、1314、5200、13140 这类有寓意的大数也常用；绝不发几十块这种小数目。'
+    };
     const freq = () => { const v = sget('xnCharMoneyFreq', 'mid'); return v === 'low' || v === 'high' ? v : 'mid'; };
     const COOLDOWN = { low: 20 * 3600e3, mid: 5 * 3600e3, high: 45 * 60e3 };
-    const MAX_TF = 100000, MAX_RED = 5000;
+    const MAX_TF = 200000, MAX_RED = 50000;
 
     // ---------- 标记解析 ----------
     // [转账:68|请你喝奶茶]  [红包:8.8|今天辛苦啦]（全角括号、全角数字、带 ¥ / 元 都认）
@@ -115,7 +122,7 @@
             '① 愿意给：在回复里单独占一行写 ' + tag + '（这是唯一允许出现的方括号标记，不算旁白），有这一行，钱才真的到我手上；再配一两句你自己的话，文字里提到的金额和这一行保持一致。\n' +
             '② 不想给、或想先逗逗我：用你自己的口吻直接说出来（撒娇、讨价还价、拒绝、让我先说理由都行），这时只用文字，把「转你了」留到你真的写了标记的那一刻。\n';
         if (q.amt > 0) t += '我提到的金额是 ' + q.amt + ' 元：你愿意给的话，就按这个数；觉得不合适，就用话说出你想给多少、为什么。\n';
-        else t += '我没说具体金额：按你的身份和经济状况、花钱习惯、你对我的重视程度、这件事的轻重来定，量级和你们的关系相称——你把我放在心上，出手就会有这份心意。\n';
+        else t += '我没说具体金额：按你的身份和经济状况、花钱习惯、你对我的重视程度、这件事的轻重来定，量级和你们的关系相称——你把我放在心上，出手就会有这份心意。' + SCALE_TXT[scale()] + '\n';
         t += '金额用阿拉伯数字，比如 500、88.8（不写「五百」），可以带小数。一次回复最多一个。';
         if (last && !last.cstate) t += '\n你之前发的那笔我还没点开处理，可以顺口提醒我先收一下。';
         return t;
@@ -142,8 +149,8 @@
                 '金额用阿拉伯数字（比如 500，不写「五百」），可以带小数；说明和祝福语要短，用你自己的口吻。这一行之外，你可以像平时一样再配一两句话。一次回复最多发一个。\n' +
                 '什么时候发：由你的性格和当下的情境决定，比如我提到想吃想买什么、生病加班心情不好、节日生日纪念日、你想道歉或哄我、你想请我喝奶茶吃饭。' + how +
                 '有合适的理由再发，让每一笔都有来由；我没提的时候，金额和当下的情境、你们的关系相称。\n' +
-                '金额怎么定（重点）：完全按你这个人来——你的身份、职业和经济状况（穷学生和大老板差得很远）、花钱习惯（大方、抠门还是务实）、你和我现在的亲密程度、这件事本身的轻重（一杯奶茶、一顿饭、一份礼物、一次认真的道歉）。小事小钱，大事大钱，量力而行。出手的量级跟着你的身份走：宽裕的人一次几百上千很自然，学生党几十到一两百也有心意；你很在乎我、或事情重要时，可以比平时更大方。' +
-                '金额带点生活感，可以是 23.5、68、147.2、399、888、1200 这样的数，让每次都不一样；节日或你有意表达心意时，再用有寓意的数字（520、1314 这类）。';
+                '金额怎么定（重点）：按你这个人来——身份、职业和经济状况、花钱习惯、和我现在的亲密程度、这件事本身的轻重。小事小钱，大事大钱，但对在乎的人不要小气。' + SCALE_TXT[scale()] +
+                '金额带点生活感，不要总是整数，比如 88、188.8、266、520、888、1314、2000、5200 这样的数，让每次都不一样；节日或你有意表达心意时，再用有寓意的数字。';
             if (recent.length) {
                 const parts = recent.map((m) => {
                     const i = infoOf(m); if (!i) return '';
@@ -243,11 +250,14 @@
         d.innerHTML = '<span>TA 可以主动给我发转账 / 红包（金额按角色人设定）</span><input type="checkbox" id="xnCharMoneyToggle" class="ios-switch">';
         const f = document.createElement('div'); f.className = 'cell-item'; f.id = 'xnCharMoneyFreqRow';
         f.innerHTML = '<span>主动发的频率</span><select id="xnCharMoneyFreq" class="input-text" style="width:auto;margin:0"><option value="low">少（约一天一次）</option><option value="mid">适度（约几小时一次）</option><option value="high">多（气氛合适就发）</option></select>';
-        row.parentNode.insertBefore(d, row.nextSibling); d.parentNode.insertBefore(f, d.nextSibling);
+        const g = document.createElement('div'); g.className = 'cell-item'; g.id = 'xnCharMoneyScaleRow';
+        g.innerHTML = '<span>出手大方程度</span><select id="xnCharMoneyScale" class="input-text" style="width:auto;margin:0"><option value="auto">按人设（偏大方）</option><option value="big">大方（几百~几千）</option><option value="rich">阔绰（几千~上万）</option></select>';
+        row.parentNode.insertBefore(d, row.nextSibling); d.parentNode.insertBefore(f, d.nextSibling); f.parentNode.insertBefore(g, f.nextSibling);
         const t = $('xnCharMoneyToggle'), s = $('xnCharMoneyFreq');
-        t.checked = enabled(); t.onchange = () => { sset('xnCharMoney', t.checked ? '1' : '0'); f.style.display = t.checked ? '' : 'none'; };
+        t.checked = enabled(); t.onchange = () => { sset('xnCharMoney', t.checked ? '1' : '0'); f.style.display = t.checked ? '' : 'none'; g.style.display = t.checked ? '' : 'none'; };
+        const sc = $('xnCharMoneyScale'); sc.value = scale(); sc.onchange = () => sset('xnCharMoneyScale', sc.value);
         s.value = freq(); s.onchange = () => sset('xnCharMoneyFreq', s.value);
-        f.style.display = t.checked ? '' : 'none';
+        f.style.display = t.checked ? '' : 'none'; g.style.display = t.checked ? '' : 'none';
     }
     build(); setTimeout(build, 900); setTimeout(build, 1800);
     const sa = $('settingsApp'); if (sa) new MutationObserver(build).observe(sa, { attributes: true, attributeFilter: ['class'] });

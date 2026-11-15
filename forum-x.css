@@ -51,3 +51,13 @@
 .fx-cin{display:flex;gap:8px;padding:8px 12px 14px;border-top:1px solid var(--border-color);background:var(--card-bg)}
 .fx-cin input{flex:1}
 .fx-cin button{border:none;background:var(--theme-color);color:var(--on-accent);border-radius:999px;padding:0 18px;font-size:14px;cursor:pointer}
+
+/* ---------- 广场：压缩顶部，让帖子更靠上（v146） ---------- */
+#forumApp .app-charbar{padding:2px 12px}
+#forumApp .fm-tabs{padding:6px 12px 0}
+#forumApp .fm-tabs button{padding:6px 0}
+#fmBody.padded{padding-top:8px}
+#forumApp .fm-cats{gap:6px;padding:0 0 6px}
+#forumApp .fm-cats button{height:28px;padding:0 12px;font-size:12.5px}
+#forumApp .fm-acts{grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}
+#forumApp .fm-acts button{height:30px;padding:0 2px;font-size:12px;border-radius:999px}

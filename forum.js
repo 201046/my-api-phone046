@@ -72,12 +72,12 @@
         let ps = d.posts.filter(p => vis({ showAt: p.showAt })).slice().sort((a, b) => b.ts - a.ts);
         if (tab === 'follow') { const f = new Set(d.follows.concat(mainChars().filter(c => c.forum).map(c => 'char:' + c.id))); ps = ps.filter(p => f.has(key(p.by)) || p.by.t === 'me'); }
         if (tab === 'find' && fcat !== '推荐' && window.__fmHot) ps = ps.filter(p => __fmHot.inCat(p, fcat));
-        let h = tab === 'find' ? (window.__fmHot ? __fmHot.chipsHtml(fcat) : '') + '<div class="fm-acts"><button id="fmRef">' + (fcat === '推荐' ? '刷新帖子' : '刷新' + fcat) + '</button><button id="fmHot">热点库</button><button id="fmRec">让TA推荐一个</button><button id="fmCP">让TA现在发一条</button></div>' : '';
+        let h = tab === 'find' ? (window.__fmHot ? __fmHot.chipsHtml(fcat) : '') + '<div class="fm-acts"><button id="fmRef">' + '刷新</button><button id="fmHot">热点库</button><button id="fmRec">TA推荐</button><button id="fmCP">TA发帖</button></div>' : '';
         h += ps.length ? '<div class="fm-grid">' + ps.map(card(d)).join('') + '</div>' : '<div class="stg-empty">' + (tab === 'follow' ? '还没有关注动态。去「发现」里关注喜欢的人，或让 TA 开个账号发帖吧。' : fcat !== '推荐' ? '「' + fcat + '」分类还没有帖子，点上面的「刷新」生成一些吧' : '这里还空空的') + '</div>';
         body.innerHTML = h;
         body.querySelectorAll('.fm-card').forEach(e => e.onclick = () => openPost(e.dataset.id));
         body.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { fcat = b.dataset.fc; render(); }); if ($('fmHot')) $('fmHot').onclick = hotSheet;
-        if ($('fmCP')) $('fmCP').onclick = async () => { const c = getChar(cid()); if (!c) { uiAlert('先创建并选择一个角色'); return; } if (needKey()) return; if (!(await ensureAcct(c.id))) return; $('fmCP').disabled = true; $('fmCP').textContent = c.name + ' 在写…'; const p = await charPost(c.id, false); if (!p) uiAlert('这次没发出去，再试一次'); render(); };
+        if ($('fmCP')) $('fmCP').onclick = async () => { const c = getChar(cid()); if (!c) { uiAlert('先创建并选择一个角色'); return; } if (needKey()) return; if (!(await ensureAcct(c.id))) return; $('fmCP').disabled = true; $('fmCP').textContent = '写帖中…'; const p = await charPost(c.id, false); if (!p) uiAlert('这次没发出去，再试一次'); render(); };
         if ($('fmRef')) $('fmRef').onclick = refreshFeed; if ($('fmRec')) $('fmRec').onclick = charRecommend;
     }
     const card = (d) => (p) => {
@@ -286,12 +286,19 @@
     }
     async function charRecommend() {
         const c = getChar(cid()); if (!c) { uiAlert('先创建并选择一个角色'); return; } if (needKey()) return; if (!(await ensureAcct(c.id))) return;
-        const btn = $('fmRec'); if (btn) { btn.disabled = true; btn.textContent = c.name + ' 在翻帖子…'; }
+        const btn = $('fmRec'); if (btn) { btn.disabled = true; btn.textContent = '翻帖子中…'; }
         const d = D(), ps = d.posts.filter(p => p.by.t !== 'me').slice(0, 14); const t = await callPersona(c.id, '你在论坛上刷帖子，想推荐一条给我。可选帖子：\n' + ps.map((p, i) => i + '. 《' + (p.title || p.text.slice(0, 12)) + '》' + p.text.slice(0, 40)).join('\n') + '\n选一条你觉得我会喜欢、或者让你想起我的，并以你的口吻对我说一两句话。只输出 JSON：{"i":序号,"say":"你对我说的话（口语，不超过50字）"}', 1.0).catch(() => '');
-        const o = parseJSONLoose(t), p = o && ps[+o.i]; if (btn) { btn.disabled = false; btn.textContent = '让TA推荐一个'; } if (!p) { uiAlert('这次没推荐成，再试一次'); return; }
-        sendPostToChat(c.id, p, oneLine(o.say || ''), 'ta'); uiAlert(c.name + ' 把帖子发到聊天里啦，去微信看看～'); openPost(p.id);
+        const o = parseJSONLoose(t), p = o && ps[+o.i]; if (btn) { btn.disabled = false; btn.textContent = 'TA推荐'; } if (!p) { uiAlert('这次没推荐成，再试一次'); return; }
+        sendPostToChat(c.id, p, oneLine(o.say || ''), 'ta'); uiAlert(c.name + (window.__fmx && window.__fmx.charDM ? ' 把帖子发到广场私信里啦，去「私信」看看～' : ' 把帖子发到聊天里啦，去微信看看～')); openPost(p.id);
     }
     function sendPostToChat(charId, p, say, from) {
+        // TA 主动分享帖子：发到广场的「私信」里，不再塞进微信聊天框（旧版没有私信模块时才退回聊天）
+        if (from === 'ta' && window.__fmx && window.__fmx.charDM) {
+            const ch0 = getChar(charId), txt = say || '给你看一个帖子';
+            window.__fmx.charDM(charId, txt, p.id);
+            if (ch0) { showBanner(ch0, '广场私信：' + txt); try { logActivity(charId, 'forum', 'TA 在广场私信里把帖子《' + (p.title || p.text.slice(0, 14)) + '》分享给我：' + txt); } catch (e) {} }
+            return;
+        }
         const a = acct(p.by), line = '【分享帖子】《' + (p.title || p.text.slice(0, 14)) + '》 —— ' + a.nick + '：' + p.text.slice(0, 50) + (p.text.length > 50 ? '…' : '');
         pushHistory(charId, { role: from === 'ta' ? 'assistant' : 'user', content: (say && from === 'ta' ? say + '\n' : '') + line }); const ch = getChar(charId); if (from === 'ta' && ch) showBanner(ch, say || '给你看一个帖子');
     }

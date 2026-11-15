@@ -6631,3 +6631,13 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .xtk-btn.on { background: color-mix(in srgb, var(--theme-color, #e8a0b4) 26%, transparent); color: var(--theme-dark, #333); }
 .xtk-card { margin: 0 0 6px; padding: 8px 11px; max-height: 240px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-left: 2.5px solid color-mix(in srgb, var(--theme-color, #e8a0b4) 55%, transparent); background: color-mix(in srgb, var(--theme-color, #e8a0b4) 8%, transparent); border-radius: 0 10px 10px 0; color: var(--text-sub, #777); font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 
+
+/* ---------- 广场：压缩顶部，让帖子更靠上（v146） ---------- */
+#forumApp .app-charbar{padding:2px 12px}
+#forumApp .fm-tabs{padding:6px 12px 0}
+#forumApp .fm-tabs button{padding:6px 0}
+#fmBody.padded{padding-top:8px}
+#forumApp .fm-cats{gap:6px;padding:0 0 6px}
+#forumApp .fm-cats button{height:28px;padding:0 12px;font-size:12.5px}
+#forumApp .fm-acts{grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}
+#forumApp .fm-acts button{height:30px;padding:0 2px;font-size:12px;border-radius:999px}

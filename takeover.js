@@ -29,7 +29,7 @@
 
     // ---------- 设置 / 数据 ----------
     const DEF = () => ({
-        consent: false, master: false, freq: 'low', jeal: 'mid', quiet: true, chars: {},
+        consent: false, master: false, freq: 'low', jeal: 'mid', quiet: true, noChat: true, chars: {},
         peek: { on: false, apps: { chat: true, album: false, order: false, map: false }, notify: 'banner' },
         imp: { on: false, targets: {}, tell: 'confess', perDay: 2 },
         lock: { on: false, apps: {}, maxMin: 30, perDay: 1 },
@@ -45,6 +45,17 @@
     function addLog(e) { e.ts = e.ts || Date.now(); dd((o) => { o.log.unshift(e); }); }
     function countSince(k, ms) { const t = Date.now() - ms; return dat().log.filter((l) => l.k === k && l.ts > t && !l.undone).length; }
     const quiet = () => { const h = new Date().getHours(); return cfg().quiet && (h >= 23 || h < 8); };
+    // 「正在用微信」：微信相关页面开着（列表 / 聊天室 / 通讯录 / 朋友圈…），或者刚离开不到 1 分钟。
+    // 开着「用微信时不打扰」（默认开）时，TA 的自动小动作会先等着，等你离开微信再行动，不会在你聊天时突然插进来。
+    const CHAT_SCREENS = ['chatApp', 'chatRoomApp', 'chatDetailApp', 'contactsApp', 'contactDetailApp', 'chatSearchApp', 'groupPickApp', 'groupDetailApp'];
+    let _lastInChat = 0;
+    const chatVisible = () => CHAT_SCREENS.some((id) => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); });
+    function usingChat() {
+        if (!cfg().noChat) return false;
+        const now = Date.now(); if (chatVisible()) { _lastInChat = now; return true; }
+        return now - _lastInChat < 60000;
+    }
+    setInterval(() => { try { if (chatVisible()) _lastInChat = Date.now(); } catch (e) {} }, 3000);
     const clip = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
     const nameOf = (id) => { const c = getChar(id); return c ? c.name : 'TA'; };
 
@@ -113,7 +124,7 @@
     }
 
     // ---------- 通知 ----------
-    function say2chat(charId, text) { try { pushHistory(charId, { role: 'assistant', content: text }); const c = getChar(charId); if (c) showBanner(c, text); } catch (e) {} }
+    function say2chat(charId, text, mem) { try { if (usingChat()) { dd((o) => { o.pend.push({ kind: 'say', at: Date.now() + 90000, charId: charId, text: text, mem: mem || undefined }); }); return; } } catch (e) {} try { pushHistory(charId, { role: 'assistant', content: text }); const c = getChar(charId); if (c) showBanner(c, text); } catch (e) {} }
     // 弹窗排队：一条一条来，每条停 8 秒；点一下直接跳到对应的地方；锁屏时改成锁屏通知，也不会因为没看到就丢了
     const _bq = []; let _bShow = false;
     function pseudoBanner(title, text, fn, avatar) {
@@ -390,7 +401,7 @@
                 if (!getChar(p.charId)) continue;
                 if (p.kind === 'impAsk' && API_KEY) await doImpAsk(p);
                 else if (p.kind === 'ghostHi' && API_KEY) await doGhostHi(p);
-                else if (p.kind === 'say' && p.text) { say2chat(p.charId, p.text); if (p.mem) remember(p.charId, p.mem, { fact: false }); }
+                else if (p.kind === 'say' && p.text) { say2chat(p.charId, p.text, p.mem); if (p.mem && !usingChat()) remember(p.charId, p.mem, { fact: false }); }
                 else if (p.kind === 'sulk' && API_KEY) { const r = oneLine(await callPersona(p.charId, '我刚刚强行把你锁住的「' + (p.app || '软件') + '」解开了。请你按人设有点小别扭地说一句，口语40字内，别真的生气。只输出这句话。', 1.0)); if (r) { say2chat(p.charId, r); remember(p.charId, '我强行解开了你锁的「' + (p.app || '软件') + '」，你别扭地说了「' + clip(r, 40) + '」', { fact: false }); } }
             } catch (e) {}
         }
@@ -405,7 +416,7 @@
     }
     async function tick() {
         paintLocks(); if (document.hidden || !API_KEY || _busy) return;
-        const C = cfg(); if (!C.consent || !C.master || quiet()) return;
+        const C = cfg(); if (!C.consent || !C.master || quiet() || usingChat()) return;
         await processPend();
         if (await autoReveal()) return;
         const fr = FREQ[C.freq] || FREQ.low, now = Date.now();
@@ -456,7 +467,7 @@
         h += card('② 冒充我发消息', C.imp.on, 'imp', '<p class="hint-line">TA 可以冒充你，给这些人发消息（没勾的绝不会碰）：</p>' + (cs.filter((c) => c.id !== id).map((c) => row(esc(c.name), sw('imp.targets.' + c.id, !!C.imp.targets[c.id]))).join('') || '<p class="hint-line">通讯录里还没有别的角色</p>') + row('事后', seg('imp.tell', [['tell', '立刻告诉我'], ['confess', '过会儿坦白'], ['never', '只记录']], C.imp.tell), '每条都能在“记录”里一键撤回') + row('每天最多', seg('imp.perDay', [[1, '1次'], [2, '2次'], [4, '4次']], C.imp.perDay)), 'imp');
         h += card('③ 锁我的软件', C.lock.on, 'lock', '<p class="hint-line">TA 能锁哪些（设置、TA 的生活页永远锁不了）：</p><div class="tk-chips">' + lockables().map((a) => '<label class="tk-chip' + (C.lock.apps[a.id] ? ' on' : '') + '"><input type="checkbox" data-tk="lock.apps.' + a.id + '" ' + (C.lock.apps[a.id] ? 'checked' : '') + '>' + esc(a.name) + '</label>').join('') + '</div>' + row('最长锁多久', seg('lock.maxMin', [[10, '10分'], [30, '30分'], [60, '1小时'], [120, '2小时']], C.lock.maxMin), '到点自动解开') + row('每天最多', seg('lock.perDay', [[1, '1次'], [2, '2次']], C.lock.perDay)) + '<p class="hint-line">被锁时你可以去哄 TA（TA 看诚意决定），也可以直接强制解锁（TA 会小小地不高兴）。</p>', 'lock');
         h += card('④ 小号加我好友', C.ghost.on, 'ghost', row('身份提示', seg('ghost.spoil', [[false, '盲盒（不告诉我）'], [true, '剧透（我知道是TA）']], C.ghost.spoil), '盲盒模式下你可以自己猜，猜中就揭穿') + row('每周最多', seg('ghost.perWeek', [[1, '1个'], [2, '2个']], C.ghost.perWeek)) + '<p class="hint-line">好友申请会出现在「微信 → 通讯录 → 新的朋友」里。通过后 TA 的小号就是微信里一个普通联系人，直接在微信里聊；聊天详情（右上角「…」）里可以“我认出 TA 了”，TA 也可能自己忍不住坦白。</p>', 'ghost');
-        h += '<p class="section-title">通用</p><div class="pk-perm">' + row('吃醋强度', seg('jeal', [['soft', '轻微'], ['mid', '正常'], ['hard', '强烈']], C.jeal)) + row('行动频率', seg('freq', [['low', '偶尔'], ['mid', '常常'], ['high', '盯紧点']], C.freq)) + row('夜里 23:00–08:00 不行动', sw('quiet', C.quiet)) + '</div>';
+        h += '<p class="section-title">通用</p><div class="pk-perm">' + row('吃醋强度', seg('jeal', [['soft', '轻微'], ['mid', '正常'], ['hard', '强烈']], C.jeal)) + row('行动频率', seg('freq', [['low', '偶尔'], ['mid', '常常'], ['high', '盯紧点']], C.freq)) + row('夜里 23:00–08:00 不行动', sw('quiet', C.quiet)) + row('我在用微信时不打扰', sw('noChat', C.noChat), '等我离开微信再行动') + '</div>';
         const locks = Object.keys(D.locks).filter((k) => D.locks[k].until > Date.now());
         if (locks.length) h += '<p class="section-title">现在被锁着的</p>' + locks.map((k) => { const a = lockables().find((x) => x.id === k) || { name: k }; return '<div class="tk-lk"><b>' + esc(a.name) + '</b><small>剩 ' + leftText(D.locks[k].until) + '</small><button class="btn-small" data-unlock="' + k + '">解锁</button></div>'; }).join('');
         h += '<button class="btn-primary" id="tkNow" style="margin-top:14px">让 ' + esc(actor ? actor.name : 'TA') + ' 现在行动一次</button><p class="hint-line">页面开着时，TA 会按频率自己行动；你在和别的角色聊天时，TA 更容易吃醋。页面关掉后不会行动（网页没法在后台运行）。</p>';

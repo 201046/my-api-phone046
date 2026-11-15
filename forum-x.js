@@ -144,7 +144,13 @@
     function renderTab(keepScroll) { const b = $('fmBody'); if (!b) return; const sc = b.scrollTop; F.render(); if (keepScroll) b.scrollTop = sc; }
     window.__fmx = {
         render: function (tab, body, d) { if (tab === 'feed') renderFeed(body, d); else renderDMList(body, d); badge(); },
-        profile: profile, share: share, openDM: openDM
+        profile: profile, share: share, openDM: openDM,
+        // TA 主动把帖子/一句话发到广场私信里（不再塞进微信聊天框）
+        charDM: function (charId, text, postId) {
+            const k = 'char:' + charId; addMsg(k, 'them', text || '', postId || null);
+            if (dmKey === k) { const dm = DM(); if (dm.th[k]) { dm.th[k].unread = 0; saveDM(dm); } }
+            refreshDM(k); badge();
+        }
     };
     new MutationObserver(() => { const a = $('forumApp'); if (a && !a.classList.contains('hidden')) { badge(); if (!sessionStorage.getItem('fmxOpened')) { sessionStorage.setItem('fmxOpened', '1'); npcMaybeDM(); } } else if (dmEl) { closeDM(); } }).observe($('forumApp'), { attributes: true, attributeFilter: ['class'] });
     badge();
