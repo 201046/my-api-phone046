@@ -163,7 +163,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
         }).catch(function(e){if(n>=3)throw e;return new Promise(function(r){setTimeout(r,400*Math.pow(2,n))}).then(function(){return get(f,n+1)});});
       }
       var bp=new Promise(function(res){var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}res(null)},45000);
-        fetch('bundle.json?v='+B,{credentials:'same-origin',signal:ctl?ctl.signal:undefined}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){clearTimeout(to);res(j)},function(){clearTimeout(to);res(null)});});   // 整包一次下完（1 个请求）；失败才退回逐个下载
+        fetch('bundle.json?v='+B,{credentials:'same-origin',signal:ctl?ctl.signal:undefined}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){clearTimeout(to);res(j&&j.__v===B?j:null)},function(){clearTimeout(to);res(null)});});   // 整包一次下完（1 个请求）；失败才退回逐个下载
       files.forEach(function(f){var p=bp.then(function(b){return(b&&typeof b[f]==='string'&&b[f])?b[f]:get(f)});p.catch(function(){});jobs[f]=p;var d=function(){window.__bcDl=(window.__bcDl||0)+1;try{window.__bcTick&&window.__bcTick();}catch(e){}};p.then(d,d);});
       window.__xsjBoot={B:B,files:files,jobs:jobs};
     })();

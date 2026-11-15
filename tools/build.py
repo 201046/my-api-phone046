@@ -12,5 +12,6 @@ for c in css:
     out.append('/* ==== %s ==== */\n%s\n' % (c, open(c, encoding='utf8').read()))
 open('all.css', 'w', encoding='utf8').write(''.join(out))
 bundle = {f: open(f, encoding='utf8').read() for f in files}
+bundle['__v'] = re.search(r"var B='([^']+)'", h).group(1)   # 版本戳：页面只认和自己 B 相同的 bundle，旧包会被自动忽略
 open('bundle.json', 'w', encoding='utf8').write(json.dumps(bundle, ensure_ascii=False, separators=(',', ':')))
 print('css', len(css), '个 -> all.css；js', len(files), '个 -> bundle.json')
