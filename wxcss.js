@@ -46,7 +46,8 @@
         }
         return ROOTS.map((c) => c + ' ' + sel).join(',');
     }
-    function walk(s) {
+    function walk(s, fn) {
+        fn = fn || ((p) => splitTop(p).map(scopeSel).join(','));
         let out = '', i = 0; const n = s.length;
         const scan = (from, stopAtSemi) => {   // 从 from 开始找最外层的 { ; }，跳过引号和括号（url(data:...) 里可能有 { ; ）
             let q = '', p = 0;
@@ -78,10 +79,77 @@
             const body = s.slice(j + 1, k); i = k + 1;
             if (prelude[0] === '@') {
                 const nm = ((/^@([\w-]+)/.exec(prelude) || [])[1] || '').toLowerCase();
-                out += prelude + '{' + (/^(media|supports|layer|container|document)$/.test(nm) ? walk(body) : body) + '}';   // @keyframes / @font-face 等原样保留
-            } else if (prelude) out += splitTop(prelude).map(scopeSel).join(',') + '{' + body + '}';
+                out += prelude + '{' + (/^(media|supports|layer|container|document)$/.test(nm) ? walk(body, fn) : body) + '}';   // @keyframes / @font-face 等原样保留
+            } else if (prelude) out += fn(prelude) + '{' + body + '}';
         }
         return out;
+    }
+
+    /* ---------------- 兼容层：把别的项目 / 别人分享的 CSS 翻译成小手机真正的写法 ----------------
+     * ① 选择器：.chat-detail-screen / .bubble-me-custom / .timestamp-custom 这类别处的类名 → 小手机聊天页里对应的元素
+     * ② 变量：--bubble-me-bg / --avatar-size / --input-box-bg 这类别处的变量 → 生成对应的真实规则（不用你自己改）
+     * 对不上的（比如语音键、表情键，小手机里没有）会原样留着，不会报错，只是不生效 */
+    const SM = [
+        [/\.chat-detail-screen(?![\w-])/g, '#chatRoomApp'],
+        [/\.(?:bubble-me-custom|msg-bubble-me|bubble-me)(?![\w-])/g, '.user-message .bubble'],
+        [/\.(?:bubble-them-custom|msg-bubble-them|bubble-them)(?![\w-])/g, '.ai-message .bubble'],
+        [/\.(?:timestamp-custom|msg-time-marker-pill|date-divider)(?![\w-])/g, '.time-sep'],
+        [/\.msg-avatar-custom(?![\w-])/g, '.avatar-small'],
+        [/\.msg-redpacket-card(?![\w-])/g, '.msg-card.card-redpacket'],
+        [/\.msg-transfer-card(?![\w-])/g, '.msg-card.card-transfer'],
+        [/\.msg-transfer-(?:label|amount)(?![\w-])/g, '.mc-t1'],
+        [/\.msg-transfer-(?:subtitle|status-text)(?![\w-])/g, '.mc-t2'],
+        [/\.msg-(?:transfer|redpacket)-icon(?![\w-])/g, '.mc-ic'],
+        [/\.input-area-custom(?![\w-])/g, '.input-area'],
+        [/\.input-btn-plus(?![\w-])/g, '.attach-btn'],
+        [/\.input-action-bar-custom(?![\w-])/g, '#userInput'],
+        [/\.chat-header-title(?![\w-])/g, '#chatTitle'],
+        [/\.header-avatar-container(?![\w-])/g, '#chatAvatar']
+    ];
+    const R = '#chatRoomApp ', ME = R + '.user-message .bubble', TH = R + '.ai-message .bubble', TS = R + '.time-sep', IN = R + '#userInput', TR = R + '.msg-card.card-transfer';
+    const VM = [   // [别处的变量, 小手机里的选择器, 属性]
+        ['--chat-bg-color', R + '#chatBox', 'background-color'], ['--chat-bg-image', R + '#chatBox', 'background-image'],
+        ['--chat-messages-padding', R + '#chatBox', 'padding'], ['--chat-messages-gap', R + '#chatBox', 'gap'], ['--chat-message-max-width', R + '.bubble-wrapper', 'max-width'],
+        ['--chat-header-bg', R + '.app-header', 'background'], ['--chat-header-title-color', R + '.app-header #chatTitle', 'color'],
+        ['--chat-header-title-size', R + '.app-header #chatTitle', 'font-size'], ['--chat-header-title-weight', R + '.app-header #chatTitle', 'font-weight'],
+        ['--chat-header-icon-color', R + '.app-header button', 'color'],
+        ['--bubble-me-bg', ME, 'background'], ['--bubble-me-bg-gradient', ME, 'background-image'], ['--bubble-me-color', ME, 'color'], ['--bubble-me-font-size', ME, 'font-size'],
+        ['--bubble-me-line-height', ME, 'line-height'], ['--bubble-me-padding', ME, 'padding'], ['--bubble-me-radius', ME, 'border-radius'], ['--bubble-me-shadow', ME, 'box-shadow'], ['--bubble-me-border', ME, 'border'],
+        ['--bubble-them-bg', TH, 'background'], ['--bubble-them-bg-gradient', TH, 'background-image'], ['--bubble-them-color', TH, 'color'], ['--bubble-them-font-size', TH, 'font-size'],
+        ['--bubble-them-line-height', TH, 'line-height'], ['--bubble-them-padding', TH, 'padding'], ['--bubble-them-radius', TH, 'border-radius'], ['--bubble-them-shadow', TH, 'box-shadow'], ['--bubble-them-border', TH, 'border'],
+        ['--avatar-size', R + '.message .avatar-small', 'width'], ['--avatar-size', R + '.message .avatar-small', 'height'], ['--avatar-radius', R + '.message .avatar-small', 'border-radius'],
+        ['--avatar-border', R + '.message .avatar-small', 'border'], ['--avatar-shadow', R + '.message .avatar-small', 'box-shadow'],
+        ['--timestamp-color', TS, 'color'], ['--timestamp-size', TS, 'font-size'], ['--timestamp-weight', TS, 'font-weight'],
+        ['--date-divider-bg', TS, 'background'], ['--date-divider-color', TS, 'color'], ['--date-divider-size', TS, 'font-size'], ['--date-divider-weight', TS, 'font-weight'],
+        ['--date-divider-padding', TS, 'padding'], ['--date-divider-radius', TS, 'border-radius'],
+        ['--system-msg-bg', R + '.sys-msg', 'background'], ['--system-msg-color', R + '.sys-msg', 'color'],
+        ['--transfer-card-bg', TR, 'background'], ['--transfer-card-radius', TR, 'border-radius'], ['--transfer-card-shadow', TR, 'box-shadow'], ['--transfer-card-border', TR, 'border'],
+        ['--input-area-bg', R + '.input-area', 'background'], ['--input-area-border-top', R + '.input-area', 'border-top'], ['--input-area-padding', R + '.input-area', 'padding'],
+        ['--input-box-bg', IN, 'background'], ['--input-box-color', IN, 'color'], ['--input-box-radius', IN, 'border-radius'], ['--input-box-padding', IN, 'padding'],
+        ['--input-box-font-size', IN, 'font-size'], ['--input-box-border', IN, 'border'], ['--input-box-shadow', IN, 'box-shadow'], ['--input-caret-color', IN, 'caret-color'],
+        ['--input-box-placeholder', IN + '::placeholder', 'color'],
+        ['--send-btn-bg', R + '#sendBtn', 'background'], ['--send-btn-color', R + '#sendBtn', 'color'], ['--send-btn-radius', R + '#sendBtn', 'border-radius'], ['--send-btn-shadow', R + '#sendBtn', 'box-shadow'],
+        ['--plus-btn-color', R + '.attach-btn', 'color'], ['--plus-btn-bg', R + '.attach-btn', 'background']
+    ];
+    function remapSel(sel) { let t = sel; SM.forEach((r) => { t = t.replace(r[0], r[1]); }); return t; }
+    function varRules(text) {   // 读出文字里所有「--变量: 值」，生成真正生效的规则
+        const vars = {}, re = /(--[\w-]+)\s*:\s*((?:[^;}'"(]|\([^)]*\)|"[^"]*"|'[^']*')+)/g; let m;
+        while ((m = re.exec(text))) vars[m[1]] = m[2].trim();
+        const by = {};
+        VM.forEach((x) => {
+            const v = vars[x[0]]; if (v == null || v === '' || /^(initial|inherit|unset)$/i.test(v)) return;
+            if (/-gradient$/.test(x[0]) && /^none$/i.test(v)) return;
+            (by[x[1]] = by[x[1]] || []).push(x[2] + ':' + v + ' !important');
+        });
+        let out = Object.keys(by).map((k) => k + '{' + by[k].join(';') + '}').join('');
+        if (/\.chat-detail-screen|--chat-bg-/.test(text)) out += R + '#chatBox{background:transparent !important}';   // 聊天区自己有底色，会盖住整页背景，这里放开让背景透出来
+        return out;
+    }
+    function compat(text) {
+        const src = String(text || '').replace(/\/\*[\s\S]*?\*\//g, '');
+        let mapped = src; try { mapped = walk(src, (p) => splitTop(p).map(remapSel).join(',')); } catch (e) { }
+        let extra = ''; try { extra = varRules(src); } catch (e) { }
+        return extra + mapped;   // 翻译出来的规则放前面：你自己写的规则在后面，同样的地方以你写的为准
     }
     function scopeCss(text) { return walk(String(text || '').replace(/\/\*[\s\S]*?\*\//g, '')); }
 
@@ -92,7 +160,7 @@
             if (!st) { st = document.createElement('style'); st.id = 'wxCssStyle'; }
             document.head.appendChild(st);   // 每次都挪到 <head> 最后，盖得过全局自定义 CSS
             const off = !on() || /[?&]nocss=1/.test(location.search); let txt = css();
-            if (!off && txt && scoped()) { try { txt = scopeCss(txt); } catch (e) { } }
+            if (!off && txt) { txt = compat(txt); if (scoped()) { try { txt = scopeCss(txt); } catch (e) { } } }
             st.textContent = off ? '' : txt;
         } catch (e) { }
         try { window.dispatchEvent(new Event('themechange')); } catch (e) { }   // 让主题页里的聊天预览跟着刷新
@@ -149,7 +217,7 @@
         const o = (plain.match(/\{/g) || []).length, c = (plain.match(/\}/g) || []).length;
         if (o !== c) res.bad.push({ snip: '', why: '花括号不配对：{ 有 ' + o + ' 个，} 有 ' + c + ' 个，多半是漏写或多写了一个' });
         if (/\/\*/.test(txt.replace(/\/\*[\s\S]*?\*\//g, ''))) res.bad.push({ snip: '', why: '有一段 /* 注释没有用 */ 结尾，它后面的内容会被浏览器整个吞掉' });
-        const list = chunks(txt);
+        const list = chunks(compat(txt));
         if (!list.some((x) => /\{/.test(x.t))) { res.fatal = '没认出任何样式规则，需要写成「选择器{属性:值;}」的样子'; return res; }
         const tmp = document.createElement('style'); tmp.media = 'not all'; document.head.appendChild(tmp);
         try {
@@ -243,7 +311,7 @@
             + '<p class="dd-tip" style="margin:-4px 0 8px">只管微信里的样子（聊天列表、聊天页、通讯录、发现、我、群聊、聊天详情），不会改到桌面和别的 App。可以单独导出分享，也可以导入别人的。</p>'
             + '<div class="wx-row"><span>启用微信专用 CSS</span><input type="checkbox" class="ios-switch" id="wxOn"></div>'
             + '<div class="wx-row"><span>只作用在微信里<small>开着：别人分享的 CSS 不用改选择器，自动只在微信里生效；关掉：原样生效，可能影响别处</small></span><input type="checkbox" class="ios-switch" id="wxSc"></div>'
-            + '<div class="wx-row"><span>我的方案<small id="wxPCnt"></small></span><button id="wxPNew" class="btn-secondary" style="flex:none;padding:5px 12px">＋ 把现在的存为新方案</button></div><div id="wxPl" class="wx-pl"></div>'
+            + '<div class="wx-row"><span style="flex:1;min-width:0">我的方案<small id="wxPCnt"></small></span><button id="wxPNew" class="btn-secondary" style="flex:none;width:auto;white-space:nowrap;padding:6px 12px;font-size:13px">＋ 把现在的存为新方案</button></div><div id="wxPl" class="wx-pl"></div>'
             + '<textarea id="wxTa" class="input-text wx-ta" spellcheck="false" placeholder="把微信美化的 CSS 粘贴到这里，会立刻生效。&#10;例如：&#10;.user-message .bubble{background:#ffd6e0}&#10;.ai-message .bubble{border-radius:18px}"></textarea>'
             + '<div id="wxSt" class="wx-st"></div>'
             + '<div class="wx-btns"><button id="wxImp" class="btn-secondary">导入 .css</button><button id="wxExp" class="btn-secondary">导出 .css</button><button id="wxCp" class="btn-secondary">复制全部</button><button id="wxClr" class="btn-secondary">清空</button></div>'
