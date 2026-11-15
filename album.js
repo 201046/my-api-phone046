@@ -206,20 +206,17 @@
         return cv.toDataURL('image/jpeg', 0.88);
     }
     function sget(k, d) { try { const v = store.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
-    async function genPhoto(desc, who) {
+    async function genPhoto(desc, who, cid) {
         const mode = sget('imgGenMode', 'card'), prompt = desc + '，高清，柔和自然光，细节丰富';
         const shrink = (u) => new Promise(r => { const im = new Image(); im.onload = () => { try { const sc = Math.min(1, 1024 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); r(cv.toDataURL('image/jpeg', 0.85)); } catch (e) { r(u); } }; im.onerror = () => r(null); im.src = u; });
         try {
             if (mode === 'free') {
                 const res = await fetch('https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=768&height=768&nologo=true&seed=' + (Date.now() % 99999));
                 if (res.ok) { const b = await res.blob(), u = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); const s = await shrink(u); if (s) return { src: s, gen: false }; }
-            } else if (mode === 'api') {
-                let base = String(sget('imgGenUrl', '') || '').trim().replace(/\/+$/, ''); const key = sget('imgGenKey', '') || (typeof API_KEY !== 'undefined' ? API_KEY : '');
-                if (base) {
-                    if (!/\/images\/generations$/.test(base)) base += '/images/generations';
-                    const res = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model: sget('imgGenModel', '') || 'dall-e-3', prompt: prompt, n: 1, size: '1024x1024', response_format: 'b64_json' }) });
-                    if (res.ok) { const j = await res.json(), d = j.data && j.data[0]; if (d && d.b64_json) { const s = await shrink('data:image/png;base64,' + d.b64_json); if (s) return { src: s, gen: false }; } }
-                }
+            } else if (mode === 'api' && window.ChatX) {   // 和聊天同一套：每日上限 / 超时 / 不自动重发
+                const r = await ChatX.request(cid || '', desc, Date.now(), 1024);
+                if (r && r.img) return { src: r.img, gen: false };
+                if (r && r.imgUrl) { const s = await shrink(r.imgUrl); if (s) return { src: s, gen: false }; }
             }
         } catch (e) { }
         return { src: drawCard(desc, who), gen: true };
@@ -232,7 +229,7 @@
             const ph = P(a.id), caps = ph.slice(-6).map(p => '- ' + (p.by === 'me' ? '我' : '你') + '放的：' + (p.cap || p.desc || '一张照片')).join('\n');
             const out = await chatCompletion([{ role: 'system', content: personaSystem(c) }, { role: 'user', content: '我们有一本共同相册「' + a.name + '」，里面已有：\n' + (caps || '（还没有照片）') + '\n请你以角色身份，往相册里放一张你想放的照片（比如你拍的、你们的回忆、你今天看到的东西）。要符合你的人设和我们的关系。只输出 JSON：{"desc":"照片画面的具体描述（中文，30~80字，人物/场景/光线/细节）","cap":"你给照片写的一句话说明（口语，20字以内，不要括号动作）"}' }], 1.0);
             const j = parseJSONLoose(out); if (!j || !j.desc) throw new Error('TA 这次没挑好，再试一次');
-            const r = await genPhoto(String(j.desc).slice(0, 200), c.name), arr = P(a.id);
+            const r = await genPhoto(String(j.desc).slice(0, 200), c.name, c.id), arr = P(a.id);
             arr.push({ id: uid('p'), src: r.src, by: c.id, cap: String(j.cap || '').slice(0, 40), desc: String(j.desc).slice(0, 200), gen: r.gen, ts: Date.now() }); SP(a.id, arr);
             render(); uiAlert(c.name + ' 放了一张照片进来');
         } catch (e) { uiAlert('失败：' + (e && e.message || e)); render(); }

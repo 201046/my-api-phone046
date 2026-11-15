@@ -10,7 +10,7 @@
         characters: '角色与聊天记录', allMoments: '朋友圈', worldbook: '世界书', worldbooks: '世界书', worldbookData: '世界书', worldbookGlobal: '世界书',
         uiSettings: '壁纸与界面设置', homeLayout: '桌面布局与自定义图标', myThemes: '我的主题', stickers: '表情包', myAvatarData: '我的头像',
         contacts: '通讯录', groups: '群聊', customFonts: '导入字体清单', cardStyles: '卡片美化', bubbleDeco: '气泡装饰', homelandChar: '小家园',
-        forumHotList: '广场热帖', xhData: '小红书数据', mapCityCache: '地图缓存', weatherCache: '天气缓存', swTrCache: '翻译缓存', customCss: '自定义 CSS'
+        forumHotList: '广场热帖', xhData: '小红书数据', mapCityCache: '地图缓存', weatherCache: '天气缓存', swTrCache: '翻译缓存', customCss: '自定义 CSS', wxCss: '微信专用 CSS'
     };
 
     function fmt(b) {

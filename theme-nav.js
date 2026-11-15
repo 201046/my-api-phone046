@@ -332,6 +332,7 @@
     var gCss = $('uiCssOn') && $('uiCssOn').closest('.cell-group'), tip = sa.querySelector('.dd-tip');
     sub('adv', '自定义 CSS', [gCss, $('uiCssFile'), $('uiCssImportBtn'), $('uiCssClearBtn')]);
     late('adv', '主题工坊（CSS 片段 · 变量 · 导入 / 导出主题包）', ['cwOpenWs']);
+    late('adv', '微信专用美化 CSS', ['wxCssThemeBtn'], '只改微信里的样子（聊天列表 / 聊天页 / 通讯录 / 发现 / 我 / 群聊），可以单独导入、导出，和上面的全局 CSS、我的主题互不影响。', 'btn-secondary');
     if (tip) { tip.classList.add('hint-line'); tip.removeAttribute('style'); bodies.adv.appendChild(tip); }
   })();
 

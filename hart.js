@@ -89,7 +89,7 @@
         art_post: [
             TONE,
             ['metaL', '左上角小字', 'text'], ['metaR', '右上角小字', 'text'],
-            ['avL', '左边头像（不选 = 我自己的头像；不想要就点「不显示」）', 'img'], ['avR', '右边头像（不选 = 你最近打开的聊天里的 TA；不想要就点「不显示」）', 'img'],
+            ['avL', '左边头像（不选 = 默认头像；换成自己的图点「换图」，点「清除」回到默认，点「不显示」就整个藏起来）', 'img'], ['avR', '右边头像（不选 = 默认头像；换成自己的图点「换图」，点「清除」回到默认，点「不显示」就整个藏起来）', 'img'],
             ['pillL', '左边小气泡（点下面的颜文字，或自己粘贴）', 'text', 'face'], ['pillR', '右边小气泡', 'text', 'face'],
             ['name', '@ 后面的名字（可以写 {name}）', 'text'], ['tag', '邮戳标签', 'text'],
             ['title', '标题', 'text'], ['quote', '引用的话', 'area'],
@@ -113,7 +113,7 @@
         ],
         art_glass: [
             TONE,
-            ['av', '头像（不选 = 你最近打开的聊天里的 TA；不想要就点「不显示」）', 'img'],
+            ['av', '头像（不选 = 默认头像；换成自己的图点「换图」，点「清除」回到默认，点「不显示」就整个藏起来）', 'img'],
             ['time', '时间', 'text'], ['say', '一句话', 'area'], ['date', '日期', 'text'],
             ['div', '分割线', 'text', true],
             ['p1', '照片 1', 'img'], ['p2', '照片 2', 'img'], ['p3', '照片 3', 'img'],
@@ -179,8 +179,7 @@
         const av = (img, fallback, slot, cls) => { const has = img && img !== 'none', off = img === 'none'; return '<span class="' + cls + (off ? ' av-off' : '') + '" data-slot="' + slot + '"' + (has ? ' style="' + bgOf(img) + '"' : '') + '>' + (has || off ? '' : fallback) + '</span>'; };   // v140：「不显示」真的不显示（以前会塞一个默认头像，所以怎么清都清不掉）
         const lk = (k === 'art_post' || k === 'art_glass') ? look(d) : { v: '', bg: '', cf: '' };
         if (k === 'art_post') {
-            const me = (() => { try { return defMyAvatarInner(); } catch (e) { try { return myAvatarInner(); } catch (e2) { return ''; } } })();   // v140：用主号自己的头像；以前用 myAvatarInner，会跟着「最近打开的聊天」里的小号头像乱变
-            const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
+            const me = star0(), ta = star0();   // v141：头像永远是固定的默认头像（星星），不再自己跟着主号 / 最近打开的聊天换；想换就点编辑里的「换图」，不想要点「清除」
             const noAv = d.avL === 'none' && d.avR === 'none';
             return root('ap-w', '<div class="art-c t-' + tone + ' ap"' + lk.cf + (lk.v ? ' style="' + esc(lk.v) + '"' : '') + '>' +
                 ((d.metaL || d.metaR) ? '<div class="ap-top"><span>' + f(d.metaL) + '</span><span>' + f(d.metaR) + '</span></div>' : '') +
@@ -223,7 +222,7 @@
                 '</div>');
         }
         if (k === 'art_glass') {
-            const ta = X._c ? charAvatarInner(X._c) : (() => { try { return DEFAV(); } catch (e) { return ''; } })();
+            const ta = star0();   // v141：固定默认头像，不再跟着最近打开的聊天换
             const pic = (slot) => d[slot] ? '<span class="ag-p" data-slot="' + slot + '" style="' + bgOf(d[slot]) + '"></span>' : '<span class="ag-p e" data-slot="' + slot + '"><i>✧</i></span>';
             const ps = String(fill(d.pct, X)).trim(), pct = parseFloat(ps), hasP = ps !== '' && isFinite(pct), pv = Math.max(0, Math.min(100, pct));
             return root('ag-w', '<div class="art-c t-' + tone + ' ag"' + lk.cf + (lk.v || lk.bg ? ' style="' + esc(lk.v + lk.bg) + '"' : '') + '>' +
@@ -247,9 +246,22 @@
             r.it.data = r.it.data || {}; r.it.data[slot] = data; saveHome(r.h); renderHome();
         }, slot[0] === 'p' ? 640 : 360);
     }
+    // v141：头像换过之后再点它，直接问「换图 / 清除 / 不显示」；还是默认头像时点一下就是选图
+    async function avSlot(id, slot) {
+        const r = itemOf(id), cur = (r.it && r.it.data && r.it.data[slot]) || '';
+        if (!cur) { pickSlot(id, slot); return; }
+        let v = null;
+        try { v = await uiChoose('这个头像要怎么处理？', [{ label: '换一张图', v: 'pick', primary: true }, { label: '清除（回到默认头像）', v: 'clear' }, { label: '不显示头像', v: 'none' }, { label: '取消', v: null }]); } catch (e) { }
+        if (v === 'pick') { pickSlot(id, slot); return; }
+        if (v !== 'clear' && v !== 'none') return;
+        const r2 = itemOf(id); if (!r2.it) return;
+        r2.it.data = r2.it.data || {};
+        if (v === 'clear') delete r2.it.data[slot]; else r2.it.data[slot] = 'none';
+        saveHome(r2.h); renderHome();
+    }
     function click(it, e) {
         const s = e && e.target && e.target.closest ? e.target.closest('[data-slot]') : null;
-        if (s && SLOTS[it.kind] && SLOTS[it.kind].indexOf(s.dataset.slot) >= 0) { pickSlot(it.id, s.dataset.slot); return; }
+        if (s && SLOTS[it.kind] && SLOTS[it.kind].indexOf(s.dataset.slot) >= 0) { if (/^av/.test(s.dataset.slot)) avSlot(it.id, s.dataset.slot); else pickSlot(it.id, s.dataset.slot); return; }
         edit(it.id);
     }
 
@@ -259,7 +271,7 @@
         m.addEventListener('mousedown', (e) => { if (e.target === m) m.remove(); });
         (document.querySelector('.phone') || document.body).appendChild(m); return m;
     }
-    const avStatus = (v) => v === 'none' ? '当前：不显示' : v ? '当前：自己上传的图' : '当前：自动';
+    const avStatus = (v) => v === 'none' ? '当前：不显示' : v ? '当前：自己上传的图' : '当前：默认头像';
     function fontSelect(k, v) {
         const X = window.XFonts; if (!X) return '<p class="hart-tip">字体模块还没加载好，稍后再打开试试</p>';
         let h = '<select class="hart-sel" data-fk="' + k + '"><option value="">跟随全局字体（默认）</option>';
@@ -276,7 +288,7 @@
             if (fd[3]) { const L = fd[3] === 'face' ? FACES : DIVS; o += '<div class="hart-chips">' + L.map((x, i) => '<button type="button" data-chip="' + i + '" data-set="' + (fd[3] === 'face' ? 'face' : 'div') + '" data-for="' + k + '">' + esc(x) + '</button>').join('') + '</div>'; }
         } else if (type === 'area') o += '<textarea data-k="' + k + '" rows="3">' + esc(v) + '</textarea>';
         else if (type === 'pick') o += '<div class="hart-pick" data-k="' + k + '">' + fd[3].map(p => '<button type="button" data-pk="' + p[0] + '" class="' + (String(v) === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>';
-        else if (type === 'img') o += '<div class="hart-img" data-k="' + k + '"><span class="hi-pv"' + (v && v !== 'none' ? ' style="' + bgOf(v) + '"' : '') + '></span><button type="button" data-a="pick" data-k="' + k + '">换图</button>' + (/^av/.test(k) ? '<button type="button" data-a="clear" data-k="' + k + '">自动</button><button type="button" data-a="none" data-k="' + k + '">不显示</button><em class="hi-st">' + avStatus(v) + '</em>' : '<button type="button" data-a="clear" data-k="' + k + '">清除</button>') + '</div>';
+        else if (type === 'img') o += '<div class="hart-img" data-k="' + k + '"><span class="hi-pv"' + (v && v !== 'none' ? ' style="' + bgOf(v) + '"' : '') + '></span><button type="button" data-a="pick" data-k="' + k + '">换图</button>' + (/^av/.test(k) ? '<button type="button" data-a="clear" data-k="' + k + '">清除</button><button type="button" data-a="none" data-k="' + k + '">不显示</button><em class="hi-st">' + avStatus(v) + '</em>' : '<button type="button" data-a="clear" data-k="' + k + '">清除</button>') + '</div>';
         else if (type === 'color') { const ok = !!hex6(v); o += '<div class="hart-clr" data-k="' + k + '"><input type="color" data-ck="' + k + '" value="' + (ok ? v : '#ffffff') + '"><span class="hc-st">' + (ok ? v : '跟随默认') + '</span><button type="button" data-a="cclear" data-k="' + k + '">恢复默认</button></div>'; }
         else if (type === 'range') { const n = parseInt(v, 10) || 0; o += '<div class="hart-rng"><input type="range" data-rk="' + k + '" min="' + fd[3][0] + '" max="' + fd[3][1] + '" step="' + fd[3][2] + '" value="' + n + '"><b>' + n + '%</b></div>'; }
         else if (type === 'font') o += '<div class="hart-fsel" data-k="' + k + '">' + fontSelect(k, v) + '</div><div class="hart-fprev" data-fp="' + k + '"' + (fontCss(v) ? ' style="font-family:' + esc(fontCss(v)) + '"' : '') + '>你好呀，今天也要开心～ Hello 0123</div><div class="hart-chips"><button type="button" data-a="fontfile" data-k="' + k + '">＋ 导入我自己的字体文件（ttf / otf / woff）</button></div>';
