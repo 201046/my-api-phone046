@@ -223,3 +223,6 @@ html[data-theme="mpb"] .lock-widget { background: rgba(255, 255, 255, .62); bord
 
 /* 默认没有背景：相纸直接挂在壁纸上；选「加一块底板」才有圆角底 */
 .aw.bg-none, .aw.bg-none.t-light, .aw.bg-none.t-ink, .aw.bg-none.t-pink { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* v153：拍立得墙按需要缩小（宽度由 arrangeWall 算好放在 --wpx 里，高度跟着宽度等比变小） */
+.hw-art.aw-fit{width:var(--wpx)!important;max-width:100%}

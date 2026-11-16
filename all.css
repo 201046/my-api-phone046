@@ -6651,3 +6651,6 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .fm-dpic .bubble.gen-card{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:22px 20px;border-radius:16px;box-shadow:none;text-align:center}
 .fm-dpic .gen-rr{margin:8px 0 0}
 .fm-cin{bottom:-40px;padding:10px 0 16px;border-top:.5px solid var(--border-color)}
+
+/* v153：拍立得墙按需要缩小（宽度由 arrangeWall 算好放在 --wpx 里，高度跟着宽度等比变小） */
+.hw-art.aw-fit{width:var(--wpx)!important;max-width:100%}

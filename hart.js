@@ -164,7 +164,7 @@
     /* ---------- 渲染 ---------- */
     function html(w) {
         const k = w.kind, d = Object.assign({}, DEF[k] || {}, w.data || {}), X = ctx(), f = (s) => esc(fill(s, X));
-        const root = (cls, inner) => '<div class="hw hw-art art wide ' + cls + '" data-w="' + w.id + '">' + inner + '</div>';
+        const root = (cls, inner) => '<div class="hw hw-art art wide ' + cls + (w.wpx ? ' aw-fit' : '') + '" data-w="' + w.id + '"' + (w.wpx ? ' style="--wpx:' + (+w.wpx || 0) + 'px"' : '') + '>' + inner + '</div>';
         const sz = ['s', 'm', 'l'].indexOf(d.sz) >= 0 ? d.sz : 'm';
         if (k === 'art_title') {
             const fam = d.font === 'sign' ? 'sign' : d.font === 'serif' ? 'serif' : d.font === 'script' ? 'script' : 'song';
@@ -458,7 +458,7 @@
 
     /* v133：拍立得墙那一页（第 3 页）只放：顶部挂绳拍立得 + 下面一行 4 个图标往下排。
        不放手账卡 / 倒数日卡（旧的会被拿掉）；这一页放不下的图标会去后面新的一页。别的页不动。 */
-    function arrangeWall(h) {
+    function arrangeWall(h, keep) {
         const g = $('desktopGrid'), cs = g ? getComputedStyle(g) : null, num = (v) => parseFloat(v) || 0;
         const cw = g && g.clientWidth ? g.clientWidth - num(cs.paddingLeft) - num(cs.paddingRight) : 0;
         if (!(cw > 100)) return false;
@@ -473,14 +473,19 @@
         const np = Math.max(h.pages || 1, pg + 1), cnt = (p) => h.items.filter(x => isI(x) && (x.page || 0) === p).length;
         const tot = h.items.filter(isI).length, base = Math.floor(tot / np);
         const wcap = 4 * Math.max(1, Math.floor((H - (WTOP + probeH('art_wall', wall.data, cw) + 12) + 6) / STEP));
-        for (let n = 0; n < 12 && cnt(pg) < base && cnt(pg) < wcap; n++) {
+        for (let n = 0; !keep && n < 12 && cnt(pg) < base && cnt(pg) < wcap; n++) {
             let best = -1, bc = 0; for (let p = 0; p < np; p++) { if (p !== pg && cnt(p) > bc) { bc = cnt(p); best = p; } }
             if (best < 0 || bc <= cnt(pg) + 1) break;
             const mv = h.items.filter(x => isI(x) && (x.page || 0) === best).pop(); if (!mv) break;
             mv.page = pg; icons.push(mv);
         }
-        const wH = probeH('art_wall', wall.data, cw);
-        ['gr', 'gc', 'chk', 'pg', 'sw', 'sh'].forEach(k => { delete wall[k]; }); wall.fx = 0; wall.fy = WTOP;
+        // v153：墙不够高就等比缩小（最小 50%，居中），保证这一页的图标都放得下、不挤到后面新的一页
+        const need = Math.max(1, Math.ceil(icons.length / 4));
+        let sc = 1, wH = probeH('art_wall', wall.data, cw);
+        while (sc > 0.5 && Math.floor((H - (WTOP + wH + 12) + 6) / STEP) < need) { sc = Math.round((sc - 0.05) * 100) / 100; wH = probeH('art_wall', wall.data, Math.round(cw * sc)); }
+        ['gr', 'gc', 'chk', 'pg', 'sw', 'sh'].forEach(k => { delete wall[k]; });
+        if (sc < 1) { wall.wpx = Math.round(cw * sc); wall.fx = +((1 - sc) / 2).toFixed(4); } else { delete wall.wpx; wall.fx = 0; }
+        wall.fy = WTOP;
         const y0 = WTOP + wH + 12, fit1 = Math.max(1, Math.floor((H - y0 + 6) / STEP)), fitN = Math.max(1, Math.floor((H - TOP + 6) / STEP));
         const putRow = (list, p, y, tag) => list.forEach((it, k) => {
             const x = k * (cw - Iw) / 3;      // 一行最多 4 个，不满的靠左，和上面的格子对齐
@@ -601,5 +606,19 @@
             if (arrangeWall(h)) saveHome(h);
             renderHome(); try { renderHomeEdit(); } catch (e) { }
         } catch (e) { console.warn('hart wall page', e); }
+    }, 0);
+    // v153：以前在窗口较矮的地方（App 内置浏览器等）打开过，图标被挤到后面新的一页：这里一次性搬回墙那一页，墙自动缩小让它们放得下。旧样子备份在 homeLayoutBeforeFit
+    if (!fresh && !mig) whenVisible(() => {
+        try {
+            const h = getHome(), wall = h.items.find(x => x.t === 'w' && x.kind === 'art_wall');
+            if (h.hartLay !== 4 || h.hartFit || !wall) return;
+            h.hartFit = 1; const pg = wall.page || 0;
+            const back = h.items.filter(x => (x.t === 'a' || x.t === 'f') && (x.page || 0) > pg && /^w\d+_\d+$/.test(x.pg || ''));
+            if (!back.length) { saveHome(h); return; }
+            store.setItem('homeLayoutBeforeFit', JSON.stringify(h));
+            back.forEach(x => { x.page = pg; });
+            if (arrangeWall(h, true)) { while (h.pages > pg + 1 && !h.items.some(x => (x.page || 0) === h.pages - 1)) h.pages--; saveHome(h); }
+            renderHome(); try { renderHomeEdit(); } catch (e) { }
+        } catch (e) { console.warn('hart fit', e); }
     }, 0);
 })();

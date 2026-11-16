@@ -23,8 +23,56 @@
     <script>try{var __d=document.documentElement,__a=+localStorage.getItem('xsj_sbadd')||0,__h=+localStorage.getItem('xsj_hdh')||0;if(__a>0&&__a<=40)__d.style.setProperty('--sb-add',__a+'px');if(__h>=40&&__h<=72)__d.style.setProperty('--hd-h',__h+'px');}catch(e){}</script>
     <meta http-equiv="Cache-Control" content="no-cache">
     <script>try{var __g=JSON.parse(localStorage.getItem('xsj_bootcfg')||'null');if(__g&&__g.on===0)document.documentElement.classList.add('bc-off');}catch(e){}</script>
-    <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}window.__xsjRetryUI=function(){var c=document.getElementById('bootCover');if(!c||c.__retry)return;c.__retry=1;c.innerHTML='<div style="text-align:center;color:#8a6f7c;font-size:14px;line-height:1.8;padding:0 32px;max-width:100%">网络有点不稳，页面没加载完整<br><button type="button" onclick="location.reload()" style="margin-top:14px;padding:9px 28px;border:0;border-radius:999px;background:var(--theme-color,#e8a0b8);color:#fff;font-size:14px;font-family:inherit">重新加载</button></div>';};
-setTimeout(function(){var d=document.documentElement;if(d.classList.contains('app-ready'))return;if(typeof window.openApp==='function'&&typeof window.getChars==='function')d.classList.add('app-ready');else window.__xsjRetryUI();},30000);try{var __pc=+(localStorage.getItem('xsj_fontpend')||0);if(__pc>=2){localStorage.removeItem('xsj_font');localStorage.removeItem('xsj_fontpend');localStorage.setItem('xsj_font_bad','1');}var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){localStorage.setItem('xsj_fontpend',String(__pc+1));var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.setAttribute('data-xfont','1');__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
+    <script>try{var __b=JSON.parse(localStorage.getItem('xsj_boot')||'null');if(__b){var __r=document.documentElement;for(var __k in __b.v)__r.style.setProperty(__k,__b.v[__k]);if(__b.t)__r.setAttribute('data-theme',__b.t);if(__b.m)__r.classList.add('theme-mono');}}catch(e){}window.__xsjRescueUI=function(c){
+  /* v154：页面进不去时的「数据急救」。不依赖小手机本体的任何脚本，直接读 IndexedDB 导出和「设置 → 备份」同格式的文件。
+     分两步：先读数据，读好再出现「保存」按钮（iOS 要求分享必须由一次点击直接触发）。 */
+  var box=c&&c.firstElementChild; if(!box)return;
+  var wrap=document.createElement('div'); wrap.style.cssText='margin-top:22px;padding-top:16px;border-top:1px solid rgba(138,111,124,.25)';
+  var tip=document.createElement('div'); tip.style.cssText='font-size:12px;line-height:1.7;opacity:.8'; tip.textContent='重新加载还是进不去？先把数据导出来保管好（不含 API Key），之后随时能在「设置 → 备份」里还原。';
+  var msg=document.createElement('div'); msg.style.cssText='margin-top:8px;font-size:12px;line-height:1.7;color:#8a6f7c';
+  var b1=document.createElement('button'); b1.type='button'; b1.textContent='导出数据备份';
+  var st='margin-top:10px;padding:9px 24px;border:1px solid #8a6f7c;border-radius:999px;background:transparent;color:#8a6f7c;font-size:14px;font-family:inherit';
+  b1.style.cssText=st; wrap.appendChild(tip); wrap.appendChild(b1); wrap.appendChild(msg); box.appendChild(wrap);
+  function say(t){ msg.textContent=t; }
+  function pad(n){ return ('0'+n).slice(-2); }
+  b1.onclick=function(){
+    b1.disabled=true; say('正在读取数据…');
+    var req; try{ req=indexedDB.open('xsj-store'); }catch(e){ b1.disabled=false; say('读取不到数据：'+(e&&e.message||e)); return; }
+    req.onupgradeneeded=function(){ try{ req.result.createObjectStore('kv'); }catch(e){} };   // 和小手机本体建库的方式一致，避免这里误建出一个空库
+    req.onerror=function(){ b1.disabled=false; say('读取不到数据：'+(req.error&&req.error.message||'')); };
+    req.onsuccess=function(){
+      var db=req.result;
+      if(!db.objectStoreNames.contains('kv')){ db.close(); b1.disabled=false; say('这个入口下没有找到数据（桌面版和网页版的数据是分开的，请在原来打开的那一边操作）'); return; }
+      var keys={},n=0,SECRET=['customApiKey','apiPresets','xt_mcp'],cur;
+      try{ cur=db.transaction('kv').objectStore('kv').openCursor(); }catch(e){ db.close(); b1.disabled=false; say('读取失败：'+(e&&e.message||e)); return; }
+      cur.onerror=function(){ db.close(); b1.disabled=false; say('读取失败'); };
+      cur.onsuccess=function(){
+        var x=cur.result;
+        if(x){ if(x.key!=='__migrated'&&SECRET.indexOf(x.key)<0&&x.value!=null){ keys[x.key]=x.value; n++; } x.continue(); return; }
+        db.close();
+        if(!n){ b1.disabled=false; say('没有找到数据（可能还没有创建过角色，或这个入口是空的）'); return; }
+        var chars=0,msgs=0; try{ var cs=JSON.parse(keys.characters||'[]'); chars=cs.length; cs.forEach(function(q){ msgs+=(q.chatHistory||[]).length; }); }catch(e){}
+        var ls={}; ['xsj_boot','xsj_bootcfg'].forEach(function(k){ try{ var v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} });
+        var json=JSON.stringify({app:'xsj-backup',ver:2,ts:Date.now(),withKey:false,keys:keys,ls:ls});
+        var d=new Date(), name='凛凛机备份-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'.json', file=null;
+        try{ file=new File([json],name,{type:'application/json'}); }catch(e){}
+        b1.style.display='none'; say('已读到 '+chars+' 个角色、'+msgs+' 条聊天记录。点下面保存：');
+        var b2=document.createElement('button'); b2.type='button'; b2.textContent='保存备份文件'; b2.style.cssText=st+';background:'+'var(--theme-color,#e8a0b8)'+';border-color:transparent;color:#fff';
+        wrap.appendChild(b2);
+        function viaLink(){
+          try{ var u=URL.createObjectURL(new Blob([json],{type:'application/json'})), a=document.createElement('a'); a.href=u; a.download=name; a.textContent='如果没反应，点这里下载'; a.style.cssText='display:block;margin-top:10px;font-size:12px;color:#8a6f7c'; wrap.appendChild(a); a.click(); }catch(e){ say('保存失败：'+(e&&e.message||e)); }
+        }
+        b2.onclick=function(){
+          if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+            navigator.share({files:[file]}).then(function(){ say('已导出。请把文件存到「文件」App、网盘或发给自己保管好。'); },function(e){ if(e&&e.name==='AbortError') return; viaLink(); });
+          } else viaLink();
+        };
+      };
+    };
+  };
+};
+window.__xsjRetryUI=function(){var c=document.getElementById('bootCover');if(!c||c.__retry)return;c.__retry=1;c.innerHTML='<div style="text-align:center;color:#8a6f7c;font-size:14px;line-height:1.8;padding:0 32px;max-width:100%">网络有点不稳，页面没加载完整<br><span style=\"font-size:12px;opacity:.75\">你的数据都还在，点下面重新加载就好，先别清除网站数据</span><br><button type="button" onclick="location.reload()" style="margin-top:14px;padding:9px 28px;border:0;border-radius:999px;background:var(--theme-color,#e8a0b8);color:#fff;font-size:14px;font-family:inherit">重新加载</button></div>';try{window.__xsjRescueUI(c);}catch(e){}};
+setTimeout(function(){var d=document.documentElement;if(d.classList.contains('app-ready')||window.__xsjCssBad)return;if(typeof window.openApp==='function'&&typeof window.getChars==='function')d.classList.add('app-ready');else window.__xsjRetryUI();},30000);try{var __pc=+(localStorage.getItem('xsj_fontpend')||0);if(__pc>=2){localStorage.removeItem('xsj_font');localStorage.removeItem('xsj_fontpend');localStorage.setItem('xsj_font_bad','1');}var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){localStorage.setItem('xsj_fontpend',String(__pc+1));var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.setAttribute('data-xfont','1');__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
     <style>
     /* 加载期间：整个小手机内容先藏起来，只显示一块干净的底色 + 小圆点，绝不会露出还没渲染好的占位页面 */
     html:not(.app-ready) .phone>*{visibility:hidden}
@@ -115,7 +163,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     #bootCover .bc-stat{gap:7px;margin-top:14px}
     #bootCover .bc-stat #bcTx{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:11.5px;letter-spacing:.1em;text-indent:0;opacity:.8}
     #bootCover .bc-km{font-size:15px}
-    @font-face{font-family:"XSJ Chorus";font-style:italic;font-weight:400;font-display:block;src:url(bc-chorus.woff?v=20261116v152) format("woff")}
+    @font-face{font-family:"XSJ Chorus";font-style:italic;font-weight:400;font-display:block;src:url(bc-chorus.woff?v=20261116v155) format("woff")}
     #bootCover .bc-wt2{font-weight:400;letter-spacing:.01em;line-height:1.25}
     #bootCover.bc-fw .bc-wt2 span,#bootCover.bc-fw .bc-wt2 span::after{animation:none!important;opacity:0!important}
     /* 排版：标题偏上、颜文字在中下、丝带和状态文字贴近底部，整屏错落分布 */
@@ -138,10 +186,10 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     @media (prefers-reduced-motion:reduce){#bootCover *{animation-duration:.01s!important;animation-iteration-count:1!important}#bootCover .bc-b{opacity:.5}#bootCover .bc-b.on{opacity:1}#bootCover .bc-wt2 span{opacity:1}#bootCover .bc-ws{opacity:.85}}
     </style>
 
-    <link rel="stylesheet" href="all.css?v=20261116v152">
+    <link rel="stylesheet" href="all.css?v=20261116v155">
     <script>
     /* 版本自检：打开时去服务器拿一份最新的首页，发现自己是旧版（手机缓存了旧文件）就自动清掉缓存并刷新一次，不用再手动清网站数据。 */
-    (function(){try{var B='20261116v152',K='xsj_ver_chk'; window.XSJ_VER=B;
+    (function(){try{var B='20261116v155',K='xsj_ver_chk'; window.XSJ_VER=B;
       fetch('index.html?_='+Date.now(),{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.ok?r.text():''}).then(function(t){
         var m=/var B='(\d{8}v\d+)'/.exec(t); if(!m||m[1]===B) return;
         try{ if(sessionStorage.getItem(K)===m[1]) return; sessionStorage.setItem(K,m[1]); }catch(e){ return; }
@@ -155,7 +203,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     /* 启动加载器（第 1 步）：页面一打开就并行下载全部脚本。每个文件单独设超时、失败自动重试 3 次（间隔 0.4/0.8/1.6 秒），
        手机网络刚唤醒、偶尔抖一下时，不会再因为某一个文件失败就让整个页面半途而废。执行顺序由页面底部的加载器保证。 */
     (function(){
-      var B='20261116v152',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','avatar-sense.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','changelog-data.js','notice.js','icost.js','fanfic.js','drama.js','study-data.js','study.js','doodle.js','mythemes.js','wbshelf.js','photo-stack.js','cwidget.js','hart.js','lockart.js','deskplus.js','fxw.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','rulebook.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','wxcss.js','theme-nav.js','reset-look.js','storage-info.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js','v87.js','v88.js','mehub.js','modelpick.js','think.js'],jobs={};
+      var B='20261116v155',files=['script.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','avatar-sense.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','changelog-data.js','notice.js','icost.js','fanfic.js','drama.js','study-data.js','study.js','doodle.js','mythemes.js','wbshelf.js','photo-stack.js','cwidget.js','hart.js','lockart.js','deskplus.js','fxw.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','rulebook.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','wxcss.js','theme-nav.js','reset-look.js','storage-info.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js','v87.js','v88.js','mehub.js','modelpick.js','think.js'],jobs={};
       function get(f,n){n=n||0;
         return new Promise(function(res,rej){
           var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('timeout'))},30000);   // 只管「迟迟没有响应」；响应一到就撤掉计时，慢网络下载大文件不会被误杀
@@ -168,7 +216,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
       window.__xsjBoot={B:B,files:files,jobs:jobs};
     })();
     </script>
-    <script src="v29.js?v=20261116v152" defer></script>
+    <script src="v29.js?v=20261116v155" defer></script>
 </head>
 <body>
     <div class="phone">
@@ -211,7 +259,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
         var tw=setInterval(function(){if(D.done()||D.cur()>=.16){clearInterval(tw);return;}D.set(D.cur()+.025);},450);
         if(MS){var ti=setInterval(function(){if(D.done()){clearInterval(ti);return;}window.__bcTick();},150);}
         window.__bcTick();})();</script>
-        <script src="bootcfg.js?v=20261116v152"></script>
+        <script src="bootcfg.js?v=20261116v155"></script>
         <!-- 锁屏 -->
         <div id="lockScreen" class="lock-screen">
             <div class="lock-top">
@@ -1434,8 +1482,8 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
         </div>
         <div id="uiToast" class="ui-toast"></div>
     </div>
-    <script src="lineicons.js?v=20261116v152"></script>
-    <script src="store.js?v=20261116v152"></script>
+    <script src="lineicons.js?v=20261116v155"></script>
+    <script src="store.js?v=20261116v155"></script>
     <script>
 /* 「文字描述照片」内嵌一份（和 photo-send.js 完全相同）：以前它只靠单独下载的 photo-send.js，那个文件一旦在手机上没下载成功，
    「相册」按钮就悄悄变回直接弹系统相册、聊天里已发的文字照片也变回一行普通文字。现在不依赖那个文件。 */
@@ -1521,6 +1569,20 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
                 })();
             });
         }
+        /* v153：<link> 样式表反复加载失败时（网络抖 / 缓存坏了），把 css 当文字下载下来，直接写进页面。成功了就不用重载。 */
+        function inlineCss(){
+            var bad=badSheets(); if(!bad.length) return Promise.resolve(true);
+            return Promise.all(bad.map(function(l){
+                var h=(l.getAttribute('href')||'').replace(/([?&])r=\d+&?/,'$1').replace(/[?&]$/,'');
+                return fetch(h+(h.indexOf('?')<0?'?':'&')+'i='+Date.now(),{cache:'reload',credentials:'same-origin'}).then(function(r){
+                    var ct=(r.headers.get('content-type')||'').toLowerCase(); if(!r.ok||ct.indexOf('text/html')!==-1) throw 0; return r.text();
+                }).then(function(t){
+                    if(!t||t.length<1000) throw 0;
+                    var st=document.createElement('style'); st.setAttribute('data-xinline','1'); st.textContent=t;
+                    l.parentNode.insertBefore(st,l); l.parentNode.removeChild(l);
+                });
+            })).then(function(){ return true; },function(){ return false; });
+        }
         function finish(){
             if(done) return; done=true;
             var k='xsj_boot_retry', n=0; try{ n=+(sessionStorage.getItem(k)||0); }catch(e){}
@@ -1530,9 +1592,12 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
             }
             window.__xsjFailed=failed.slice(); if(failed.length){ try{ console.warn('这些脚本没下载下来：',failed.join(', ')); }catch(e){} }
             fixCss().then(function(ok){
-                if(!ok && n<2){ try{ sessionStorage.setItem(k,String(n+1)); }catch(e){} unpend(); setTimeout(function(){ location.reload(); },800*(n+1)); return; }   // 样式补不齐：整页重载一次（最多 2 次），仍不行就照常显示，不卡死
-                try{ sessionStorage.removeItem(k); }catch(e){}
-                reveal();
+                if(ok){ try{ sessionStorage.removeItem(k); }catch(e){} reveal(); return; }
+                inlineCss().then(function(ok2){
+                    if(ok2){ try{ sessionStorage.removeItem(k); }catch(e){} reveal(); return; }
+                    if(n<2){ try{ sessionStorage.setItem(k,String(n+1)); }catch(e){} unpend(); setTimeout(function(){ location.reload(); },800*(n+1)); return; }   // 样式补不齐：整页重载（最多 2 次）
+                    window.__xsjCssBad=1; if(window.__xsjRetryUI) window.__xsjRetryUI();   // 还是不行：显示「重新加载」按钮，不把没排版的裸页面露出来（也不会让人误以为数据丢了）
+                });
             });
         }
         (window.storeReady||Promise.resolve()).then(async function(){
@@ -1546,8 +1611,8 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
         }).catch(function(){ finish(); });
     })();
     </script>
-    <script src="noemoji.js?v=20261116v152"></script>
-    <script src="v45.js?v=20261116v152"></script>
-    <script src="welcome.js?v=20261116v152"></script>
+    <script src="noemoji.js?v=20261116v155"></script>
+    <script src="v45.js?v=20261116v155"></script>
+    <script src="welcome.js?v=20261116v155"></script>
 </body>
 </html>
