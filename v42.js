@@ -57,7 +57,7 @@
         let h = '<div class="fm-dpic" data-fp="' + esc(p.id) + '">';
         if (p.picBusy) h += cardOnly(p.gen, true);
         else if (!p.img) h += cardOnly(p.gen, false, !!p.picFail) + rrBtn('data-frr', p.id);
-        else h += rrBtn('data-frr', p.id);
+        else h += '<img src="' + esc(p.img) + '" alt="">' + rrBtn('data-frr', p.id);   // 配图跟在对应段落下面（forum.js 的 bodyHtml 决定放哪一段）
         return h + '</div>';
     }
     function patchForum(id, fn) { const f = FM(); if (!f) return; const d = f.D(), p = d.posts.find((x) => x.id === id); if (!p) return; fn(p); f.S(d); const box = document.querySelector('.fm-dpic[data-fp="' + id + '"]'); if (box) { const t = document.createElement('div'); t.innerHTML = forumPic(p); box.replaceWith(t.firstChild); const im = document.querySelector('.fm-dimg'); if (im && p.img) im.src = p.img; } try { f.render(); } catch (e) { } }

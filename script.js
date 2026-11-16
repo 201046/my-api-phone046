@@ -1451,6 +1451,7 @@ async function chatReply(charId, prompt, opts) {
         if (isOffline(getChar(charId))) return splitSegments(t, split);
         let x = String(t == null ? '' : t).replace(/([\[［【]\s*(?:语音|voice)\s*[:：][^\]］】\n]*[\]］】])/gi, '\n$1\n');
         x = x.replace(/([\[［【]\s*引用\s*[:：][^\]］】\n]*[\]］】])[ \t]*\n+[ \t]*/g, '$1');   // 引用标签单独占一行时，和下面那句话并成一条（否则标签会变成一个文字气泡）
+        x = looseSticker(x);   // v152：不规范的表情包写法先归一
         x = x.replace(/([\[［【]\s*表情(?:包)?\s*[:：][^\]］】\n]*[\]］】])/g, '\n$1\n');   // 表情包标签单独成行
         if (window.XMoney) x = XMoney.isolate(x); // 转账 / 红包标记单独成行（v4.0）
         if (window.ChatX) x = ChatX.stripActions(x);
@@ -5729,6 +5730,23 @@ on('heWidgetSeg', 'click', (e) => { const b = e.target.closest('button[data-v]')
 const BUILTIN_STICKERS = [['开心', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧'], ['委屈', '(´;ω;`)'], ['生气', '(╬ Ò﹏Ó)'], ['害羞', '(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)'], ['晚安', '(¦3ꇤ)ᶻᶻ'], ['比心', '(๑˃̵ᴗ˂̵)و ♡'], ['抱抱', '(づ｡◕‿‿◕｡)づ'], ['无语', '(¬_¬)'], ['哭哭', '(╥﹏╥)'], ['得意', '(￣▽￣)ゞ'], ['疑惑', '(・・?)'], ['贴贴', '(●´ω｀●)ゞ']].map(x => ({ id: 'b_' + x[0], name: x[0], face: x[1], builtin: true }));
 function getStickers() { let u = []; try { u = JSON.parse(store.getItem('stickers') || '[]'); } catch (e) {} return BUILTIN_STICKERS.concat(u); }
 function saveUserStickers(arr) { try { store.setItem('stickers', JSON.stringify(arr)); } catch (e) { uiAlert('保存失败：存储空间不足'); } }
+// v152：模型不照格式写表情包（[发送小狗委屈低头动图] / [表情包 委屈] / 夹在句子中间）时，归一成 [表情:名字]，再走原来的「按名字挑最像的一张」；
+// 表情包库是空的、或这个角色把表情包频率关了，就直接把这个标签去掉，不再当成一句话露出来
+function looseSticker(x) {
+    x = String(x == null ? '' : x);
+    if (!/表情|动图|动态图|贴纸|gif|sticker/i.test(x)) return x;
+    let off = false; try { off = typeof stickerHint === 'function' && !stickerHint(); } catch (e) { }
+    const lib = (window.charStkFor ? charStkFor() : []).concat(getStickers());
+    x = x.replace(/[\[［【]\s*([^\]］】\n:：]{2,30}?)\s*[\]］】]/g, (m, inner) => {
+        if (!/(表情包|表情|动态图|动图|贴纸|gif|sticker)/i.test(inner)) return m;
+        const name = inner.replace(/^(?:发送了?|发了?|发出|发一?[个张条只]?|送出|甩出|丢出|附上|给你)\s*/, '').replace(/(表情包|表情|动态图|动图|贴纸|gif|sticker)/ig, ' ').replace(/\s+/g, ' ').trim();
+        if (!name) return m;
+        return (off || !lib.length) ? '' : '[表情:' + name + ']';
+    });
+    if (!lib.length) x = x.replace(/[ \t]*[\[［【]\s*表情(?:包)?\s*[:：][^\]］】\n]*[\]］】][ \t]*/g, ' ');
+    return x.replace(/[ \t]{2,}/g, ' ');
+}
+window.looseSticker = looseSticker;
 function stickerOf(seg) {
     const m = /^\s*[\[［【]\s*表情(?:包)?\s*[:：]\s*([^\]］】]+?)\s*[\]］】]\s*$/.exec(String(seg)); if (!m) return null;
     // v86：名字不用一字不差——模型常写错一两个字（「委屈」写成「委屈巴巴」、大小写等）。先精确，再包含，再按字重合最多的挑；实在对不上就挑一张图片表情包，不再把 [表情:xx] 原样当文字发出来
@@ -5742,7 +5760,7 @@ function stickerOf(seg) {
 function stickerBubbleHtml(st) { return st.face ? '<div class="bubble sticker-face">' + escapeHtml(st.face) + '</div>' : '<div class="bubble sticker-img"><img src="' + st.data + '" referrerpolicy="no-referrer"></div>'; }
 function stickerHint() {
     const names = getStickers().slice(0, 40).map(x => x.name); if (!names.length) return '';
-    return '\n【表情包库】我们共用这些表情包：' + names.join('、') + '。想发表情包时，单独一行写 [表情:名字]（只能用上面的名字，偶尔用一下，别滥用）。我发的表情包会显示成 [表情包:名字]，请按名字理解它的意思。';
+    return '\n【表情包库】我们共用这些表情包：' + names.join('、') + '。想发表情包时，单独一行写 [表情:名字]（只能用上面的名字，偶尔用一下，别滥用；不要自己编 [发送xx动图] 这种描述）。我发的表情包会显示成 [表情包:名字]，请按名字理解它的意思。';
 }
 function readStickerFile(file, cb) {
     const r = new FileReader();

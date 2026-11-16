@@ -164,6 +164,26 @@
         }, render);
     }
 
+    // ---------- 帖子正文：配图跟着对应的那一段（没有封面图，标题就是文字）----------
+    const paras = (t) => String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+    const bg2 = (s) => { const a = new Set(), t = String(s || '').replace(/[\s，。！？、；：,.!?;:"'“”‘’（）()…~～\-—]/g, ''); for (let i = 0; i < t.length - 1; i++) a.add(t.slice(i, i + 2)); return a; };
+    // 配图该放在第几段后面（0 起）：优先用发帖时记下的 at；老帖子没记，就拿图的描述和每一段比一比，字面最接近的那段
+    function picAt(p, ps) {
+        if (!ps.length) return -1;
+        const at = parseInt(p.at, 10); if (at >= 1) return Math.min(at, ps.length) - 1;
+        const d = bg2(p.gen); if (!d.size) return ps.length - 1;
+        let best = -1, bs = 0; ps.forEach((x, i) => { const b = bg2(x); let n = 0; d.forEach(k => { if (b.has(k)) n++; }); if (n > bs) { bs = n; best = i; } });
+        return best >= 0 ? best : 0;
+    }
+    function bodyHtml(p) {
+        const ps = paras(p.text), px = (tx) => '<p class="fm-dx">' + esc(tx) + '</p>';
+        const pic = p.gen && window.XPostImg ? XPostImg.forumPic(p) : '';
+        const upImg = p.img && !p.gen ? '<div class="fm-dpic fm-dup"><img src="' + esc(p.img) + '"></div>' : '';   // 自己发帖时放的图：没有描述可对，放在文字上面
+        if (!ps.length) return upImg + pic;
+        const at = pic ? picAt(p, ps) : -1;
+        return upImg + ps.map((x, i) => px(x) + (i === at ? pic : '')).join('');
+    }
+
     // ---------- 帖子详情 ----------
     function openPost(id) {
         const d0 = D(), p0 = d0.posts.find(x => x.id === id); if (!p0) return; openedPost = id;
@@ -173,8 +193,7 @@
                 const d = D(), p = d.posts.find(x => x.id === id); if (!p) return; const a = acct(p.by, d), fol = d.follows.indexOf(key(p.by)) >= 0, g = GR[(p.g || 0) % GR.length];
                 const cm = p.comments.filter(vis).sort((x, y) => x.ts - y.ts);
                 b.innerHTML = '<div class="fm-dh">' + avHtml(a, 38) + '<div><b>' + esc(a.nick) + '</b><small>@' + esc(a.handle) + '</small></div>' + (a.self ? '' : a.char ? '<i class="fm-tag">TA</i>' : '<button class="fm-fol' + (fol ? ' on' : '') + '" id="pFol">' + (fol ? '已关注' : '关注') + '</button>') + '</div>'
-                    + (p.img ? '<img class="fm-dimg" src="' + p.img + '">' : '<div class="fm-dcover" style="background:linear-gradient(150deg,' + g[0] + ',' + g[1] + ')">' + esc((p.title || p.text).slice(0, 36)) + '</div>') + (window.XPostImg && p.gen ? XPostImg.forumPic(p) : '')
-                    + (p.title ? '<h3 class="fm-dt">' + esc(p.title) + '</h3>' : '') + '<p class="fm-dx">' + esc(p.text).replace(/\n/g, '<br>') + '</p>' + (p.tags && p.tags.length ? '<div class="fm-tags">' + p.tags.map(t => '<span>#' + esc(t) + '</span>').join('') + '</div>' : '') + '<small class="fm-time">' + agoText(p.ts) + '</small>'
+                    + (p.title ? '<h3 class="fm-dt">' + esc(p.title) + '</h3>' : '') + bodyHtml(p) + (p.tags && p.tags.length ? '<div class="fm-tags">' + p.tags.map(t => '<span>#' + esc(t) + '</span>').join('') + '</div>' : '') + '<small class="fm-time">' + agoText(p.ts) + '</small>'
                     + '<div class="fm-act"><button id="pLike" class="' + (p.liked ? 'on' : '') + '">' + svg('heart', 18) + ' ' + num((p.likeN || 0) + (p.liked ? 1 : 0)) + '</button><button id="pShare">' + svg('send', 18) + ' 分享</button>' + (a.self ? '<button id="pDel">删除</button>' : '') + '</div>'
                     + '<div class="stg-sub">评论 ' + cm.length + '</div>' + (cm.length ? cm.map(c => '<div class="fm-cm"><span class="fm-cmn">' + esc(c.name) + (c.by && c.by.t === 'char' ? ' <i class="fm-tag">TA</i>' : c.by && c.by.t === 'me' ? ' <i class="fm-tag me">我</i>' : '') + '</span><p>' + esc(c.text) + '</p></div>').join('') : '<div class="stg-empty" style="padding:10px">还没有评论，来说第一句吧</div>')
                     + '<div class="fm-cin"><input id="pCin" class="input-text" placeholder="' + (replyTarget ? '回复 ' + esc(replyTarget.name) + '：' : '说点什么…（点一条评论可以回复 TA）') + '" maxlength="120"><button id="pCgo">发送</button></div>';
@@ -275,10 +294,10 @@
         const c = getChar(charId); if (!c || !API_KEY) return false; if (!c.forum) return false;
         try {
             const f = c.forum, h = atTs ? new Date(atTs).getHours() : new Date().getHours();
-            const t = await callPersona(charId, '你在论坛（类似小红书）上的账号叫「' + f.nick + '」，简介「' + (f.bio || '') + '」，常发话题：' + ((f.tags || []).join('、') || '日常') + '。请你以角色本人的身份发一条帖子，这条是' + h + '点发的，要贴合那个时间你可能在做的事和心情。可以是你自己的生活、想法、心得、小发现，口语、有你的语气和细节；不要编造和我共同经历过但其实没发生的事；不要提自己是 AI。只输出 JSON：{"title":"标题（≤16字）","text":"正文 40~140 字","tags":["话题1","话题2"]' + (window.postImgHint && postImgOn() ? ',"img":"配图的画面描述（具体写清楚拍的是什么，30字内；这条不适合配图就写空字符串）"' : '') + '}', 1.0);
+            const t = await callPersona(charId, '你在论坛（类似小红书）上的账号叫「' + f.nick + '」，简介「' + (f.bio || '') + '」，常发话题：' + ((f.tags || []).join('、') || '日常') + '。请你以角色本人的身份发一条帖子，这条是' + h + '点发的，要贴合那个时间你可能在做的事和心情。可以是你自己的生活、想法、心得、小发现，口语、有你的语气和细节；不要编造和我共同经历过但其实没发生的事；不要提自己是 AI。只输出 JSON：{"title":"标题（≤16字）","text":"正文 40~140 字，分 2~3 段，段与段之间用换行隔开","tags":["话题1","话题2"]' + (window.postImgHint && postImgOn() ? ',"img":"配图的画面描述（具体写清楚拍的是什么，30字内；这条不适合配图就写空字符串）","imgAt":1' : '') + '}', 1.0);
             const o = parseJSONLoose(t); if (!o || !o.text) return false;
             const d = D(), p = { id: uid(), by: { t: 'char', id: charId }, title: String(o.title || '').slice(0, 24), text: String(o.text).slice(0, 400), tags: (o.tags || []).slice(0, 3), ts: atTs || Date.now(), likeN: rnd(20, 400), liked: false, comments: [], g: rnd(0, 5) };
-            if (o.img && String(o.img).trim() && window.postImgOn && postImgOn()) p.gen = String(o.img).trim().slice(0, 80);
+            if (o.img && String(o.img).trim() && window.postImgOn && postImgOn()) { p.gen = String(o.img).trim().slice(0, 80); const an = parseInt(o.imgAt, 10); if (an >= 1) p.at = an; }   // at：配图对应正文第几段（从 1 起），详情页把图放在那一段下面
             const names = d.npcs.slice().sort(() => Math.random() - .5).slice(0, 2); names.forEach((n, i) => p.comments.push({ id: uid(), by: { t: 'npc', id: n.id }, name: n.nick, text: pick(CMT0), ts: p.ts + (i + 1) * 60000 }));
             if (API_KEY) p.comments = [];   // 有接口就让网友按帖子内容写评论，不用万能句
             d.posts.unshift(p); S(d); if (p.gen && window.XPostImg) XPostImg.runForum(p.id, charId); if (API_KEY) npcCommentsFor(p.id); if (auto) showBanner(c, '发了一条新帖子：' + (p.title || p.text).slice(0, 20)); try { addFeed(charId, '在广场发了帖子：' + (p.title || p.text.slice(0, 20)), '论坛'); } catch (e) {} return p;

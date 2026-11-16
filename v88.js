@@ -5,7 +5,7 @@
  *  · TA 的消费：打开页面时按人设自动生成（也可手动刷新）；我的消费：点「记一笔消费」，TA 会看到并回应
  *  · TA 的提示词里会带上零钱余额、两张卡的状态和最近的消费记录，所以 TA 说的话和记录对得上
  *  · 零钱联动：TA 给我转账 / 发红包会扣零钱，我转给 TA 会加零钱（设置在页面右上「设置」里可关）
- *  · 美化：配色预设 + 自选颜色 / 圆角 / 卡名 / 图标（内置线条图标或上传图片）/ 背景图 / 装饰开关，右上「美化」里改，所有亲属卡实时跟着变
+ *  · 美化：19 套配色 + 「自定义」+ 我的配色（可存可删）；11 项颜色每项都能点色块 / 调色盘 / 输色号；圆角 · 渐变角度 · 边框 · 阴影 · 字号字重 · 图标（14 个线条图标 / 自定义符号 / 上传图）· 图标形状 · 卡底小字 · 背景图及遮罩 · 装饰浓淡，右上「美化」里改，所有亲属卡实时跟着变
  *  · 这个文件只新增、不改你原有的逻辑：对 pushHistory / histCardHtml / stampHistory / XMoney / ChatX 做的都是「包一层」
  *  · 数据都在 store 里：xsjFamCard（每个角色的卡 / 记录 / 零钱）、xsjFamCardStyle（外观）、xsjFamCardOpt（开关）
  */
@@ -105,9 +105,21 @@
         mint: { n: '薄荷', a: '#ffffff', b: '#eefaf4', fg: '#4f8f78', sub: '#82b3a1', icbg: '#7fcfb0', icfg: '#ffffff', deco: '#d9f2e6' },
         sky: { n: '雾蓝', a: '#ffffff', b: '#eef5fc', fg: '#58799c', sub: '#8ba5c0', icbg: '#8fb8e3', icfg: '#ffffff', deco: '#dce9f7' },
         ink: { n: '墨金', a: '#2d2c31', b: '#1b1a1e', fg: '#ead3a0', sub: '#a8956f', icbg: '#d9b86a', icfg: '#1b1a1e', deco: '#3b3742' },
-        theme: { n: '主题色', a: '#ffffff', b: 'color-mix(in srgb, var(--theme-color) 12%, #fff)', fg: 'color-mix(in srgb, var(--theme-color) 55%, #3a2a2a)', sub: 'color-mix(in srgb, var(--theme-color) 45%, #8a7a7a)', icbg: 'var(--theme-color)', icfg: 'var(--on-accent, #fff)', deco: 'color-mix(in srgb, var(--theme-color) 18%, #fff)' }
+        theme: { n: '主题色', a: '#ffffff', b: 'color-mix(in srgb, var(--theme-color) 12%, #fff)', fg: 'color-mix(in srgb, var(--theme-color) 55%, #3a2a2a)', sub: 'color-mix(in srgb, var(--theme-color) 45%, #8a7a7a)', icbg: 'var(--theme-color)', icfg: 'var(--on-accent, #fff)', deco: 'color-mix(in srgb, var(--theme-color) 18%, #fff)' },
+        peach: { n: '蜜桃', a: '#fffaf6', b: '#ffe9dc', fg: '#c0715a', sub: '#d9a18f', icbg: '#ff9f80', icfg: '#ffffff', deco: '#ffd9c7' },
+        lilac: { n: '薰衣草', a: '#fcfaff', b: '#f0eaff', fg: '#7a63b8', sub: '#a898d3', icbg: '#a58be0', icfg: '#ffffff', deco: '#e2d8fa' },
+        lemon: { n: '柠檬', a: '#fffef5', b: '#fff8cf', fg: '#a08a1e', sub: '#c4b25a', icbg: '#f2d43d', icfg: '#ffffff', deco: '#fff1a8' },
+        matcha: { n: '抹茶', a: '#fbfff6', b: '#e8f3d8', fg: '#66803f', sub: '#97ad76', icbg: '#9cc267', icfg: '#ffffff', deco: '#d7e9bc' },
+        cherry: { n: '樱桃', a: '#fff7f8', b: '#ffe0e5', fg: '#b03a50', sub: '#d07f90', icbg: '#e8506b', icfg: '#ffffff', deco: '#ffc9d2' },
+        ocean: { n: '海盐', a: '#f7fcff', b: '#dff1fa', fg: '#2f7a9c', sub: '#76aac3', icbg: '#4aaed6', icfg: '#ffffff', deco: '#c4e6f4' },
+        mono: { n: '黑白', a: '#ffffff', b: '#f1f1f1', fg: '#1b1a1e', sub: '#8a8a90', icbg: '#1b1a1e', icfg: '#ffffff', deco: '#e4e4e7' },
+        night: { n: '午夜蓝', a: '#25304d', b: '#141b30', fg: '#cfd9ff', sub: '#8e9bc9', icbg: '#7d92f0', icfg: '#ffffff', deco: '#323f66' },
+        rosegold: { n: '玫瑰金', a: '#fff8f5', b: '#f6ddd6', fg: '#a8645a', sub: '#c99a92', icbg: '#d9968a', icfg: '#ffffff', deco: '#f1cdc5' },
+        smoke: { n: '烟紫', a: '#f6f3f8', b: '#e3dce9', fg: '#6d5a80', sub: '#9a8bab', icbg: '#9b86b3', icfg: '#ffffff', deco: '#d4c9de' },
+        coral: { n: '珊瑚', a: '#fff9f7', b: '#ffe3dc', fg: '#c4574a', sub: '#de9288', icbg: '#ff7f6e', icfg: '#ffffff', deco: '#ffcdc4' },
+        caramel: { n: '焦糖', a: '#fff9f0', b: '#f1dcc0', fg: '#8f5a2c', sub: '#b88a5e', icbg: '#c98a4b', icfg: '#ffffff', deco: '#e8cba3' }
     };
-    const DEFS = Object.assign({ preset: 'gold', r: 16, name: '亲属卡', icon: 'orbit', iconImg: '', bgImg: '', decoOn: 1 }, PRESETS.gold);
+    const DEFS = Object.assign({ preset: 'gold', r: 16, name: '亲属卡', icon: 'orbit', iconImg: '', bgImg: '', decoOn: 1, ang: 160, borw: .5, sh: 35, dop: 80, ov: 60, tsz: 16, tw: 600, icShape: 'circle', icTxt: '', ftText: '', bor: '', bar: '', chipbg: '', chipfg: '' }, PRESETS.gold);
     const style = () => Object.assign({}, DEFS, ld(KS, {}));
     const ICONS = {
         orbit: '<rect x="15" y="9" width="18" height="27" rx="4" transform="rotate(28 24 24)"/><path d="M8 30c-3.500-5.500 2-14 14-18.500M40 18c3.500 5.500-2 14-14 18.500"/>',
@@ -115,14 +127,38 @@
         star: '<path d="M24 9l4.600 9.500 10.400 1.400-7.600 7.200 1.900 10.300L24 32.500l-9.300 4.900 1.900-10.300L9 19.900l10.400-1.400z"/>',
         leaf: '<path d="M11 37c0-14 9-23 27-23 0 17-9 26-23 26"/><path d="M11 37c4-8 10-13 19-17"/>',
         key: '<circle cx="15" cy="24" r="7"/><path d="M22 24h18M34 24v7M40 24v5"/>',
-        moon: '<path d="M37 29A14.500 14.500 0 0 1 19 11a14.500 14.500 0 1 0 18 18z"/>'
+        moon: '<path d="M37 29A14.500 14.500 0 0 1 19 11a14.500 14.500 0 1 0 18 18z"/>',
+        sparkle: '<path d="M24 8c1 9 5 13 14 14-9 1-13 5-14 14-1-9-5-13-14-14 9-1 13-5 14-14z"/>',
+        flower: '<circle cx="24" cy="24" r="4"/><path d="M24 20c-4-6-3-11 0-12 3 1 4 6 0 12zM24 28c4 6 3 11 0 12-3-1-4-6 0-12zM20 24c-6-4-11-3-12 0 1 3 6 4 12 0zM28 24c6 4 11 3 12 0-1-3-6-4-12 0z"/>',
+        cloud: '<path d="M14 35h18a8 8 0 0 0 1.500-15.900A11 11 0 0 0 12.500 22 6.500 6.500 0 0 0 14 35z"/>',
+        sun: '<circle cx="24" cy="24" r="7"/><path d="M24 8v4M24 36v4M8 24h4M36 24h4M12.700 12.700l2.800 2.800M32.500 32.500l2.800 2.800M12.700 35.300l2.800-2.800M32.500 15.500l2.800-2.800"/>',
+        gift: '<rect x="9" y="20" width="30" height="19" rx="3"/><path d="M7 14h34v6H7zM24 14v25M24 14c-3-6-11-6-9-1.500 1 2 5 1.500 9 1.500zM24 14c3-6 11-6 9-1.500-1 2-5 1.500-9 1.500z"/>',
+        crown: '<path d="M9 34l-2-16 10 8 7-12 7 12 10-8-2 16z"/><path d="M10 40h28"/>',
+        paw: '<circle cx="13" cy="22" r="3.500"/><circle cx="21" cy="14" r="3.500"/><circle cx="30" cy="14" r="3.500"/><circle cx="38" cy="22" r="3.500"/><path d="M25.500 24c-6 0-11 6-9 11 1.500 3.500 6 2.500 9 2.500s7.500 1 9-2.500c2-5-3-11-9-11z"/>',
+        bow: '<path d="M24 24c-6-8-14-9-15-3-1 5 6 9 15 3zM24 24c6-8 14-9 15-3 1 5-6 9-15 3zM24 24l-5 14M24 24l5 14"/>'
     };
-    const ICON_NAMES = { orbit: '星环', heart: '爱心', star: '星星', leaf: '叶子', key: '钥匙', moon: '月亮' };
-    const iconHtml = (s) => '<span class="fc-ic">' + (s.iconImg ? '<img src="' + s.iconImg + '" alt="">' : '<svg viewBox="0 0 48 48" aria-hidden="true">' + (ICONS[s.icon] || ICONS.orbit) + '</svg>') + '</span>';
+    const ICON_NAMES = { orbit: '星环', heart: '爱心', star: '星星', leaf: '叶子', key: '钥匙', moon: '月亮', sparkle: '闪光', flower: '花', cloud: '云', sun: '太阳', gift: '礼物', crown: '皇冠', paw: '爪印', bow: '蝴蝶结' };
+    const iconHtml = (s) => {
+        let inner;
+        if (s.iconImg) inner = '<img src="' + s.iconImg + '" alt="">';
+        else if (s.icTxt) { const n = Array.from(String(s.icTxt)).length; inner = '<span class="fc-tt" style="font-size:' + (n <= 1 ? 24 : n <= 3 ? 16 : 11) + 'px">' + esc(s.icTxt) + '</span>'; }
+        else inner = '<svg viewBox="0 0 48 48" aria-hidden="true">' + (ICONS[s.icon] || ICONS.orbit) + '</svg>';
+        return '<span class="fc-ic">' + inner + '</span>';
+    };
     function applyStyle() {
         const s = style();
         let st = $('fcVars'); if (!st) { st = document.createElement('style'); st.id = 'fcVars'; document.head.appendChild(st); }
-        st.textContent = ':root{--fc-a:' + s.a + ';--fc-b:' + s.b + ';--fc-fg:' + s.fg + ';--fc-sub:' + s.sub + ';--fc-icbg:' + s.icbg + ';--fc-icfg:' + s.icfg + ';--fc-deco:' + s.deco + ';--fc-r:' + (+s.r || 16) + 'px;--fc-bgimg:' + (s.bgImg ? 'url("' + s.bgImg + '")' : 'none') + '}';
+        const num = (v, d) => (isFinite(parseFloat(v)) ? parseFloat(v) : d);
+        const icr = s.icShape === 'round' ? '14px' : s.icShape === 'none' ? '0' : '50%';
+        const vars = {
+            a: s.a, b: s.b, fg: s.fg, sub: s.sub, icbg: s.icShape === 'none' && !s.iconImg ? 'transparent' : s.icbg, icfg: s.icShape === 'none' && !s.iconImg ? s.icbg : s.icfg, deco: s.deco,
+            r: num(s.r, 16) + 'px', ang: num(s.ang, 160) + 'deg', borw: num(s.borw, .5) + 'px', sh: num(s.sh, 35), dop: num(s.dop, 80) / 100, ov: num(s.ov, 60),
+            tsz: num(s.tsz, 16) + 'px', tw: num(s.tw, 600), icr: icr,
+            bor: s.bor || 'color-mix(in srgb,' + s.sub + ' 22%,transparent)', bar: s.bar || s.icbg,
+            chipbg: s.chipbg || 'color-mix(in srgb,' + s.icbg + ' 22%,transparent)', chipfg: s.chipfg || s.fg,
+            bgimg: s.bgImg ? 'url("' + s.bgImg + '")' : 'none'
+        };
+        st.textContent = ':root{' + Object.keys(vars).map((k) => '--fc-' + k + ':' + vars[k]).join(';') + '}';
         const h = document.documentElement; h.classList.toggle('fc-nodeco', !s.decoOn); h.classList.toggle('fc-hasbg', !!s.bgImg);
     }
 
@@ -130,7 +166,7 @@
     const OFFER = /^\[亲属卡\]¥([\d.]+)(?: 说明：([\s\S]*))?$/, RECV = /^\[亲属卡(已领取|已拒绝|已解除)\]¥([\d.]+)$/;
     function cardHtml(o) {   // o: {t1, t2, ft, cls, id}
         const s = style();
-        return '<div class="fc-card ' + (o.cls || '') + '" data-fc="1"><i class="fc-orb"></i><div class="fc-main">' + iconHtml(s) + '<div class="fc-tx"><div class="fc-t1">' + esc(o.t1) + '</div><div class="fc-t2">' + esc(o.t2) + '</div></div></div><div class="fc-ft"><span>' + esc(o.ft || s.name) + '</span></div></div>';
+        return '<div class="fc-card ' + (o.cls || '') + '" data-fc="1"><i class="fc-orb"></i><div class="fc-main">' + iconHtml(s) + '<div class="fc-tx"><div class="fc-t1">' + esc(o.t1) + '</div><div class="fc-t2">' + esc(o.t2) + '</div></div></div><div class="fc-ft"><span>' + esc(s.ftText || o.ft || s.name) + '</span></div></div>';
     }
     function cardOf(m) {
         const c = String(m.content == null ? '' : m.content), s = style(); let r;
@@ -572,31 +608,112 @@
             fr.readAsDataURL(file);
         });
     }
+    const KM = 'xsjFamCardMine';
+    const PAL = {
+        bg: ['#ffffff', '#fffdf8', '#fff9ea', '#fff1f4', '#fdeef7', '#f3edff', '#eaf3ff', '#eefaf4', '#f6efe4', '#f2f2f4', '#ffe1e8', '#fff0bf', '#dce9f7', '#d9f2e6', '#e6dcf7', '#3b3742', '#2d2c31', '#1b1a1e', '#141a2b'],
+        tx: ['#1b1a1e', '#4a3f3a', '#8a7560', '#b98a58', '#b86a7e', '#c0504d', '#4f8f78', '#58799c', '#7a63b8', '#a8956f', '#cf98a7', '#82b3a1', '#8ba5c0', '#b9a8dc', '#ead3a0', '#ffffff'],
+        ac: ['#f3c845', '#ff9a62', '#ff7a8a', '#f4a9ba', '#e87fb7', '#a58be0', '#5b6ee1', '#8fb8e3', '#7fcfb0', '#9cc267', '#d9b86a', '#d9c3a5', '#c98a4b', '#2f2f35', '#1b1a1e', '#ffffff']
+    };
+    const COLS = [
+        ['a', '底色（上）', 'bg'], ['b', '底色（下）', 'bg'], ['fg', '标题色', 'tx'], ['sub', '副文字色', 'tx'],
+        ['icbg', '图标底色', 'ac'], ['icfg', '图标线色', 'ac'], ['deco', '装饰色', 'bg'],
+        ['bor', '边框色', 'tx', 1], ['bar', '额度进度条', 'ac', 1], ['chipbg', '状态标签底色', 'bg', 1], ['chipfg', '状态标签字色', 'tx', 1]
+    ];
+    const MINE_KEYS = ['a', 'b', 'fg', 'sub', 'icbg', 'icfg', 'deco', 'bor', 'bar', 'chipbg', 'chipfg', 'ang', 'borw', 'sh', 'dop'];
+    const SLIDERS = [
+        ['r', '圆角', 4, 30, 1, 'px'], ['ang', '渐变角度', 0, 360, 5, '°'], ['borw', '边框粗细', 0, 4, .5, 'px'], ['sh', '阴影浓淡', 0, 100, 5, ''],
+        ['tsz', '标题字号', 13, 22, 1, 'px'], ['dop', '装饰浓淡', 0, 100, 5, '']
+    ];
+    const hexOk = (v) => /^#[0-9a-f]{6}$/i.test(v || '');
+    const mineList = () => { const l = ld(KM, []); return Array.isArray(l) ? l : []; };
+    function colorRow(s, c) {
+        const k = c[0], cur = s[k] || '', isAuto = !!c[3] && !cur;
+        const sw = PAL[c[2]].map((h) => '<button type="button" class="fc-sw' + (cur.toLowerCase() === h ? ' on' : '') + '" data-sw="' + k + '" data-h="' + h + '" style="background:' + h + '" aria-label="' + h + '"></button>').join('');
+        const inPal = PAL[c[2]].indexOf(cur.toLowerCase()) >= 0;
+        return '<div class="fc-cr" data-ck="' + k + '"><div class="fc-crh"><span>' + c[1] + '</span>' + (c[3] ? '<button type="button" class="fc-au' + (isAuto ? ' on' : '') + '" data-auto="' + k + '">跟随配色</button>' : '') + '</div>' +
+            '<div class="fc-sws">' + sw + '<label class="fc-sw fc-sw-c' + (hexOk(cur) && !inPal ? ' on' : '') + '" title="自定义颜色"' + (hexOk(cur) && !inPal ? ' style="background:' + cur + '"' : '') + '><input type="color" data-c="' + k + '" value="' + toHex(cur) + '"></label></div>' +
+            '<div class="fc-hx"><input type="text" class="fc-in fc-hex" data-hx="' + k + '" maxlength="7" placeholder="#rrggbb" value="' + (hexOk(cur) ? cur : '') + '"><small>也可以直接输入色号</small></div></div>';
+    }
     function styleSheet() {
-        const colors = [['a', '底色（上）'], ['b', '底色（下）'], ['fg', '标题色'], ['sub', '副文字色'], ['icbg', '图标底色'], ['icfg', '图标线色'], ['deco', '装饰色']];
+        const pv = () => { const s = style(); return cardHtml({ t1: '送你一张' + s.name, t2: '额度520.00元，立即领取', ft: s.name + ' · 每月额度' }); };
+        const seg = (key, opts, cur) => '<div class="fc-chips fc-sg" data-sg="' + key + '">' + opts.map((o) => '<button type="button" data-sgv="' + o[0] + '" class="' + (String(cur) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>';
         const body = () => {
-            const s = style();
-            return '<div class="fc-pv">' + cardHtml({ t1: '送你一张' + s.name, t2: '额度520.00元，立即领取', ft: s.name + ' · 每月额度' }) + '</div>' +
-                '<label>配色</label><div class="fc-chips fc-ps">' + Object.keys(PRESETS).map((k) => '<button type="button" data-p="' + k + '" class="' + (s.preset === k ? 'on' : '') + '">' + PRESETS[k].n + '</button>').join('') + '</div>' +
-                '<label>自选颜色</label><div class="fc-cols">' + colors.map((c) => '<span><input type="color" data-c="' + c[0] + '" value="' + toHex(s[c[0]]) + '"><small>' + c[1] + '</small></span>').join('') + '</div>' +
-                '<label>卡片名称</label><input type="text" data-n="name" maxlength="6" class="fc-in" value="' + esc(s.name) + '">' +
-                '<label>圆角 <small id="fcRv">' + s.r + 'px</small></label><input type="range" data-n="r" min="4" max="30" value="' + s.r + '" class="fc-range">' +
-                '<label>图标</label><div class="fc-chips fc-is">' + Object.keys(ICONS).map((k) => '<button type="button" data-i="' + k + '" class="' + (!s.iconImg && s.icon === k ? 'on' : '') + '"><svg viewBox="0 0 48 48" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg></button>').join('') + '</div>' +
-                '<div class="fc-up"><label class="fc-btn">上传图标图片<input type="file" accept="image/*" data-u="icon" hidden></label>' + (s.iconImg ? '<button type="button" class="fc-btn" data-x="icon">移除图标图</button>' : '') + '<label class="fc-btn">上传卡片背景<input type="file" accept="image/*" data-u="bg" hidden></label>' + (s.bgImg ? '<button type="button" class="fc-btn" data-x="bg">移除背景</button>' : '') + '</div>' +
-                '<label class="fc-chk"><input data-n="decoOn" type="checkbox" class="ios-switch"' + (s.decoOn ? ' checked' : '') + '><span>显示星环装饰</span></label>';
+            const s = style(), mine = mineList();
+            const tt = s.icTxt || '';
+            return '<div class="fc-pv">' + pv() + '</div>' +
+                '<div class="fc-gt">配色</div><div class="fc-chips fc-ps">' + Object.keys(PRESETS).map((k) => '<button type="button" data-p="' + k + '" class="' + (s.preset === k ? 'on' : '') + '">' + PRESETS[k].n + '</button>').join('') + '<button type="button" data-p="custom" class="' + (s.preset === 'custom' ? 'on' : '') + '">自定义</button></div>' +
+                '<div class="fc-gt">我的配色 <small>把调好的存下来，下次一点就用</small></div><div class="fc-chips fc-mn">' + mine.map((m) => '<button type="button" data-m="' + m.id + '" class="' + (s.preset === 'm:' + m.id ? 'on' : '') + '">' + esc(m.n) + '<i data-md="' + m.id + '">×</i></button>').join('') + '<button type="button" data-s="savemine" class="fc-addm">＋ 存为我的配色</button></div>' +
+                '<div class="fc-gt">颜色 <small>每一项都能点色块、点「＋」调色盘，或直接输色号</small></div>' + COLS.map((c) => colorRow(s, c)).join('') +
+                '<div class="fc-gt">形状与质感</div>' + SLIDERS.map((x) => '<label class="fc-sl">' + x[1] + ' <small data-rv="' + x[0] + '">' + s[x[0]] + x[5] + '</small></label><input type="range" data-n="' + x[0] + '" min="' + x[2] + '" max="' + x[3] + '" step="' + x[4] + '" value="' + s[x[0]] + '" class="fc-range">').join('') +
+                '<label class="fc-sl">标题粗细</label>' + seg('tw', [[400, '常规'], [500, '中等'], [700, '加粗']], s.tw) +
+                '<label class="fc-chk"><span>显示星环装饰</span><input data-n="decoOn" type="checkbox" class="ios-switch"' + (s.decoOn ? ' checked' : '') + '></label>' +
+                '<div class="fc-gt">文字</div><label class="fc-sl">卡片名称</label><input type="text" data-n="name" maxlength="8" class="fc-in" value="' + esc(s.name) + '">' +
+                '<label class="fc-sl">卡底小字 <small>留空 = 自动（如「亲属卡 · 每月额度」）</small></label><input type="text" data-n="ftText" maxlength="16" class="fc-in" placeholder="比如：只给你一个人" value="' + esc(s.ftText || '') + '">' +
+                '<div class="fc-gt">图标</div><div class="fc-chips fc-is">' + Object.keys(ICONS).map((k) => '<button type="button" data-i="' + k + '" title="' + ICON_NAMES[k] + '" class="' + (!s.iconImg && !tt && s.icon === k ? 'on' : '') + '"><svg viewBox="0 0 48 48" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg></button>').join('') + '</div>' +
+                '<label class="fc-sl">自定义符号 <small>填一个字、符号或颜文字，会代替上面的图标</small></label><input type="text" data-n="icTxt" maxlength="8" class="fc-in" placeholder="比如 ♡ 或 (｡•ᴗ•｡)" value="' + esc(tt) + '">' +
+                '<label class="fc-sl">图标形状</label>' + seg('icShape', [['circle', '圆形'], ['round', '圆角方'], ['none', '无底']], s.icShape) +
+                '<div class="fc-up"><label class="fc-btn">上传图标图片<input type="file" accept="image/*" data-u="icon" hidden></label>' + (s.iconImg ? '<button type="button" class="fc-btn" data-x="icon">移除图标图</button>' : '') + '</div>' +
+                '<div class="fc-gt">背景图</div><div class="fc-up"><label class="fc-btn">上传卡片背景<input type="file" accept="image/*" data-u="bg" hidden></label>' + (s.bgImg ? '<button type="button" class="fc-btn" data-x="bg">移除背景</button>' : '') + '</div>' +
+                (s.bgImg ? '<label class="fc-sl">背景图遮罩 <small data-rv="ov">' + s.ov + '%</small></label><input type="range" data-n="ov" min="0" max="90" step="5" value="' + s.ov + '" class="fc-range">' : '');
         };
         const m = sheet('美化' + style().name, '<div id="fcSt">' + body() + '</div>', '', null, '<button type="button" class="fc-btn" data-s="reset">恢复默认</button>');
-        const save = (patch, redraw) => { const o = Object.assign({}, ld(KS, {}), patch); sv(KS, o); applyStyle(); if (redraw) $('fcSt').innerHTML = body(); else { const pv = m.querySelector('.fc-pv'); if (pv) pv.innerHTML = cardHtml({ t1: '送你一张' + style().name, t2: '额度520.00元，立即领取', ft: style().name + ' · 每月额度' }); } if (P.id) renderPage(); refreshChat(curId()); };
-        m.addEventListener('click', (ev) => {
-            const t = ev.target.closest('button'); if (!t) return; const d = t.dataset;
-            if (d.p) { const p = PRESETS[d.p], o = { preset: d.p }; ['a', 'b', 'fg', 'sub', 'icbg', 'icfg', 'deco'].forEach((k) => { o[k] = p[k]; }); save(o, true); }
-            else if (d.i) save({ icon: d.i, iconImg: '' }, true);
-            else if (d.x === 'icon') save({ iconImg: '' }, true); else if (d.x === 'bg') save({ bgImg: '' }, true);
-            else if (d.s === 'reset') { const o = { preset: 'gold', r: 16, name: '亲属卡', icon: 'orbit', iconImg: '', bgImg: '', decoOn: 1 }; Object.keys(PRESETS.gold).forEach((k) => { if (k !== 'n') o[k] = PRESETS.gold[k]; }); save(o, true); }
+        const sb = m.querySelector('.fc-sb');
+        const redraw = () => { const y = sb.scrollTop; $('fcSt').innerHTML = body(); sb.scrollTop = y; };
+        const refreshPv = () => { const p = m.querySelector('.fc-pv'); if (p) p.innerHTML = pv(); };
+        const save = (patch, full) => {
+            const o = Object.assign({}, ld(KS, {}), patch); sv(KS, o); applyStyle();
+            if (full) redraw(); else refreshPv();
+            if (P.id) renderPage(); refreshChat(curId());
+        };
+        const syncRow = (k) => {
+            const row = m.querySelector('.fc-cr[data-ck="' + k + '"]'); if (!row) return; const cur = String(style()[k] || '').toLowerCase(), c = COLS.find((x) => x[0] === k), pal = PAL[c[2]];
+            row.querySelectorAll('.fc-sw[data-sw]').forEach((b) => b.classList.toggle('on', b.dataset.h === cur));
+            const cb = row.querySelector('.fc-sw-c'), inPal = pal.indexOf(cur) >= 0;
+            cb.classList.toggle('on', hexOk(cur) && !inPal); cb.style.background = hexOk(cur) && !inPal ? cur : '';
+            const au = row.querySelector('.fc-au'); if (au) au.classList.toggle('on', !cur);
+            const ci = row.querySelector('input[type=color]'); if (ci && hexOk(cur)) ci.value = cur;
+            const hx = row.querySelector('.fc-hex'); if (hx && document.activeElement !== hx) hx.value = hexOk(cur) ? cur : '';
+        };
+        const colorPatch = (k, v) => ({ [k]: v, preset: String(style().preset || '').indexOf('m:') === 0 ? 'custom' : 'custom' });
+        const applyBundle = (src, extra) => {
+            const o = Object.assign({}, extra || {});
+            ['a', 'b', 'fg', 'sub', 'icbg', 'icfg', 'deco'].forEach((k) => { o[k] = src[k]; });
+            ['bor', 'bar', 'chipbg', 'chipfg'].forEach((k) => { o[k] = src[k] || ''; });
+            ['ang', 'borw', 'sh', 'dop'].forEach((k) => { o[k] = src[k] != null ? src[k] : DEFS[k]; });
+            return o;
+        };
+        m.addEventListener('click', async (ev) => {
+            const t = ev.target.closest('button,i'); if (!t) return; const d = t.dataset;
+            if (d.md) { ev.stopPropagation(); const l = mineList().filter((x) => x.id !== d.md); sv(KM, l); if (style().preset === 'm:' + d.md) save({ preset: 'custom' }, true); else redraw(); return; }
+            if (d.sw) { const v = d.h; save(colorPatch(d.sw, v)); syncRow(d.sw); m.querySelectorAll('.fc-ps button,.fc-mn button').forEach((b) => b.classList.remove('on')); const cu = m.querySelector('.fc-ps [data-p="custom"]'); if (cu) cu.classList.add('on'); return; }
+            if (d.auto) { save({ [d.auto]: '' }); syncRow(d.auto); return; }
+            if (d.p) {
+                if (d.p === 'custom') { save({ preset: 'custom' }, true); return; }
+                const p = PRESETS[d.p]; save(applyBundle(p, { preset: d.p }), true); return;
+            }
+            if (d.m) { const x = mineList().find((q) => q.id === d.m); if (x) save(applyBundle(x, { preset: 'm:' + x.id }), true); return; }
+            if (d.i) { save({ icon: d.i, iconImg: '', icTxt: '' }, true); return; }
+            if (d.sgv !== undefined) { const key = t.parentNode.dataset.sg; save({ [key]: key === 'tw' ? +d.sgv : d.sgv }); t.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t)); return; }
+            if (d.x === 'icon') { save({ iconImg: '' }, true); return; }
+            if (d.x === 'bg') { save({ bgImg: '' }, true); return; }
+            if (d.s === 'savemine') {
+                const nm = await uiPrompt('给这套配色起个名字（最多 6 个字）', '', {}); if (nm == null) return; const n = String(nm).trim().slice(0, 6); if (!n) return;
+                const s = style(), o = { id: uid(), n: n }; MINE_KEYS.forEach((k) => { o[k] = s[k]; });
+                const l = mineList(); l.push(o); if (sv(KM, l)) save({ preset: 'm:' + o.id }, true); return;
+            }
+            if (d.s === 'reset') { const o = Object.assign({}, DEFS, { iconImg: '', bgImg: '', icTxt: '', ftText: '' }); delete o.n; save(o, true); }
         });
         m.addEventListener('input', (ev) => {
             const t = ev.target, d = t.dataset;
-            if (d.c) save({ [d.c]: t.value, preset: 'custom' }); else if (d.n === 'name') save({ name: t.value.trim() || '亲属卡' }); else if (d.n === 'r') { $('fcRv').textContent = t.value + 'px'; save({ r: +t.value }); }
+            if (d.c) { save(colorPatch(d.c, t.value.toLowerCase())); syncRow(d.c); }
+            else if (d.hx) { let v = t.value.trim(); if (v && v[0] !== '#') v = '#' + v; if (hexOk(v)) { save(colorPatch(d.hx, v.toLowerCase())); syncRow(d.hx); } }
+            else if (d.n === 'name') save({ name: t.value.trim() || '亲属卡' });
+            else if (d.n === 'ftText') save({ ftText: t.value.trim() });
+            else if (d.n === 'icTxt') save({ icTxt: t.value.trim(), iconImg: '' });
+            else if (d.n && t.type === 'range') {
+                const sl = SLIDERS.find((x) => x[0] === d.n), rv = m.querySelector('[data-rv="' + d.n + '"]');
+                if (rv) rv.textContent = t.value + (sl ? sl[5] : '%'); save({ [d.n]: +t.value });
+            }
         });
         m.addEventListener('change', async (ev) => {
             const t = ev.target, d = t.dataset;
@@ -692,25 +809,26 @@
     /* ====================== 样式 ====================== */
     const css = document.createElement('style');
     css.textContent = `
-.fc-card{position:relative;overflow:hidden;width:262px;max-width:100%;box-sizing:border-box;padding:16px 16px 10px;border-radius:var(--fc-r,16px);background:var(--fc-bgimg,none) center/cover,linear-gradient(160deg,var(--fc-a,#fff),var(--fc-b,#fff9ea));color:var(--fc-fg,#b98a58);text-align:left;cursor:pointer;box-shadow:0 1px 8px rgba(0,0,0,.07);border:.5px solid color-mix(in srgb,var(--fc-sub,#c9a780) 22%,transparent);user-select:none;-webkit-user-select:none}
-.fc-hasbg .fc-card::before{content:'';position:absolute;inset:0;background:linear-gradient(160deg,color-mix(in srgb,var(--fc-a) 62%,transparent),color-mix(in srgb,var(--fc-b) 40%,transparent));pointer-events:none}
-.fc-card .fc-orb{position:absolute;right:-38px;top:-34px;width:136px;height:136px;border-radius:50%;background:var(--fc-deco);opacity:.8;pointer-events:none}
+.fc-card{position:relative;overflow:hidden;width:262px;max-width:100%;box-sizing:border-box;padding:16px 16px 10px;border-radius:var(--fc-r,16px);background:var(--fc-bgimg,none) center/cover,linear-gradient(var(--fc-ang,160deg),var(--fc-a,#fff),var(--fc-b,#fff9ea));color:var(--fc-fg,#b98a58);text-align:left;cursor:pointer;box-shadow:0 calc(1px + var(--fc-sh,35)*.08px) calc(8px + var(--fc-sh,35)*.2px) rgba(0,0,0,calc(var(--fc-sh,35)/500));border:var(--fc-borw,.5px) solid var(--fc-bor,rgba(201,167,128,.22));user-select:none;-webkit-user-select:none}
+.fc-hasbg .fc-card::before{content:'';position:absolute;inset:0;background:linear-gradient(var(--fc-ang,160deg),color-mix(in srgb,var(--fc-a) calc(var(--fc-ov,60)*1%),transparent),color-mix(in srgb,var(--fc-b) calc(var(--fc-ov,60)*.65%),transparent));pointer-events:none}
+.fc-card .fc-orb{position:absolute;right:-38px;top:-34px;width:136px;height:136px;border-radius:50%;background:var(--fc-deco);opacity:var(--fc-dop,.8);pointer-events:none}
 .fc-card .fc-orb::after{content:'';position:absolute;left:-64px;top:70px;width:176px;height:54px;border:2px solid var(--fc-deco);border-radius:50%;transform:rotate(-20deg)}
 .fc-nodeco .fc-card .fc-orb{display:none}
 .fc-main{position:relative;display:flex;align-items:center;gap:13px}
-.fc-ic{flex:0 0 50px;width:50px;height:50px;border-radius:50%;background:var(--fc-icbg,#f3c845);color:var(--fc-icfg,#fff);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.fc-ic{flex:0 0 50px;width:50px;height:50px;border-radius:var(--fc-icr,50%);background:var(--fc-icbg,#f3c845);color:var(--fc-icfg,#fff);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.fc-ic .fc-tt{font-weight:600;line-height:1;white-space:nowrap}
 .fc-ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .fc-ic img{width:100%;height:100%;object-fit:cover;display:block}
 .fc-tx{min-width:0;flex:1}
-.fc-t1{font-size:16px;font-weight:600;letter-spacing:.6px;line-height:1.3}
+.fc-t1{font-size:var(--fc-tsz,16px);font-weight:var(--fc-tw,600);letter-spacing:.6px;line-height:1.3}
 .fc-t2{font-size:12.5px;margin-top:4px;color:var(--fc-sub,#c9a780);line-height:1.35}
 .fc-ft{position:relative;display:flex;justify-content:space-between;gap:8px;margin-top:14px;padding-top:7px;border-top:.5px solid color-mix(in srgb,var(--fc-sub,#c9a780) 30%,transparent);font-size:11px;color:var(--fc-sub,#c9a780)}
 .fc-card.fc-done{opacity:.74;filter:saturate(.55)}
 .fc-card.fc-mini{padding:12px 14px 8px}.fc-card.fc-mini .fc-ic{flex-basis:38px;width:38px;height:38px}.fc-card.fc-mini .fc-ic svg{width:23px;height:23px}.fc-card.fc-mini .fc-ft{margin-top:9px}
 .fc-card.fc-big{width:100%;padding:18px 18px 12px}
-.fc-card.fc-big .fc-t1{font-size:18px}.fc-card.fc-big .fc-t2{font-size:13px}
-.fc-chip{position:relative;flex:none;font-size:11px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--fc-icbg) 22%,transparent);color:var(--fc-fg)}
-.fc-meter{position:relative;height:5px;border-radius:3px;background:color-mix(in srgb,var(--fc-sub) 22%,transparent);margin-top:16px;overflow:hidden}.fc-meter i{display:block;height:100%;border-radius:3px;background:var(--fc-icbg)}
+.fc-card.fc-big .fc-t1{font-size:calc(var(--fc-tsz,16px) + 2px)}.fc-card.fc-big .fc-t2{font-size:13px}
+.fc-chip{position:relative;flex:none;font-size:11px;padding:3px 9px;border-radius:99px;background:var(--fc-chipbg,color-mix(in srgb,var(--fc-icbg) 22%,transparent));color:var(--fc-chipfg,var(--fc-fg))}
+.fc-meter{position:relative;height:5px;border-radius:3px;background:color-mix(in srgb,var(--fc-sub) 22%,transparent);margin-top:16px;overflow:hidden}.fc-meter i{display:block;height:100%;border-radius:3px;background:var(--fc-bar,var(--fc-icbg))}
 .fc-meter+.fc-ft{margin-top:9px;border-top:0;padding-top:0}
 .bubble-wrapper>.fc-card{align-self:flex-start}.user-message .bubble-wrapper>.fc-card{align-self:flex-end}
 /* 页面 */
@@ -755,6 +873,22 @@ label.fc-chk{display:flex;align-items:center;justify-content:space-between;gap:1
 .fc-cols{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px}.fc-cols span{display:flex;flex-direction:column;align-items:center;gap:4px}.fc-cols input{width:38px;height:38px;border:.5px solid var(--border-color);border-radius:50%;padding:0;background:none;overflow:hidden;cursor:pointer}.fc-cols small{font-size:11px;color:var(--text-sub);text-align:center}
 .fc-range{width:100%;accent-color:var(--theme-color)}.fc-up{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.fc-up .fc-btn{flex:1 1 40%;padding:9px 8px;font-size:13px}
 .fc-is button{width:42px;height:38px;padding:0!important}
+.fc-sb .fc-gt{font-size:13px;font-weight:600;color:var(--theme-dark);margin:22px 2px 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.fc-sb .fc-gt small{font-weight:400;font-size:11px;color:var(--text-sub)}
+.fc-sb .fc-pv{position:sticky;top:-1px;z-index:6;background:var(--bg-color);padding:8px 0 10px;border-bottom:.5px solid var(--border-color)}
+.fc-cr{margin:0 0 10px;padding:10px 10px 9px;border-radius:14px;background:var(--card-bg);border:.5px solid var(--border-color)}
+.fc-crh{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--theme-dark);margin-bottom:8px}
+.fc-au{border:.5px solid var(--border-color);background:transparent;color:var(--text-sub);border-radius:99px;padding:3px 10px;font-size:11.5px;cursor:pointer;font-family:inherit}.fc-au.on{background:var(--theme-color);color:var(--on-accent,#fff);border-color:transparent}
+.fc-sws{display:flex;flex-wrap:wrap;gap:9px}
+.fc-sb .fc-sw{width:26px;height:26px;padding:0;margin:0;border-radius:50%;border:.5px solid rgba(0,0,0,.16);cursor:pointer;display:inline-block;box-sizing:border-box;position:relative;flex:none}
+.fc-sb .fc-sw.on{box-shadow:0 0 0 2px var(--card-bg),0 0 0 3.5px var(--theme-color)}
+.fc-sb .fc-sw-c{background:conic-gradient(#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#c77dff,#ff6b6b);overflow:hidden}
+.fc-sw-c input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
+.fc-sw-c::after{content:'+';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;font-weight:600;text-shadow:0 0 3px rgba(0,0,0,.5);pointer-events:none}
+.fc-hx{display:flex;align-items:center;gap:8px;margin-top:9px}.fc-hx .fc-in{width:106px;padding:7px 10px;font-size:13px;font-family:ui-monospace,Menlo,monospace}.fc-hx small{font-size:11px;color:var(--text-sub)}
+.fc-sb .fc-sl{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.fc-sl small{font-size:11.5px;color:var(--text-sub);text-align:right}
+.fc-mn button{padding-right:10px!important}.fc-mn button i{font-style:normal;margin-left:7px;padding:0 3px;opacity:.55;font-size:14px;line-height:1}
+.fc-mn .fc-addm{border-style:dashed!important}
+.fc-sg{margin:0 0 4px}
 `;
     document.head.appendChild(css);
     applyStyle();
