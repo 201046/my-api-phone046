@@ -147,6 +147,7 @@
     function afterRender() {
         if (busy || pend) return; const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden') || desk.classList.contains('editing')) return;
         const h = getHome(); if (!h.art) return; const pg = window.homePage || 0; if (h.art[pg]) return;
+        if (h.items.some(i => (i.page || 0) === pg && i.fx != null && i.fy != null)) { h.art[pg] = 1; saveHome(h); return; }   // v158：这一页已经有排好的位置（自己拖的 / 合并过来的）：只做标记，不再自动重排盖掉
         if (!kidsOf().some(n => n.offsetWidth)) return;
         pend = true;
         const go = () => setTimeout(() => {

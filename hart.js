@@ -621,4 +621,45 @@
             renderHome(); try { renderHomeEdit(); } catch (e) { }
         } catch (e) { console.warn('hart fit', e); }
     }, 0);
+    // v158：第 4 页的图标并回第 3 页（拍立得墙那一页），墙恢复成整行宽（以前被缩成一半），第 4 页空了就删掉。
+    // 只做一次（h.p3m158）；旧样子备份在 homeLayoutBeforeP4。等窗口大小稳定、字体到位后再量，不会按「还没长好」的尺寸排。
+    function stable(fn, tries) {
+        tries = tries || 0; const g = $('desktopGrid'), dk = $('desktop');
+        if (!(g && dk && !dk.classList.contains('hidden') && g.clientWidth > 100 && g.clientHeight > 200)) { if (tries < 200) setTimeout(() => stable(fn, tries + 1), 600); return; }
+        const sig = g.clientWidth + 'x' + g.clientHeight;
+        setTimeout(() => {
+            if (g.clientWidth + 'x' + g.clientHeight !== sig && tries < 200) { stable(fn, tries + 1); return; }
+            if (g.clientHeight < 560 && tries < 40) { stable(fn, tries + 1); return; }      // 窗口还很矮（浏览器工具栏没收起来）：再等等，别按矮窗口排
+            const go = () => setTimeout(fn, 150);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
+        }, 500);
+    }
+    function mergeP4() {
+        const h = getHome(); if (h.p3m158) return;
+        const wall = h.items.find(x => x.t === 'w' && x.kind === 'art_wall');
+        if (!wall || h.hartLay !== 4) { h.p3m158 = 1; saveHome(h); return; }
+        const pg = wall.page || 0, nx = pg + 1, isI = (x) => x.t === 'a' || x.t === 'f';
+        h.p3m158 = 1;
+        if (nx >= h.pages) { saveHome(h); return; }
+        const mv = h.items.filter(x => (x.page || 0) === nx && isI(x));
+        if (!mv.length) { saveHome(h); return; }
+        try { store.setItem('homeLayoutBeforeP4', JSON.stringify(h)); } catch (e) { }
+        // 搬过来的图标排在这一页原有图标的后面
+        h.items = h.items.filter(x => mv.indexOf(x) < 0);
+        let at = -1; h.items.forEach((x, i) => { if ((x.page || 0) === pg) at = i; });
+        mv.forEach(x => { x.page = pg; ['fx', 'fy', 'gr', 'gc', 'chk', 'sw', 'sh', 'pg'].forEach(k => { delete x[k]; }); });
+        h.items.splice(at + 1, 0, ...mv);
+        delete wall.wpx; delete wall.sk; h.hartFit = 1;
+        if (!arrangeWall(h, true)) { saveHome(h); return; }
+        // 第 4 页空了：删掉，后面的页往前挪一页
+        if (h.pages > nx && !h.items.some(x => (x.page || 0) === nx)) {
+            h.items.forEach(x => { if ((x.page || 0) > nx) x.page--; });
+            const art = h.art || {}, na = {}; Object.keys(art).forEach(k => { k = +k; if (k < nx) na[k] = art[k]; else if (k > nx) na[k - 1] = art[k]; });
+            h.art = na; h.pages--;
+        }
+        h.art = h.art || {}; h.art[pg] = 1;
+        if ((window.homePage || 0) >= h.pages) window.homePage = h.pages - 1;
+        saveHome(h); renderHome(); try { renderHomeEdit(); } catch (e) { }
+    }
+    if (!fresh && !mig) stable(() => { try { mergeP4(); } catch (e) { console.warn('hart mergeP4', e); } });
 })();

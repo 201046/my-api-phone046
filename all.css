@@ -1913,6 +1913,16 @@ html,body{overscroll-behavior-x:none}
 .fx-cin input{flex:1}
 .fx-cin button{border:none;background:var(--theme-color);color:var(--on-accent);border-radius:999px;padding:0 18px;font-size:14px;cursor:pointer}
 
+/* ---------- 广场：压缩顶部，让帖子更靠上（v146） ---------- */
+#forumApp .app-charbar{padding:2px 12px}
+#forumApp .fm-tabs{padding:6px 12px 0}
+#forumApp .fm-tabs button{padding:6px 0}
+#fmBody.padded{padding-top:8px}
+#forumApp .fm-cats{gap:6px;padding:0 0 6px}
+#forumApp .fm-cats button{height:28px;padding:0 12px;font-size:12.5px}
+#forumApp .fm-acts{grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}
+#forumApp .fm-acts button{height:30px;padding:0 2px;font-size:12px;border-radius:999px}
+
 /* ==== bootcfg.css ==== */
 .lc-lab{font-size:12px;color:var(--text-sub);margin:10px 2px 4px}
 .lc-chips{display:flex;gap:8px;margin-bottom:6px}
@@ -6393,6 +6403,9 @@ html[data-theme="mpb"] .lock-widget { background: rgba(255, 255, 255, .62); bord
 /* 默认没有背景：相纸直接挂在壁纸上；选「加一块底板」才有圆角底 */
 .aw.bg-none, .aw.bg-none.t-light, .aw.bg-none.t-ink, .aw.bg-none.t-pink { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
+/* v153：拍立得墙按需要缩小（宽度由 arrangeWall 算好放在 --wpx 里，高度跟着宽度等比变小） */
+.hw-art.aw-fit{width:var(--wpx)!important;max-width:100%}
+
 /* ==== fxw.css ==== */
 /* fxw.css —— 第三页 2 个实用小组件：今日手账（日期 + 待办 + 支出）/ 倒数日卡（圆环）
    白 · 墨黑 · 樱粉，杂志手账的排版：衬线大数字、细虚线、小号字距。深色主题自动换色。 */
@@ -6631,17 +6644,6 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .xtk-btn.on { background: color-mix(in srgb, var(--theme-color, #e8a0b4) 26%, transparent); color: var(--theme-dark, #333); }
 .xtk-card { margin: 0 0 6px; padding: 8px 11px; max-height: 240px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-left: 2.5px solid color-mix(in srgb, var(--theme-color, #e8a0b4) 55%, transparent); background: color-mix(in srgb, var(--theme-color, #e8a0b4) 8%, transparent); border-radius: 0 10px 10px 0; color: var(--text-sub, #777); font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 
-
-/* ---------- 广场：压缩顶部，让帖子更靠上（v146） ---------- */
-#forumApp .app-charbar{padding:2px 12px}
-#forumApp .fm-tabs{padding:6px 12px 0}
-#forumApp .fm-tabs button{padding:6px 0}
-#fmBody.padded{padding-top:8px}
-#forumApp .fm-cats{gap:6px;padding:0 0 6px}
-#forumApp .fm-cats button{height:28px;padding:0 12px;font-size:12.5px}
-#forumApp .fm-acts{grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}
-#forumApp .fm-acts button{height:30px;padding:0 2px;font-size:12px;border-radius:999px}
-
 /* ==== v151.css ==== */
 /* v151：广场帖子详情——没有封面块，标题就是文字；配图跟在对应那一段下面；评论条不再压住下面的内容 */
 .fm-dt{margin:16px 0 6px;font-size:19px;font-weight:700;line-height:1.45;color:var(--theme-dark)}
@@ -6652,8 +6654,6 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .fm-dpic .gen-rr{margin:8px 0 0}
 .fm-cin{bottom:-40px;padding:10px 0 16px;border-top:.5px solid var(--border-color)}
 
-/* v153：拍立得墙按需要缩小（宽度由 arrangeWall 算好放在 --wpx 里，高度跟着宽度等比变小） */
-.hw-art.aw-fit{width:var(--wpx)!important;max-width:100%}
-
 /* v156：样式生效标记（启动检查靠它判断 all.css 整份都生效了）——必须放在最后 */
 :root{--xsj-css-ok:1}
+

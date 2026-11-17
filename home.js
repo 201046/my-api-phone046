@@ -28,7 +28,10 @@
         const g = $('desktopGrid'); if (!g || desk.classList.contains('hidden') || (dr && dr.on) || editing) return;
         const icons = Array.from(g.querySelectorAll('[data-app],[data-fo]')); if (!icons.length) { scTry = 0; return; }
         const gr = g.getBoundingClientRect(); if (!gr.width) return;
-        const seen = icons.some(n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > gr.top + 4 && r.top < gr.bottom - 4 && r.right > gr.left && r.left < gr.right; });
+        // v158：「看得见」= 在桌面内容范围内（窗口矮、图标在下面要滑才看得到，也算在内容里）。以前只认当前屏幕里的：
+        // 窗口刚好矮一截（App 内置浏览器工具栏没收起来 / 刚从主屏幕打开）时，图标都在屏幕下面，就被当成「全丢了」，
+        // 把这一页记的位置整页清掉重排并存盘——所以更新后第一页只剩一个测一测、要手动重新排版才回得来。
+        const seen = icons.some(n => { const r = n.getBoundingClientRect(), t = r.top - gr.top + g.scrollTop; return r.width > 0 && r.height > 0 && t + r.height > 2 && t < Math.max(g.scrollHeight, g.clientHeight) - 2 && r.right > gr.left && r.left < gr.right; });
         if (seen) { scTry = 0; return; }
         if (scTry >= 1) return; scTry++;
         const h = getHome(), pg = window.homePage || 0; h.items.forEach(i => { if ((i.page || 0) === pg && i.t !== 'w') { delete i.fx; delete i.fy; delete i.chk; delete i.gr; delete i.gc; } }); saveHome(h);
@@ -466,14 +469,19 @@
         const L = kids.map(n => { const r = n.getBoundingClientRect(), it = by[n.dataset.app || n.dataset.w || n.dataset.fo]; return { n, it, w: Math.round(r.width), h: Math.round(r.height), nx: r.left - G.ox, ny: r.top - G.oy, widget: !!n.dataset.w }; }).filter(o => o.w > 0 && o.it);
         if (!L.length) return;
         const placed = [], fMaxY = Math.max(900, g.clientHeight * 2.5); let dirty = mig;
-        const put = (o, q, save) => { o.x = Math.round(q.x); o.y = Math.round(q.y); placed.push({ x: o.x, y: o.y, w: o.w, h: o.h }); if (save) { o.it.fx = +(o.x / cw).toFixed(4); o.it.fy = o.y; delete o.it.chk; dirty = true; } };
+        const put = (o, q, save) => { o.x = Math.round(q.x); o.y = Math.round(q.y); placed.push({ x: o.x, y: o.y, w: o.w, h: o.h, wd: !!o.widget }); if (save) { o.it.fx = +(o.x / cw).toFixed(4); o.it.fy = o.y; delete o.it.chk; dirty = true; } };
         // 1) 已经记过位置的，原地不动（超出右边的拉回来）
         // （组件先占位；两个东西记着同一个位置 / 重叠时——比如从 Dock 拿下来、取消隐藏的图标还记着旧位置——先到先得，
         //   后到的那个挪去最近的空位并记下来，不再叠在别人身上，也不会把别人挤走）
         const clash = [];
-        L.filter(o => o.it.fx != null && o.it.fy != null && !o.it.chk).sort((a, b) => (b.widget ? 1 : 0) - (a.widget ? 1 : 0)).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), y: Math.min(fMaxY, Math.max(0, o.it.fy)), w: o.w, h: o.h }; if (fFree(placed, q)) put(o, q, false); else clash.push(o); });
+        L.filter(o => o.it.fx != null && o.it.fy != null && !o.it.chk).sort((a, b) => (b.widget ? 1 : 0) - (a.widget ? 1 : 0)).forEach(o => { const q = { x: Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), y: Math.min(fMaxY, Math.max(0, o.it.fy)), w: o.w, h: o.h }; if (fFree(placed, q)) put(o, q, false); else if (!o.widget && !placed.some(p => !p.wd && fHit(q, p))) put(o, q, false); else clash.push(o); });
+        // v158：图标只是压在组件上（组件刚好量高了几个像素 / 窗口矮了一截）：信任记下的位置，原地不动。以前这里会把图标挪走并且存盘，
+        // 下次回到正常窗口也回不来——就是「更新后第一页只剩一个测一测、要重新排版才能回来」「页面总是乱跑」的原因。
+        // 真的两个图标记着同一个位置：只在这一次显示时挪开，不再改写记下来的位置。
         // 2) 刚改过大小的 / 上面发现重叠的：挪到最近的空位
-        clash.concat(L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk)).forEach(o => put(o, nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.min(fMaxY, Math.max(0, o.it.fy)), o.w, o.h, cw), true));
+        const nearOf = (o) => nearSpot(placed, Math.max(0, Math.min(cw - o.w, o.it.fx * cw)), Math.min(fMaxY, Math.max(0, o.it.fy)), o.w, o.h, cw);
+        clash.forEach(o => put(o, nearOf(o), false));
+        L.filter(o => o.it.fx != null && o.it.fy != null && o.it.chk).forEach(o => put(o, nearOf(o), true));   // 刚改过大小：这是你主动改的，才存盘
         // 3) 没记过的：自然位置没被占就用自然位置，否则找最靠前的空位；然后记下来，以后别的图标动了也不会连带乱跑
         L.filter(o => o.it.fx == null || o.it.fy == null).forEach(o => {
             const q = { x: Math.max(0, Math.min(cw - o.w, o.nx)), y: Math.max(0, o.ny), w: o.w, h: o.h };
