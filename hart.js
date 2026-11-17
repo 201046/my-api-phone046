@@ -456,6 +456,21 @@
         arrangeWall(h);                                                          // 拍立得墙那一页：墙在最上面，图标紧挨着往下排
     }
 
+    /* v159：在 at 位置插一张空页（原来 >= at 的页往后挪一页） */
+    function insertPageAt(h, at) {
+        h.items.forEach(x => { if ((x.page || 0) >= at) x.page = (x.page || 0) + 1; });
+        const art = h.art || {}, na = {}; Object.keys(art).forEach(k => { k = +k; na[k >= at ? k + 1 : k] = art[k]; });
+        na[at] = 1; h.art = na; h.pages = (h.pages || 1) + 1;
+    }
+    /* v159：删掉墙后面完全空着的页（后面的页往前挪） */
+    function dropEmptyAfter(h, pg) {
+        for (let i = (h.pages || 1) - 1; i > pg; i--) {
+            if (h.pages <= 1 || h.items.some(x => (x.page || 0) === i)) continue;
+            h.items.forEach(x => { if ((x.page || 0) > i) x.page--; });
+            const art = h.art || {}, na = {}; Object.keys(art).forEach(k => { k = +k; if (k < i) na[k] = art[k]; else if (k > i) na[k - 1] = art[k]; });
+            h.art = na; h.pages--;
+        }
+    }
     /* v133：拍立得墙那一页（第 3 页）只放：顶部挂绳拍立得 + 下面一行 4 个图标往下排。
        不放手账卡 / 倒数日卡（旧的会被拿掉）；这一页放不下的图标会去后面新的一页。别的页不动。 */
     function arrangeWall(h, keep) {
@@ -494,7 +509,7 @@
         });
         let q = icons.slice(), p = pg, ri = 0, y = y0, cap = fit1;
         while (q.length) {
-            if (ri >= cap) { p = (p === pg ? Math.max(h.pages || 0, pg + 1) : p + 1); ri = 0; y = TOP; cap = fitN; h.art = h.art || {}; h.art[p] = 1; h.pages = Math.max(h.pages || 0, p + 1); }
+            if (ri >= cap) { p = p + 1; insertPageAt(h, p); ri = 0; y = TOP; cap = fitN; }      // v159：溢出的图标放到墙后面紧挨着的新页，不再留空页
             putRow(q.splice(0, 4), p, y, 'w' + p + '_' + ri); ri++; y += STEP;
         }
         h.art = h.art || {}; h.art[pg] = 1; h.fxAuto2 = 1; h.hartLay = 4;
@@ -621,7 +636,7 @@
             renderHome(); try { renderHomeEdit(); } catch (e) { }
         } catch (e) { console.warn('hart fit', e); }
     }, 0);
-    // v158：第 4 页的图标并回第 3 页（拍立得墙那一页），墙恢复成整行宽（以前被缩成一半），第 4 页空了就删掉。
+    // v158/v159：第 4 页的图标并回第 3 页（拍立得墙那一页），墙恢复成整行宽（以前被缩成一半），第 4 页空了就删掉。
     // 只做一次（h.p3m158）；旧样子备份在 homeLayoutBeforeP4。等窗口大小稳定、字体到位后再量，不会按「还没长好」的尺寸排。
     function stable(fn, tries) {
         tries = tries || 0; const g = $('desktopGrid'), dk = $('desktop');
@@ -634,32 +649,45 @@
             if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
         }, 500);
     }
-    function mergeP4() {
-        const h = getHome(); if (h.p3m158) return;
-        const wall = h.items.find(x => x.t === 'w' && x.kind === 'art_wall');
-        if (!wall || h.hartLay !== 4) { h.p3m158 = 1; saveHome(h); return; }
-        const pg = wall.page || 0, nx = pg + 1, isI = (x) => x.t === 'a' || x.t === 'f';
-        h.p3m158 = 1;
-        if (nx >= h.pages) { saveHome(h); return; }
-        const mv = h.items.filter(x => (x.page || 0) === nx && isI(x));
-        if (!mv.length) { saveHome(h); return; }
+    /* v159：把「多出来的页」里的图标并回墙那一页。可以重复执行（没东西可搬就什么也不做），所以不会再像 v158 那样一次不满足就永远放弃。
+       搬谁：墙后面任意一页上、被排版排出去的图标（pg 标记是 w数字_数字），再加上紧挨着墙的下一页里只有几个图标的情况。
+       墙：每次都按现在的窗口重新算，放得下就是整行宽。 */
+    function mergeP4(manual) {
+        const h = getHome(), wall = h.items.find(x => x.t === 'w' && x.kind === 'art_wall');
+        if (!wall) return manual ? '这个桌面里没有「挂夹拍立得墙」，没有可以并的页' : '';
+        const pg = wall.page || 0, dock = h.dock || [], hid = h.hidden || [];
+        const isI = (x) => (x.t === 'a' || x.t === 'f') && dock.indexOf(x.id) < 0 && hid.indexOf(x.id) < 0;
+        const nxt = h.items.filter(x => (x.page || 0) === pg + 1), nxtIcons = nxt.filter(isI);
+        const nxtSmall = nxt.length > 0 && nxt.every(isI) && nxtIcons.length <= 4;
+        const mv = h.items.filter(x => isI(x) && (x.page || 0) > pg && (/^w\d+_\d+$/.test(x.pg || '') || (nxtSmall && (x.page || 0) === pg + 1)));
+        if (!mv.length) { const n = h.pages; dropEmptyAfter(h, pg); if (h.pages !== n) { saveHome(h); renderHome(); try { renderHomeEdit(); } catch (e) { } } return manual ? '没有找到需要并回来的图标' : ''; }
         try { store.setItem('homeLayoutBeforeP4', JSON.stringify(h)); } catch (e) { }
-        // 搬过来的图标排在这一页原有图标的后面
         h.items = h.items.filter(x => mv.indexOf(x) < 0);
         let at = -1; h.items.forEach((x, i) => { if ((x.page || 0) === pg) at = i; });
         mv.forEach(x => { x.page = pg; ['fx', 'fy', 'gr', 'gc', 'chk', 'sw', 'sh', 'pg'].forEach(k => { delete x[k]; }); });
         h.items.splice(at + 1, 0, ...mv);
-        delete wall.wpx; delete wall.sk; h.hartFit = 1;
-        if (!arrangeWall(h, true)) { saveHome(h); return; }
-        // 第 4 页空了：删掉，后面的页往前挪一页
-        if (h.pages > nx && !h.items.some(x => (x.page || 0) === nx)) {
-            h.items.forEach(x => { if ((x.page || 0) > nx) x.page--; });
-            const art = h.art || {}, na = {}; Object.keys(art).forEach(k => { k = +k; if (k < nx) na[k] = art[k]; else if (k > nx) na[k - 1] = art[k]; });
-            h.art = na; h.pages--;
-        }
+        delete wall.wpx; delete wall.sk; h.hartFit = 1; h.hartLay = 4;
+        if (!arrangeWall(h, true)) { h.items = h.items.slice(); return manual ? '现在量不到桌面尺寸，等桌面显示出来再试一次' : ''; }
+        dropEmptyAfter(h, pg);
         h.art = h.art || {}; h.art[pg] = 1;
         if ((window.homePage || 0) >= h.pages) window.homePage = h.pages - 1;
         saveHome(h); renderHome(); try { renderHomeEdit(); } catch (e) { }
+        return '已经把 ' + mv.length + ' 个图标并回第 ' + (pg + 1) + ' 页';
     }
-    if (!fresh && !mig) stable(() => { try { mergeP4(); } catch (e) { console.warn('hart mergeP4', e); } });
+    /* v159：第一页修复。旧版本把几个图标记在了同一个位置（叠在一起，看上去只剩一个），把叠住的清掉位置，让它们重新排进空格子 */
+    function fixStack0() {
+        const h = getHome(), dock = h.dock || [], hid = h.hidden || [];
+        const ic = h.items.filter(x => (x.t === 'a' || x.t === 'f') && (x.page || 0) === 0 && dock.indexOf(x.id) < 0 && hid.indexOf(x.id) < 0 && x.fx != null && x.fy != null);
+        const bad = []; ic.forEach((a, i) => { for (let j = 0; j < i; j++) { const b = ic[j]; if (Math.abs(a.fx - b.fx) < 0.05 && Math.abs(a.fy - b.fy) < 30) { bad.push(a); break; } } });
+        if (!bad.length) return 0;
+        try { store.setItem('homeLayoutBeforeStack', JSON.stringify(h)); } catch (e) { }
+        bad.forEach(x => { ['fx', 'fy', 'chk', 'pg'].forEach(k => { delete x[k]; }); });
+        saveHome(h); renderHome(); return bad.length;
+    }
+    window.HART.mergeNow = function () { try { const m = mergeP4(true); fixStack0(); uiAlert(m || '好了'); } catch (e) { uiAlert('没成功：' + e.message); } };
+    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#hartMerge')) window.HART.mergeNow(); });
+    if (!fresh && !mig) stable(() => {
+        try { const h = getHome(); if (!h.p3m159) { h.p3m159 = 1; saveHome(h); mergeP4(false); } } catch (e) { console.warn('hart mergeP4', e); }
+        try { if (!getHome().p1m159) { const h = getHome(); h.p1m159 = 1; saveHome(h); fixStack0(); } } catch (e) { console.warn('hart fixStack0', e); }
+    });
 })();
