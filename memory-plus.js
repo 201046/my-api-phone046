@@ -193,11 +193,11 @@
     function renderLedger(b) {
         const c = getChar(ledgerChar); if (!c) { b.innerHTML = '<div class="stg-empty">没有这个角色</div>'; return; }
         const L = facts(c).slice().sort((x, y) => (y.pin ? 1 : 0) - (x.pin ? 1 : 0) || (y.ts || 0) - (x.ts || 0));
-        const pend = Math.max(0, (c.chatHistory || []).length - ((c.mem2 && c.mem2.upTo) || 0));
+        const pend = window.XFloor ? (() => { const H = c.chatHistory || [], F = XFloor.calc(H); return Math.max(0, F.total - XFloor.floorOfUp(F, Math.min((c.mem2 && c.mem2.upTo) || 0, H.length))); })() : Math.max(0, (c.chatHistory || []).length - ((c.mem2 && c.mem2.upTo) || 0));
         const tg = (k, label, sub) => '<div class="cell-item"><span>' + label + (sub ? '<small class="tk-sub">' + sub + '</small>' : '') + '</span><input type="checkbox" class="ios-switch" data-mp="' + k + '" ' + (on(k) ? 'checked' : '') + '></div>';
         b.innerHTML = '<p class="hint-line">' + esc(c.name) + ' 记得的具体事情（一条一句）。每次聊天、通话、用别的 app 时，会按和当前话题的相关度挑最有用的十来条带上。★ 钉住的一定会带。</p>'
             + '<div class="mp-list">' + (L.length ? L.map((f) => '<div class="mp-item' + (f.pin ? ' pin' : '') + '" data-id="' + esc(f.id) + '"><div class="mp-t"><em>' + esc(f.k) + '</em>' + (f.sc === 'off' ? '<em class="off">线下</em>' : f.sc === 'on' ? '<em class="on">线上</em>' : '') + '<span>' + esc(f.t) + '</span></div><div class="mp-ops"><button data-a="pin">' + (f.pin ? '★' : '☆') + '</button><button data-a="edit">改</button><button data-a="del">删</button></div></div>').join('') : '<div class="stg-empty">还没有记忆。聊上十来句后会自动整理，也可以点下面「立即整理」。</div>') + '</div>'
-            + '<p class="hint-line">' + L.length + ' 条 · 还有 ' + pend + ' 条聊天没整理' + (busy[c.id] ? ' · 正在整理…' : '') + '</p>'
+            + '<p class="hint-line">' + L.length + ' 条 · 还有 ' + pend + ' 楼聊天没整理' + (busy[c.id] ? ' · 正在整理…' : '') + '</p>'
             + '<div class="stg-btns"><button class="ghost" data-a="now">立即整理</button><button class="ghost" data-a="add">手动加一条</button><button class="ghost" data-a="clr">清空</button><button class="ghost" data-a="audit">提示词体检</button></div>'
             + '<p class="section-title">高级（出问题时可以单独关掉）</p><div class="cell-group">'
             + tg('mindOn', '统一整理（时间核对 / 记忆合并 / 活人感）', '把分散在各处的记忆和规则收成一份，不重复、不打架') + tg('mdLive', '活人感', '一份短而不冲突的说明，让 TA 像本人而不是助手') + tg('mdAnchor', '角色锚点', '每次回复前，把角色的核心性格、口吻和「先想想记得什么」再提醒一遍，减少出戏、忘事') + tg('mdQuick', '即时记住', '我说「记住 / 生日 / 叫我 / 约好」时，马上记进账本') + tg('mdRecall', '翻旧聊天', '聊到很久以前的事时，翻原始聊天记录找原话') + tg('mpOn', '记忆账本', '按相关度取记忆带给 TA') + tg('mpDiet', '提示词精简', '把冲突、重复的规则换成一份短说明') + tg('mpVoice', '说话样本', '用 TA 自己的真实回复当口吻示范') + tg('mpOoc', '出戏过滤', '删掉「作为 AI…」这类漏出来的句子') + '</div>';

@@ -1283,7 +1283,7 @@ function toggleOffline() {
     if (currentGroupId || !currentChatCharId || currentAbort) return;
     const chars = getChars(), c = chars.find(x => x.id === currentChatCharId); if (!c) return;
     c.offline = !c.offline; saveChars(chars); syncOfflineUI();
-    appendSystemMessage(c.offline ? '已切换到线下模式：TA 会用叙述的方式回应你的动作和对白' : '已切回线上聊天');
+    appendSystemMessage(c.offline ? '已切换到线下模式：TA 会用叙述的方式回应你的动作和对白（每次约 ' + (window.XOffLen ? XOffLen.label(c) : '150~350 字') + '，可在聊天详情里改）' : '已切回线上聊天');
 }
 // 给历史消息打上真实时间：隔了 20 分钟以上 / 跨天的用户消息，开头加一段括号时间，让角色能感知「什么时候说的、隔了多久」
 function stampHistory(hist) {
@@ -1307,7 +1307,7 @@ function stampHistory(hist) {
     });
 }
 // 带多少条原话给 TA：至少 30 条；还没被整理进长期记忆的更早几条也一起带上（最多 70 条），这样「摘要」和「原话」之间不会有一段被漏掉
-function memWindow(c, len) { const up = Math.min((c && c.memory && c.memory.upTo) || 0, (c && c.chatHistory || []).length), un = (c && c.chatHistory || []).length - up + 4; return Math.max(30, Math.min(70, un)); }
+function memWindow(c, len) { const H = (c && c.chatHistory) || [], up = Math.min((c && c.memory && c.memory.upTo) || 0, H.length), un = H.length - up + 4; if (window.XFloor) { try { return XFloor.windowSize(H, un); } catch (e) { } } return Math.max(30, Math.min(70, un)); }
 function buildChatMessages(userMessage, useHistory, charId, opts) {
     opts = opts || {};
     const id = charId || getActiveCharId();
@@ -1320,7 +1320,7 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (char && !off && window.DistRule) systemContent += DistRule.text(systemContent); // 异地 / 没见过面：线上不说得像人在身边（v51）
     if (char) systemContent += contextTail(char, scene) + (off ? '' : stickerHint() + (window.chatxHint ? window.chatxHint(char) : ''));
     if (char && !useHistory) systemContent += recentChatDigest(char, 8);   // 没带聊天记录的调用（朋友圈评论等）：也带上刚刚聊的最后几句
-    if (off) systemContent += OFFLINE_RULES;
+    if (off) systemContent += (window.XOffLen ? XOffLen.apply(OFFLINE_RULES, char) : OFFLINE_RULES);   // v162：线下回复字数可自定义
     else if (opts.chat && getBool('chatSplit', true)) systemContent += SPLIT_HINT;
     if (!off) systemContent += ONLINE_RULES + personaTail(char);
     if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】只发微信式的短消息，不要写场景、动作、神态描写，不要沿用之前线下叙述的文风。';
