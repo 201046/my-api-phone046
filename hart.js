@@ -360,6 +360,7 @@
        底板（.hart-plate）是画上去的，不占位置、不挡点击；把某个图标拖走，底板会自己消失。
        手机屏幕矮、放不下时，会自动把最后一行挪到下一页。 */
     const mk = (id, kind) => ({ t: 'w', id: id, kind: kind, size: 'wide', data: {}, page: 0 });
+    const REF_H = 624;                                       // 标准屏高（桌面内容区）：窗口比它矮时，按它排
     const GAP_MIN = 14, GAP_MAX = 40, ROWG = 10, TOP = 10;
     const PLATE = { x: 10, top: 9, bottom: 6 };            // 底板比图标多出来的边（要和 plates() 里一致）
     function probeH(kind, data, cw) {   // 在屏幕外量一下组件真实高度（跟字多字少有关）
@@ -372,7 +373,7 @@
     function arrange(h) {
         const g = $('desktopGrid'), cs = g ? getComputedStyle(g) : null, num = (v) => parseFloat(v) || 0;
         const cw = g && g.clientWidth ? g.clientWidth - num(cs.paddingLeft) - num(cs.paddingRight) : 350;
-        const H = (g && g.clientHeight ? g.clientHeight - num(cs.paddingTop) - num(cs.paddingBottom) : 634) - 10;   // 留一点余量，保证不会多出一截要往下滑
+        const H = Math.max((g && g.clientHeight ? g.clientHeight - num(cs.paddingTop) - num(cs.paddingBottom) : 634) - 10, REF_H);   // v160：窗口矮（浏览器工具栏占地方）也按标准高度排，矮了就让这一页能往下滑，不再把图标挤到新的一页、也不再把墙缩小
         const ai = g && g.querySelector('.app-icon'), Ih = ai && ai.offsetHeight > 40 ? ai.offsetHeight : 81, Iw = ai && ai.offsetWidth > 40 ? ai.offsetWidth : Math.floor((cw - 24) / 4);
         const dock = h.dock || [], hid = h.hidden || [];
         const isIcon = (x) => x.t === 'a' || x.t === 'f';
@@ -478,7 +479,7 @@
         const cw = g && g.clientWidth ? g.clientWidth - num(cs.paddingLeft) - num(cs.paddingRight) : 0;
         if (!(cw > 100)) return false;
         const wall = h.items.find(x => x.t === 'w' && x.kind === 'art_wall'); if (!wall) return false;
-        const H = (g.clientHeight ? g.clientHeight - num(cs.paddingTop) - num(cs.paddingBottom) : 634) - 10;
+        const H = Math.max((g.clientHeight ? g.clientHeight - num(cs.paddingTop) - num(cs.paddingBottom) : 634) - 10, REF_H);      // v160：同上，按标准高度排
         const ai = g.querySelector('.app-icon'), Ih = ai && ai.offsetHeight > 40 ? ai.offsetHeight : 81, Iw = ai && ai.offsetWidth > 40 ? ai.offsetWidth : Math.floor((cw - 24) / 4);
         const pg = wall.page || 0, dock = h.dock || [], hid = h.hidden || [], STEP = Ih + PLATE.top + PLATE.bottom + 6, WTOP = 4;
         h.items = h.items.filter(x => !(x.t === 'w' && /^fx_/.test(x.kind)));      // 手账卡 / 倒数日卡：拿掉
@@ -674,6 +675,19 @@
         saveHome(h); renderHome(); try { renderHomeEdit(); } catch (e) { }
         return '已经把 ' + mv.length + ' 个图标并回第 ' + (pg + 1) + ' 页';
     }
+    /* v160：墙那一页按标准高度重排一次（清掉以前在矮窗口里存下的「缩小的墙」和被挤出去的图标位置） */
+    function relayWall() {
+        const h = getHome(), wall = h.items.find(x => x.t === 'w' && x.kind === 'art_wall'); if (!wall) return false;
+        const pg = wall.page || 0;
+        try { store.setItem('homeLayoutBeforeP160', JSON.stringify(h)); } catch (e) { }
+        h.items.forEach(x => { if ((x.t === 'a' || x.t === 'f') && (x.page || 0) === pg) { ['fx', 'fy', 'gr', 'gc', 'chk', 'sw', 'sh', 'pg'].forEach(k => { delete x[k]; }); } });
+        delete wall.wpx; delete wall.sk; h.hartLay = 4; h.hartFit = 1;
+        if (!arrangeWall(h, true)) return false;
+        dropEmptyAfter(h, pg); h.art = h.art || {}; h.art[pg] = 1;
+        if ((window.homePage || 0) >= h.pages) window.homePage = h.pages - 1;
+        saveHome(h); renderHome(); try { renderHomeEdit(); } catch (e) { }
+        return true;
+    }
     /* v159：第一页修复。旧版本把几个图标记在了同一个位置（叠在一起，看上去只剩一个），把叠住的清掉位置，让它们重新排进空格子 */
     function fixStack0() {
         const h = getHome(), dock = h.dock || [], hid = h.hidden || [];
@@ -684,10 +698,10 @@
         bad.forEach(x => { ['fx', 'fy', 'chk', 'pg'].forEach(k => { delete x[k]; }); });
         saveHome(h); renderHome(); return bad.length;
     }
-    window.HART.mergeNow = function () { try { const m = mergeP4(true); fixStack0(); uiAlert(m || '好了'); } catch (e) { uiAlert('没成功：' + e.message); } };
+    window.HART.mergeNow = function () { try { const m = mergeP4(true); relayWall(); fixStack0(); uiAlert(m && !/^没有/.test(m) ? m : '第 3 页已经重新排好了'); } catch (e) { uiAlert('没成功：' + e.message); } };
     document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#hartMerge')) window.HART.mergeNow(); });
     if (!fresh && !mig) stable(() => {
-        try { const h = getHome(); if (!h.p3m159) { h.p3m159 = 1; saveHome(h); mergeP4(false); } } catch (e) { console.warn('hart mergeP4', e); }
+        try { const h = getHome(); if (!h.p3m160) { h.p3m160 = 1; h.p3m159 = 1; saveHome(h); mergeP4(false); relayWall(); } } catch (e) { console.warn('hart mergeP4', e); }
         try { if (!getHome().p1m159) { const h = getHome(); h.p1m159 = 1; saveHome(h); fixStack0(); } } catch (e) { console.warn('hart fixStack0', e); }
     });
 })();
