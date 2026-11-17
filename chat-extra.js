@@ -86,6 +86,7 @@
     function isLatin(t) { var a = (String(t).match(/[A-Za-z]/g) || []).length, h = (String(t).match(HAN) || []).length; return a > 3 && a > h * 2; }
     function playVoice(text, charId) {
         if (typeof window.ttsSpeak !== 'function') { uiAlert('语音模块没有加载'); return; }
+        if (window.ttsMuted && window.ttsMuted()) { uiAlert('已开启彻底静音（可在「设置 → 语音」里关闭）'); return; }
         var lang = isLatin(text) ? 'en-US' : /[぀-ヿ]/.test(text) ? 'ja-JP' : 'zh-CN';
         var off = (window.ttsProvider && window.ttsProvider()) === 'off';
         window.ttsSpeak(text, charId || null, { force: true, provider: off ? 'browser' : undefined, lang: lang, silent: false });

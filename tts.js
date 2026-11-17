@@ -4,7 +4,7 @@
     const $ = (id) => document.getElementById(id);
     const esc = (s) => escapeHtml(String(s == null ? '' : s));
     const DEF = { provider: 'off', autoCall: true, speed: 1, el: { key: '', voice: '', model: 'eleven_multilingual_v2', base: '' }, fish: { key: '', voice: '', model: 's2-pro', base: '' }, mm: { key: '', voice: '', model: 'speech-2.8-hd', base: '', region: 'cn' } };
-    function cfg() { let c = {}; try { c = JSON.parse(store.getItem('ttsCfg') || '{}'); } catch (e) {} return { provider: c.provider || DEF.provider, autoCall: c.autoCall !== false, autoSave: c.autoSave !== false, speed: c.speed || 1, el: Object.assign({}, DEF.el, c.el), fish: Object.assign({}, DEF.fish, c.fish), mm: Object.assign({}, DEF.mm, c.mm) }; }
+    function cfg() { let c = {}; try { c = JSON.parse(store.getItem('ttsCfg') || '{}'); } catch (e) {} return { provider: c.provider || DEF.provider, autoCall: c.autoCall !== false, mute: c.mute === true, autoSave: c.autoSave !== false, speed: c.speed || 1, el: Object.assign({}, DEF.el, c.el), fish: Object.assign({}, DEF.fish, c.fish), mm: Object.assign({}, DEF.mm, c.mm) }; }
     function save(c) { store.setItem('ttsCfg', JSON.stringify(c)); }
     let audio = null, objUrl = null;
     function stop() { try { if (audio) { audio.pause(); audio.src = ''; } if (objUrl) URL.revokeObjectURL(objUrl); if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {} audio = null; objUrl = null; }
@@ -198,7 +198,8 @@
     // opts: provider / force / throw / lang(浏览器朗读语言) / speed / voice(覆盖声音ID) / cache(缓存音频，学习跟读用)
     window.ttsSpeak = async function (text, charId, opts) {
         opts = opts || {};
-        const c = cfg(), prov = opts.provider || c.provider; if (prov === 'off') { if (!opts.force) return; }
+        const c = cfg(); if (c.mute) return;
+        const prov = opts.provider || c.provider; if (prov === 'off') { if (!opts.force) return; }
         const t = clean(text); if (!t) return; stop();
         if (opts.speed) c.speed = opts.speed;
         if (opts.voice) { c.el.voice = opts.voice; c.fish.voice = opts.voice; c.mm.voice = opts.voice; charId = null; }
@@ -217,6 +218,7 @@
         return (voice || voiceFor(c, c.provider, charId)) ? c.provider : null;
     };
     window.ttsProvider = () => cfg().provider;
+    window.ttsMuted = () => cfg().mute === true;
 
     // ---------- 设置面板 ----------
     function panel() {
@@ -224,6 +226,7 @@
         const c = cfg(), box = document.createElement('div'); box.id = 'ttsPanel';
         const chars = mainChars();
         box.innerHTML = '<p class="section-title">语音（让 TA 开口说话）</p><div class="tts-card">'
+            + '<div class="cell-item" style="padding:10px 0"><span>彻底静音（语音条、朗读、通话都不出声）</span><label class="switch"><input id="ttsMute" type="checkbox"><span class="slider"></span></label></div>'
             + '<label>语音引擎</label><select id="ttsProv" class="input-text"><option value="off">关闭</option><option value="browser">浏览器自带（免费，音色一般）</option><option value="elevenlabs">ElevenLabs</option><option value="fish">Fish Audio</option><option value="minimax">MiniMax</option></select>'
             + '<div id="ttsEl" class="tts-grp"><label>ElevenLabs API Key</label><input id="ttsElKey" type="password" class="input-text" placeholder="xi-api-key" autocomplete="off"><label>默认 Voice ID</label><input id="ttsElVoice" class="input-text" placeholder="在 ElevenLabs 声音库里复制 Voice ID"><label>模型</label><select id="ttsElModel" class="input-text"><option value="eleven_multilingual_v2">eleven_multilingual_v2（多语言，推荐）</option><option value="eleven_flash_v2_5">eleven_flash_v2_5（更快更省）</option><option value="eleven_v3">eleven_v3</option></select><label>接口地址（可选）</label><input id="ttsElBase" class="input-text" placeholder="默认 https://api.elevenlabs.io"></div>'
             + '<div id="ttsFish" class="tts-grp"><label>Fish Audio API Key</label><input id="ttsFishKey" type="password" class="input-text" placeholder="Bearer Key" autocomplete="off"><label>默认声音 ID（reference_id）</label><input id="ttsFishVoice" class="input-text" placeholder="在 Fish Audio 声音页复制模型 ID"><label>模型</label><select id="ttsFishModel" class="input-text"><option value="s2-pro">s2-pro</option><option value="s2.1-pro">s2.1-pro</option><option value="s1">s1</option></select><label>接口地址（可选）</label><input id="ttsFishBase" class="input-text" placeholder="默认 https://api.fish.audio"></div>'
@@ -231,17 +234,17 @@
             + '<label>语速 <b id="ttsSpeedV"></b></label><input id="ttsSpeed" type="range" min="0.8" max="1.3" step="0.05">'
             + '<div class="cell-item" style="padding:10px 0"><span>通话时 TA 开口说话</span><label class="switch"><input id="ttsAutoCall" type="checkbox"><span class="slider"></span></label></div>'
             + '<div id="ttsPerChar" class="tts-grp"><label>给某个角色单独指定声音（可选）</label><select id="ttsChar" class="input-text"><option value="">选择角色…</option>' + chars.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('') + '</select><input id="ttsCharVoice" class="input-text" placeholder="这个角色用的声音 ID（跟随上面选的引擎）" style="margin-top:6px"></div>'
-            + '<div class="tts-btns"><button id="ttsSave" class="btn-small">保存</button><button id="ttsTest" class="btn-small">试听</button></div><p class="hint-line" id="ttsMsg">Key 只保存在你自己的浏览器里。网页直连失败时，可在“接口地址”填自己的转发服务。</p></div>';
+            + '<div class="tts-btns"><button id="ttsSave" class="btn-small">保存</button><button id="ttsTest" class="btn-small">试听</button></div><p class="hint-line" id="ttsMsg">引擎选「关闭」时，点聊天里的语音条会用浏览器自带朗读；想完全不出声，请打开上面的「彻底静音」。Key 只保存在你自己的浏览器里。网页直连失败时，可在“接口地址”填自己的转发服务。</p></div>';
         area.appendChild(box);
         try { libPanel(box); } catch (e) { }
         const set = () => {
             const c = cfg(); $('ttsProv').value = c.provider; $('ttsElKey').value = c.el.key; $('ttsElVoice').value = c.el.voice; $('ttsElModel').value = c.el.model; $('ttsElBase').value = c.el.base;
             $('ttsFishKey').value = c.fish.key; $('ttsFishVoice').value = c.fish.voice; $('ttsFishModel').value = c.fish.model; $('ttsFishBase').value = c.fish.base;
             $('ttsMMKey').value = c.mm.key; $('ttsMMVoice').value = c.mm.voice; $('ttsMMModel').value = c.mm.model; $('ttsMMRegion').value = c.mm.region === 'intl' ? 'intl' : 'cn'; $('ttsMMBase').value = c.mm.base;
-            $('ttsSpeed').value = c.speed; $('ttsSpeedV').textContent = c.speed + 'x'; $('ttsAutoCall').checked = c.autoCall; vis();
+            $('ttsSpeed').value = c.speed; $('ttsSpeedV').textContent = c.speed + 'x'; $('ttsAutoCall').checked = c.autoCall; $('ttsMute').checked = c.mute; vis();
         };
         const vis = () => { const p = $('ttsProv').value; $('ttsEl').style.display = p === 'elevenlabs' ? '' : 'none'; $('ttsFish').style.display = p === 'fish' ? '' : 'none'; $('ttsMM').style.display = p === 'minimax' ? '' : 'none'; $('ttsPerChar').style.display = isCustom(p) ? '' : 'none'; };
-        const read = () => ({ provider: $('ttsProv').value, autoCall: $('ttsAutoCall').checked, autoSave: $('ttsAutoSave') ? $('ttsAutoSave').checked : cfg().autoSave, speed: +$('ttsSpeed').value || 1, el: { key: $('ttsElKey').value.trim(), voice: $('ttsElVoice').value.trim(), model: $('ttsElModel').value, base: $('ttsElBase').value.trim() }, fish: { key: $('ttsFishKey').value.trim(), voice: $('ttsFishVoice').value.trim(), model: $('ttsFishModel').value, base: $('ttsFishBase').value.trim() }, mm: { key: $('ttsMMKey').value.trim(), voice: $('ttsMMVoice').value.trim(), model: $('ttsMMModel').value, region: $('ttsMMRegion').value, base: $('ttsMMBase').value.trim() } });
+        const read = () => ({ provider: $('ttsProv').value, autoCall: $('ttsAutoCall').checked, mute: $('ttsMute').checked, autoSave: $('ttsAutoSave') ? $('ttsAutoSave').checked : cfg().autoSave, speed: +$('ttsSpeed').value || 1, el: { key: $('ttsElKey').value.trim(), voice: $('ttsElVoice').value.trim(), model: $('ttsElModel').value, base: $('ttsElBase').value.trim() }, fish: { key: $('ttsFishKey').value.trim(), voice: $('ttsFishVoice').value.trim(), model: $('ttsFishModel').value, base: $('ttsFishBase').value.trim() }, mm: { key: $('ttsMMKey').value.trim(), voice: $('ttsMMVoice').value.trim(), model: $('ttsMMModel').value, region: $('ttsMMRegion').value, base: $('ttsMMBase').value.trim() } });
         $('ttsProv').onchange = vis; $('ttsSpeed').oninput = () => { $('ttsSpeedV').textContent = $('ttsSpeed').value + 'x'; };
         $('ttsChar').onchange = () => { const ch = getChar($('ttsChar').value), p = $('ttsProv').value === 'fish' ? 'fish' : $('ttsProv').value === 'minimax' ? 'minimax' : 'elevenlabs'; $('ttsCharVoice').value = (ch && ch.voiceId && ch.voiceId[p]) || ''; };
         $('ttsSave').onclick = () => {
@@ -250,7 +253,8 @@
             uiAlert('语音设置已保存');
         };
         $('ttsTest').onclick = async () => {
-            save(read()); const b = $('ttsTest'), prov = $('ttsProv').value; if (prov === 'off') { uiAlert('先选一个语音引擎'); return; }
+            save(read()); const b = $('ttsTest'), prov = $('ttsProv').value; if ($('ttsMute').checked) { uiAlert('已开启彻底静音，先关掉静音再试听'); return; }
+            if (prov === 'off') { uiAlert('先选一个语音引擎'); return; }
             b.disabled = true; b.textContent = '合成中…'; $('ttsMsg').textContent = '';
             try { await window.ttsSpeak('你好呀，今天也想和你说说话。', $('ttsChar').value || getActiveCharId(), { throw: true, force: true }); $('ttsMsg').textContent = '试听完成 ✓'; } catch (e) { $('ttsMsg').textContent = '失败：' + e.message; }
             b.disabled = false; b.textContent = '试听';
@@ -269,7 +273,7 @@
     const acts = document.querySelector('#msgSheet .msg-actions');
     if (acts && !$('msgSpeakBtn')) {
         const b = document.createElement('button'); b.className = 'btn-secondary'; b.id = 'msgSpeakBtn'; b.textContent = '朗读'; acts.insertBefore(b, acts.firstChild);
-        b.onclick = () => { try { const m = curHistory()[msgSel.idx]; closeMsgSheet(); if (cfg().provider === 'off') { uiAlert('先去「设置」里选一个语音引擎'); return; } if (m && !m.img) window.ttsSpeak(String(m.content), currentGroupId ? null : currentChatCharId); } catch (e) {} };
+        b.onclick = () => { try { const m = curHistory()[msgSel.idx]; closeMsgSheet(); if (cfg().mute) { uiAlert('已开启彻底静音'); return; } if (cfg().provider === 'off') { uiAlert('先去「设置」里选一个语音引擎'); return; } if (m && !m.img) window.ttsSpeak(String(m.content), currentGroupId ? null : currentChatCharId); } catch (e) {} };
     }
 
     // ---------- 聊天气泡菜单：收藏语音 / 下载语音 / 重新合成 ----------

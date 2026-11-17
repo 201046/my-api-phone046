@@ -31,7 +31,7 @@
   var tip=document.createElement('div'); tip.style.cssText='font-size:12px;line-height:1.7;opacity:.8'; tip.textContent='重新加载还是进不去？先把数据导出来保管好（不含 API Key），之后随时能在「设置 → 备份」里还原。';
   var msg=document.createElement('div'); msg.style.cssText='margin-top:8px;font-size:12px;line-height:1.7;color:#8a6f7c';
   var dg=document.createElement('div'); dg.style.cssText='margin-top:14px;font-size:11px;opacity:.55';
-  try{ var al=document.querySelector('link[href*="all.css"]'); dg.textContent='版本 '+(window.XSJ_VER||'?')+' · 样式 '+(al&&al.sheet?al.sheet.cssRules.length+' 条':(document.querySelector('style[data-xinline]')?'已内联':'未加载')); }catch(e){}
+  try{ var al=document.querySelector('link[href*="all.css"]'); dg.textContent='版本 '+(window.XSJ_VER||'?')+' · 样式 '+(al&&al.sheet?al.sheet.cssRules.length+' 条':(document.querySelector('style[data-xinline]')?'已内联':'未加载'))+(window.__xsjDiag?' · '+window.__xsjDiag:''); }catch(e){}
   var b1=document.createElement('button'); b1.type='button'; b1.textContent='导出数据备份';
   var st='margin-top:10px;padding:9px 24px;border:1px solid #8a6f7c;border-radius:999px;background:transparent;color:#8a6f7c;font-size:14px;font-family:inherit';
   b1.style.cssText=st; wrap.appendChild(tip); wrap.appendChild(b1); wrap.appendChild(msg); wrap.appendChild(dg); box.appendChild(wrap);
@@ -74,7 +74,7 @@
   };
 };
 window.__xsjRetryUI=function(){var c=document.getElementById('bootCover');if(!c||c.__retry)return;c.__retry=1;c.innerHTML='<div style="text-align:center;color:#8a6f7c;font-size:14px;line-height:1.8;padding:0 32px;max-width:100%">网络有点不稳，页面没加载完整<br><span style=\"font-size:12px;opacity:.75\">你的数据都还在，点下面重新加载就好，先别清除网站数据</span><br><button type="button" onclick="location.reload()" style="margin-top:14px;padding:9px 28px;border:0;border-radius:999px;background:var(--theme-color,#e8a0b8);color:#fff;font-size:14px;font-family:inherit">重新加载</button></div>';try{window.__xsjRescueUI(c);}catch(e){}};
-setTimeout(function(){var d=document.documentElement;if(d.classList.contains('app-ready')||window.__xsjCssBad)return;if(typeof window.openApp==='function'&&typeof window.getChars==='function')d.classList.add('app-ready');else window.__xsjRetryUI();},30000);try{var __pc=+(localStorage.getItem('xsj_fontpend')||0);if(__pc>=2){localStorage.removeItem('xsj_font');localStorage.removeItem('xsj_fontpend');localStorage.setItem('xsj_font_bad','1');}var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){localStorage.setItem('xsj_fontpend',String(__pc+1));var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.setAttribute('data-xfont','1');__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
+setTimeout(function(){var d=document.documentElement;if(d.classList.contains('app-ready')||window.__xsjCssBad)return;if(typeof window.openApp==='function'&&typeof window.getChars==='function'){d.classList.add('app-ready');setTimeout(function(){var c=document.getElementById('bootCover');if(c&&!c.__retry){c.classList.add('out');setTimeout(function(){try{c.remove()}catch(e){}},520);}},15000);}else window.__xsjRetryUI();},30000);   /* v161：启动流程卡住时，再过 15 秒强制撤掉开屏遮罩，不让人对着动画一直等 */try{var __pc=+(localStorage.getItem('xsj_fontpend')||0);if(__pc>=2){localStorage.removeItem('xsj_font');localStorage.removeItem('xsj_fontpend');localStorage.setItem('xsj_font_bad','1');}var __f=JSON.parse(localStorage.getItem('xsj_font')||'null');if(__f&&__f.family){localStorage.setItem('xsj_fontpend',String(__pc+1));var __h=document.documentElement;__h.style.setProperty('--app-font','"'+__f.family+'", '+__f.sys);__h.classList.add(__f.scope==='chat'?'font-chat':'font-all');if(__f.css){var __l=document.createElement('link');__l.rel='stylesheet';__l.setAttribute('data-xfont','1');__l.href=__f.css;document.head.appendChild(__l);}}}catch(e){}</script>
     <style>
     /* 加载期间：整个小手机内容先藏起来，只显示一块干净的底色 + 小圆点，绝不会露出还没渲染好的占位页面 */
     html:not(.app-ready) .phone>*{visibility:hidden}
@@ -195,6 +195,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
       fetch('index.html?_='+Date.now(),{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.ok?r.text():''}).then(function(t){
         var m=/var B='(\d{8}v\d+)'/.exec(t); if(!m||m[1]===B) return;
         try{ if(sessionStorage.getItem(K)===m[1]) return; sessionStorage.setItem(K,m[1]); }catch(e){ return; }
+        try{ if((window.name||'').indexOf('xsjvc='+m[1])>=0) return; window.name=(window.name||'')+' xsjvc='+m[1]; }catch(e){ return; }   /* v161：有的浏览器(如 via)存不住 sessionStorage，再用 window.name 记一次，保证只重载一次 */
         var jobs=[]; try{ if(navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(x){return x.unregister()}))})); }catch(e){}
         try{ if(window.caches) jobs.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))})); }catch(e){}
         Promise.all(jobs).then(function(){ location.reload(); },function(){ location.reload(); });
@@ -209,7 +210,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
       function get(f,n){n=n||0;
         return new Promise(function(res,rej){
           var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('timeout'))},30000);   // 只管「迟迟没有响应」；响应一到就撤掉计时，慢网络下载大文件不会被误杀
-          fetch(f+'?v='+B+(n?'&r='+n:''),{credentials:'same-origin',signal:ctl?ctl.signal:undefined}).then(function(r){clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}).then(function(t){if(!t)throw new Error('empty');res(t)},function(e){clearTimeout(to);rej(e)});
+          fetch(f+'?v='+B+(n?'&r='+n:''),{credentials:'same-origin',signal:ctl?ctl.signal:undefined}).then(function(r){clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);var t2=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('body timeout'))},60000);return r.text().then(function(x){clearTimeout(t2);return x},function(e){clearTimeout(t2);throw e})}).then(function(t){if(!t)throw new Error('empty');res(t)},function(e){clearTimeout(to);rej(e)});
         }).catch(function(e){if(n>=3)throw e;return new Promise(function(r){setTimeout(r,400*Math.pow(2,n))}).then(function(){return get(f,n+1)});});
       }
       var bp=new Promise(function(res){var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}res(null)},45000);
@@ -1587,20 +1588,51 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
                 });
             })).then(function(){ return true; },function(){ return false; });
         }
+        /* v161：自动重载的次数计数。以前只记在 sessionStorage 里，某些浏览器（如 via）存不住，计数永远是 0，
+           一旦启动检查没过就会无限重载、永远停在开屏动画。现在 sessionStorage / localStorage / window.name 三处同时记，
+           取最大值，并且只统计最近 90 秒内的重载，过了这段时间自动清零。 */
+        var RK='xsj_boot_retry';
+        function rlGet(){
+            var now=Date.now(), best=0, rd=[
+                function(){ return sessionStorage.getItem(RK); },
+                function(){ return localStorage.getItem(RK); },
+                function(){ var x=/xsjrl=(\d+),(\d+)/.exec(window.name||''); return x?x[1]+','+x[2]:null; }
+            ];
+            for(var i=0;i<rd.length;i++){ try{ var v=rd[i](), m=v&&/^(\d+),(\d+)$/.exec(v); if(m&&now-(+m[2])<90000) best=Math.max(best,+m[1]); }catch(e){} }
+            return best;
+        }
+        function rlSet(n){
+            var v=n+','+Date.now();
+            try{ sessionStorage.setItem(RK,v); }catch(e){}
+            try{ localStorage.setItem(RK,v); }catch(e){}
+            try{ window.name=(window.name||'').replace(/\s?xsjrl=\d+,\d+/,'')+' xsjrl='+v; }catch(e){}
+        }
+        function rlClear(){
+            try{ sessionStorage.removeItem(RK); }catch(e){}
+            try{ localStorage.removeItem(RK); }catch(e){}
+            try{ window.name=(window.name||'').replace(/\s?xsjrl=\d+,\d+/,''); }catch(e){}
+        }
+        function ssOK(){ try{ sessionStorage.setItem('xsj_ss_t','1'); var r=sessionStorage.getItem('xsj_ss_t')==='1'; sessionStorage.removeItem('xsj_ss_t'); return r; }catch(e){ return false; } }
+        function diag(n,extra){ try{ window.__xsjDiag='启动诊断 core='+(core()?1:0)+' css='+(cssApplied()?1:0)+' 重载='+n+' ss='+(ssOK()?1:0)+(failed.length?' 缺'+failed.length+'个脚本':'')+(extra?' '+extra:''); }catch(e){} }
+        /* 样式标记在这台设备上反复判断不出来：记一笔，之后不再因为它重载（3 天内有效） */
+        function cssSkip(){ try{ var t=+(localStorage.getItem('xsj_cssck_off')||0); return t&&Date.now()-t<259200000; }catch(e){ return false; } }
         function finish(){
             if(done) return; done=true;
-            var k='xsj_boot_retry', n=0; try{ n=+(sessionStorage.getItem(k)||0); }catch(e){}
+            var k=RK, n=rlGet();
             if(!core()){
-                if(n<2){ try{ sessionStorage.setItem(k,String(n+1)); }catch(e){} unpend(); setTimeout(function(){ location.reload(); },800*(n+1)); return; }
-                if(window.__xsjRetryUI) window.__xsjRetryUI(); return;
+                if(n<2){ rlSet(n+1); unpend(); setTimeout(function(){ location.reload(); },800*(n+1)); return; }
+                diag(n); if(window.__xsjRetryUI) window.__xsjRetryUI(); return;
             }
             window.__xsjFailed=failed.slice(); if(failed.length){ try{ console.warn('这些脚本没下载下来：',failed.join(', ')); }catch(e){} }
             fixCss().then(function(ok){
-                if(ok && cssApplied()){ try{ sessionStorage.removeItem(k); }catch(e){} reveal(); return; }
+                if(ok && cssApplied()){ rlClear(); reveal(); return; }
                 inlineCss(ok).then(function(ok2){
-                    if(ok2 && cssApplied()){ try{ sessionStorage.removeItem(k); }catch(e){} reveal(); return; }
-                    if(n<2){ try{ sessionStorage.setItem(k,String(n+1)); }catch(e){} unpend(); setTimeout(function(){ location.reload(); },800*(n+1)); return; }   // 样式补不齐：整页重载（最多 2 次）
-                    window.__xsjCssBad=1; if(window.__xsjRetryUI) window.__xsjRetryUI();   // 还是不行：显示「重新加载」按钮，不把没排版的裸页面露出来（也不会让人误以为数据丢了）
+                    if(ok2 && cssApplied()){ rlClear(); reveal(); return; }
+                    if(!cssSkip() && n<1){ rlSet(n+1); unpend(); setTimeout(function(){ location.reload(); },800); return; }   // 样式补不齐：整页重载（只重载 1 次）
+                    /* 重载过了还是判断不出来：核心脚本已经就绪，别再把人挡在开屏动画外面。
+                       样式标记可能只是在这个浏览器里读不到（页面其实是好的），直接进去；真的没排版，用户也能看到并进「设置 → 备份」导出数据 */
+                    diag(n,'样式标记未通过，已放行'); try{ localStorage.setItem('xsj_cssck_off',String(Date.now())); }catch(e){}
+                    rlClear(); reveal();
                 });
             });
         }

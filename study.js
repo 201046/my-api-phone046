@@ -60,6 +60,7 @@
         const p = window.ttsReady(null); return p ? { provider: p, charId: null } : null;
     }
     function speak(text, lang, rate) {
+        if (window.ttsMuted && window.ttsMuted()) return;
         const plan = voicePlan(); text = String(text);
         if (!plan) return speakBrowser(text, lang, rate);
         const sp = rate ? Math.max(0.7, Math.min(1.2, rate / 0.9)) : Math.max(0.7, Math.min(1.2, (D.cfg.rate || 0.9) / 0.9));
