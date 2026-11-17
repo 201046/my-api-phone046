@@ -6,4 +6,6 @@
 .fm-dpic .bubble.gen-card{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:22px 20px;border-radius:16px;box-shadow:none;text-align:center}
 .fm-dpic .gen-rr{margin:8px 0 0}
 .fm-cin{bottom:-40px;padding:10px 0 16px;border-top:.5px solid var(--border-color)}
-\n/* v156：样式生效标记（启动检查靠它判断 all.css 整份都生效了）——必须放在最后 */\n:root{--xsj-css-ok:1}\n
+
+/* v156：样式生效标记（启动检查靠它判断 all.css 整份都生效了）——必须放在最后 */
+:root{--xsj-css-ok:1}
