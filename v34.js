@@ -26,7 +26,8 @@
         return String(last).trim().slice(0, 300);
     }
     function rule() {
-        return '\n\n【心声（必须执行，优先级和上面的线上格式同级）】你每一次回复，无论回了几条、多短，最后都要另起一行，写一句你此刻没说出口的真实想法，格式严格是 [心声:……]（半角方括号，第一人称，一两句话，40字以内，可以和嘴上说的不一样，符合你的性格）。这一行是系统要读取的标签，不算旁白、不算动作描写，不会显示在聊天气泡里，所以一定要写。正文里不要提到「心声」两个字。\n【说出口的话 和 心里想的话，必须分开】正文的每一条消息都是直接发给我看的，称呼我只能用「你」（保持你自己的说话习惯）；凡是自言自语、琢磨我、用「她/他」指我、带「难道/不对/该不会」这类自己嘀咕的句子，只能写进 [心声:…]，绝对不能单独做成一条消息发出来。心声要写正文里没说的东西（真实情绪、顾虑、打算），不要把上面已经说过的话换个说法再重复一遍。\n示例：\n（正文第一条）\n（正文第二条）\n[心声:其实有点想你，但不好意思说]';
+        let extra = ''; try { const u = String(store.getItem('thoughtRule') || '').trim().slice(0, 200); if (u) extra = '\n【心声的额外要求（我自己写的，照着写）】' + u; } catch (e) { }
+        return '\n\n【心声（必须执行，优先级和上面的线上格式同级）】你每一次回复，无论回了几条、多短，最后都要另起一行，写一句你此刻没说出口的真实想法，格式严格是 [心声:……]（半角方括号，第一人称，一两句话，40字以内，可以和嘴上说的不一样，符合你的性格）。这一行是系统要读取的标签，不算旁白、不算动作描写，不会显示在聊天气泡里，所以一定要写。正文里不要提到「心声」两个字。\n【说出口的话 和 心里想的话，必须分开】正文的每一条消息都是直接发给我看的，称呼我只能用「你」（保持你自己的说话习惯）；凡是自言自语、琢磨我、用「她/他」指我、带「难道/不对/该不会」这类自己嘀咕的句子，只能写进 [心声:…]，绝对不能单独做成一条消息发出来。心声要写正文里没说的东西（真实情绪、顾虑、打算），不要把上面已经说过的话换个说法再重复一遍。\n示例：\n（正文第一条）\n（正文第二条）\n[心声:其实有点想你，但不好意思说]' + extra;
     }
     // 模型有时会把心声写成正文最后一条（没带标签）：认出来，挪进心声，不当消息发出去
     const SECOND = /[你您妳泥]/, THIRD_ANY = /[她他]/;
@@ -140,13 +141,25 @@
         const tm = setInterval(() => { if (!el.isConnected) { clearInterval(tm); return; } el.textContent += arr[i++] || ''; if (i >= arr.length) { clearInterval(tm); el.classList.remove('typing'); } }, step);
         el._tm = tm;
     }
-    function makeCard(text, animate) {
+    const PEN = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+    function makeCard(text, animate, editable) {
         const c = cfg(), d = document.createElement('div');
         d.className = 'xth-card sk-' + c.skin;
-        d.innerHTML = '<div class="xth-hd">' + ICON(12) + '<span>心声</span></div><div class="xth-tx"></div>';
+        d.innerHTML = '<div class="xth-hd">' + ICON(12) + '<span>心声</span>' + (editable ? '<button type="button" class="xth-ed" aria-label="修改心声" title="修改心声">' + PEN + '</button>' : '') + '</div><div class="xth-tx"></div>';
         const tx = d.querySelector('.xth-tx');
         if (animate && c.type) typeInto(tx, text); else tx.textContent = text;
         return d;
+    }
+    // 把改好的心声存回这条消息（空 = 删掉这条心声）
+    function saveThought(el, oldText, nv) {
+        try {
+            const cs = getChars(), c = cs.find((x) => x.id === currentChatCharId); if (!c || !c.chatHistory) return false;
+            let i = +el.getAttribute('data-idx'); let m = c.chatHistory[i];
+            if (!m || m.role !== 'assistant' || m.thought !== oldText) { i = c.chatHistory.findIndex((x) => x && x.role === 'assistant' && x.thought === oldText); m = c.chatHistory[i]; }
+            if (!m) return false;
+            if (nv) m.thought = nv; else delete m.thought;
+            saveChars(cs); return true;
+        } catch (e) { return false; }
     }
     function decorate(el, text, fresh) {
         if (!el || !text || el.querySelector('.xth-btn')) return;
@@ -158,7 +171,27 @@
         if (anchor && anchor.parentNode === w) anchor.insertAdjacentElement('afterend', bar); else if (tm) tm.insertAdjacentElement('beforebegin', bar); else w.appendChild(bar);
         const place = (card) => bar.insertAdjacentElement('afterend', card);
         const reveal = (card) => { const go = () => { try { if (card.isConnected) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } }; requestAnimationFrame(go); setTimeout(go, 420); setTimeout(go, 1700); };
-        const open = (animate) => { const card = makeCard(text, animate); place(card); b.classList.add('on'); b.classList.remove('xth-new'); if (animate) reveal(card); };
+        const editable = !!el.getAttribute('data-idx') && !currentGroupId;
+        const open = (animate) => {
+            const card = makeCard(text, animate, editable); place(card); b.classList.add('on'); b.classList.remove('xth-new'); if (animate) reveal(card);
+            const ed = card.querySelector('.xth-ed'); if (!ed) return;
+            ed.onclick = (e) => {
+                e.stopPropagation(); const tx = card.querySelector('.xth-tx'); if (!tx || card.querySelector('.xth-ta')) return;
+                if (card._tm) clearInterval(card._tm); tx.classList.remove('typing'); tx.textContent = text;
+                const old = text, box = document.createElement('div'); box.className = 'xth-edbox';
+                box.innerHTML = '<textarea class="xth-ta" maxlength="300" rows="3" placeholder="写下 TA 此刻没说出口的话（留空保存 = 删除这条心声）"></textarea><div class="xth-eda"><button type="button" class="ghost">取消</button><button type="button" class="ok">保存</button></div>';
+                tx.style.display = 'none'; tx.insertAdjacentElement('afterend', box);
+                const ta = box.querySelector('textarea'); ta.value = old; try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e2) { }
+                const back = () => { box.remove(); tx.style.display = ''; };
+                box.querySelector('.ghost').onclick = (e3) => { e3.stopPropagation(); back(); };
+                box.querySelector('.ok').onclick = (e3) => {
+                    e3.stopPropagation(); const nv = ta.value.replace(/\s*\n+\s*/g, ' ').trim().slice(0, 300);
+                    if (!saveThought(el, old, nv)) { try { uiAlert('没改成功，再试一次'); } catch (e4) { } return; }
+                    if (!nv) { close(); bar.remove(); return; }
+                    text = nv; tx.textContent = nv; back();
+                };
+            };
+        };
         const close = () => { const old = w.querySelector('.xth-card'); if (old) { if (old._tm) clearInterval(old._tm); old.remove(); } b.classList.remove('on'); };
         b.onclick = (e) => { e.stopPropagation(); if (w.querySelector('.xth-card')) close(); else open(true); };
         if (c.mode === 'always') open(!!fresh);
@@ -214,6 +247,9 @@
         '.xth-card{position:relative;box-sizing:border-box;align-self:flex-start;margin:6px 0 3px;max-width:100%;font-family:var(--xth-font,inherit);font-size:var(--xth-size,13px);letter-spacing:var(--xth-ls,.3px);line-height:1.7;color:var(--theme-dark,#333);word-break:break-word;animation:xthIn .3s cubic-bezier(.2,.8,.2,1)}',
         '.xth-hd{display:flex;align-items:center;gap:4px;font-family:var(--app-font,inherit);font-size:11px;letter-spacing:.14em;opacity:.85;margin-bottom:2px;color:color-mix(in srgb,var(--theme-color,#c9739a) 55%,var(--theme-dark,#333))}',
         '.xth-hd svg{width:12px;height:12px}',
+        '.xth-ed{border:none;background:none;padding:2px 3px;margin-left:2px;cursor:pointer;color:inherit;opacity:.55;display:inline-flex;border-radius:6px}.xth-ed svg{width:13px;height:13px}.xth-ed:active{opacity:1}',
+        '.xth-edbox{margin-top:4px}.xth-ta{display:block;width:100%;box-sizing:border-box;min-width:220px;resize:none;border:1px solid color-mix(in srgb,var(--theme-color,#e8a0b8) 40%,transparent);border-radius:10px;padding:7px 9px;background:var(--card-bg,#fff);color:var(--text-main,#333);font:inherit;font-size:max(16px,var(--xth-size,13px));line-height:1.6;outline:none}',
+        '.xth-eda{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}.xth-eda button{border:none;border-radius:999px;padding:5px 14px;font-size:13px;cursor:pointer;background:var(--theme-color,#e8a0b8);color:var(--send-fg,#fff)}.xth-eda button.ghost{background:rgba(128,128,128,.16);color:inherit}',
         '.xth-tx{white-space:pre-wrap}.xth-tx.typing::after{content:"";display:inline-block;width:1.5px;height:1em;margin-left:2px;vertical-align:-.12em;background:currentColor;opacity:.6;animation:xthBlink .8s steps(2) infinite}',
         '@keyframes xthBlink{50%{opacity:0}}',
         /* 便签 */
@@ -259,6 +295,7 @@
             + '<div class="xth-row"><span>字间距</span><input type="range" id="xthSp" min="0" max="2" step="0.1"><b id="xthSpV"></b></div>'
             + '<div class="xth-row"><span>逐字浮现动画</span><input type="checkbox" class="ios-switch" id="xthType"></div>'
             + '<div class="xth-row"><span>TA 漏写时自动补一句（多一次请求）</span><input type="checkbox" class="ios-switch" id="xthFill"></div>'
+            + '<div class="xth-row" style="display:block"><span style="display:block;margin-bottom:6px">心声的额外要求（可选）</span><textarea id="xthRule" maxlength="200" rows="2" style="width:100%;box-sizing:border-box;resize:none;border:.5px solid var(--border-color,#ccc);border-radius:10px;padding:7px 9px;background:var(--bg-color,#fff);color:var(--text-main,#333);font:inherit;font-size:16px" placeholder="比如：更俏皮一点 / 多写一点吃醋的小心思 / 偶尔用英文"></textarea></div>'
             + '<p class="xth-hint">想用更多字体：先在「主题 → 字体」里导入或下载，这里就能选到。在线字体第一次加载需要几秒。</p>'
             + '<div class="xth-foot"><button type="button" class="ghost" id="xthReset">恢复默认</button><button type="button" id="xthOk">完成</button></div></div>';
         host.appendChild(ov);
@@ -276,6 +313,7 @@
         $('#xthSp').oninput = (e) => { c.space = +e.target.value; $('#xthSpV').textContent = c.space.toFixed(1) + 'px'; commit(); };
         $('#xthType').onchange = (e) => { c.type = e.target.checked ? 1 : 0; commit(); };
         $('#xthFill').onchange = (e) => { c.fill = e.target.checked ? 1 : 0; commit(); };
+        $('#xthRule').value = store.getItem('thoughtRule') || ''; $('#xthRule').oninput = (e) => store.setItem('thoughtRule', e.target.value.slice(0, 200));
         $('#xthReset').onclick = () => { c = Object.assign({}, DEF); paint(); commit(); };
         const close = () => { ov.remove(); try { if (window.renderChatMessages && typeof currentChatCharId !== 'undefined' && currentChatCharId) renderChatMessages(); } catch (e) { } };
         $('#xthOk').onclick = close; ov.addEventListener('click', (e) => { if (e.target === ov) close(); });

@@ -27,7 +27,7 @@
         var phone = document.querySelector('.phone'); if (!phone) return;
         var old = phone.querySelector('.pwa-mask'); if (old) old.remove();
         var m = document.createElement('div'); m.className = 'pwa-mask';
-        m.innerHTML = '<div class="pwa-sheet"><img class="pwa-ic" src="icons/icon-192.png" alt=""><h3>' + title + '</h3>' + html + '<button type="button">知道了</button></div>';
+        m.innerHTML = '<div class="pwa-sheet"><img class="pwa-ic" src="' + (window.xsjDeskIcon ? xsjDeskIcon.url() : 'icons/icon-192.png') + '" alt=""><h3>' + title + '</h3>' + html + '<button type="button">知道了</button></div>';
         m.addEventListener('click', function (ev) { if (ev.target === m || ev.target.tagName === 'BUTTON') m.remove(); });
         phone.appendChild(m);
     }
