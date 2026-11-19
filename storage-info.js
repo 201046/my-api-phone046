@@ -7,6 +7,7 @@
     var esc = function (s) { return (typeof escapeHtml === 'function') ? escapeHtml(String(s)) : String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
     var NAMES = {
+        cfiles: '文件记录（聊天里发的文件）',
         characters: '角色与聊天记录', allMoments: '朋友圈', worldbook: '世界书', worldbooks: '世界书', worldbookData: '世界书', worldbookGlobal: '世界书',
         uiSettings: '壁纸与界面设置', homeLayout: '桌面布局与自定义图标', myThemes: '我的主题', stickers: '表情包', myAvatarData: '我的头像',
         contacts: '通讯录', groups: '群聊', customFonts: '导入字体清单', cardStyles: '卡片美化', bubbleDeco: '气泡装饰', homelandChar: '小家园',
@@ -36,7 +37,7 @@
         // 同名（比如几个世界书键）合并显示
         var by = {};
         rows.forEach(function (r) {
-            var nm = NAMES[r.k] || (/^tg_|^cstkf_/.test(r.k) ? '一起听 / 其他记录' : r.k);
+            var nm = NAMES[r.k] || (/^cfile_/.test(r.k) ? '聊天里发的文件内容' : /^tg_|^cstkf_/.test(r.k) ? '一起听 / 其他记录' : r.k);
             by[nm] = (by[nm] || 0) + r.n;
         });
         var list = Object.keys(by).map(function (k) { return { name: k, n: by[k] }; }).sort(function (a, b) { return b.n - a.n; });

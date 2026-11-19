@@ -6657,3 +6657,70 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 /* v156：样式生效标记（启动检查靠它判断 all.css 整份都生效了）——必须放在最后 */
 :root{--xsj-css-ok:1}
 
+/* ==== chatfile.css ==== */
+/* chatfile.css —— 聊天里发文件 / 文件记录（v165）。颜色全部走主题变量，跟着换主题 */
+
+/* 聊天里的文件卡片 */
+.bubble.cf-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-width: 190px; max-width: 246px; cursor: pointer;
+    background: var(--card-bg) !important; color: var(--ai-bubble-text, #1a1a1e) !important; border: .5px solid var(--border-color); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.cf-ic { position: relative; flex: none; width: 40px; height: 46px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--theme-color) 16%, var(--card-bg)); color: var(--theme-color); }
+.cf-ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cf-ic b { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 8px; line-height: 1; font-weight: 700; letter-spacing: .4px; font-family: Georgia, 'Times New Roman', serif; }
+.cf-bd { min-width: 0; flex: 1; text-align: left; }
+.cf-nm { font-size: 14px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
+.cf-mt { margin-top: 3px; font-size: 11px; color: var(--text-sub); line-height: 1.35; }
+.cf-st { margin-top: 2px; font-size: 11px; color: var(--theme-color); line-height: 1.35; }
+.cf-st.off { color: var(--text-sub); }
+
+/* 记录页 */
+.cf-page { z-index: 640; }
+.cf-page .app-header button { background: none; border: none; font-size: 15px; color: var(--theme-color); padding: 6px 4px; font-weight: 500; }
+.cf-page .app-header > span { flex: 1; text-align: center; }
+.cf-page .app-header button:first-child { text-align: left; flex: none; min-width: 52px; }
+.cf-page .app-header button:last-child { text-align: right; flex: none; min-width: 52px; }
+.cf-body { padding: 10px 14px 28px; }
+.cf-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; margin-bottom: 10px; border-radius: 16px; background: var(--card-bg); font-size: 13px; color: var(--text-sub); }
+.cf-sum b { color: var(--ai-bubble-text, #1a1a1e); font-weight: 600; font-size: 15px; margin-right: 4px; }
+.cf-search { width: 100%; box-sizing: border-box; border: none; outline: none; border-radius: 12px; background: var(--card-bg); padding: 10px 14px; font-size: 14px; color: inherit; margin-bottom: 10px; }
+.cf-chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; scrollbar-width: none; }
+.cf-chips::-webkit-scrollbar { display: none; }
+.cf-chip { flex: none; border: .5px solid var(--border-color); background: var(--card-bg); color: var(--text-sub); border-radius: 14px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
+.cf-chip.on { background: var(--theme-color); border-color: var(--theme-color); color: var(--on-accent, #fff); }
+.cf-day { font-size: 12px; color: var(--text-sub); margin: 12px 4px 6px; letter-spacing: .3px; }
+.cf-row { display: flex; align-items: center; gap: 11px; padding: 11px 12px; margin-bottom: 7px; border-radius: 14px; background: var(--card-bg); cursor: pointer; }
+.cf-row .cf-ic { width: 36px; height: 42px; }
+.cf-row .cf-ic svg { width: 23px; height: 23px; }
+.cf-row .cf-bd .cf-nm { -webkit-line-clamp: 1; font-size: 14px; }
+.cf-row .cf-arrow { color: var(--text-sub); font-size: 18px; flex: none; }
+.cf-ck { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border-color); display: flex; align-items: center; justify-content: center; font-size: 12px; color: transparent; }
+.cf-row.sel .cf-ck { background: var(--theme-color); border-color: var(--theme-color); color: #fff; }
+.cf-empty { text-align: center; padding: 56px 20px 24px; color: var(--text-sub); font-size: 13.5px; line-height: 1.8; }
+.cf-empty .kao { display: block; font-size: 22px; margin-bottom: 8px; color: var(--theme-color); }
+.cf-foot { flex: none; display: flex; gap: 10px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--card-bg); border-top: .5px solid var(--border-color); }
+.cf-foot button { flex: 1; border: none; border-radius: 14px; padding: 11px 0; font-size: 14px; background: var(--bg-color); color: inherit; }
+.cf-foot button.pri { background: var(--danger); color: #fff; }
+.cf-foot button[disabled] { opacity: .4; }
+.cf-set { margin-top: 18px; }
+.cf-set .cell-item { padding-left: 16px; padding-right: 16px; }
+.cf-set .cell-item > span:last-child { color: var(--text-sub); font-size: 14px; }
+.cf-hint { font-size: 12px; color: var(--text-sub); line-height: 1.65; margin: 6px 4px 0; }
+
+/* 文件详情（底部弹出） */
+.cf-mask { position: absolute; inset: 0; z-index: 880; background: rgba(0,0,0,.42); display: flex; align-items: flex-end; animation: appIn .15s ease-out; }
+.cf-sheet { width: 100%; box-sizing: border-box; max-height: 82%; display: flex; flex-direction: column; background: var(--bg-color); border-radius: 22px 22px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.cf-sh-top { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
+.cf-sh-top .cf-nm { -webkit-line-clamp: 2; font-size: 15px; }
+.cf-pre { flex: 1; min-height: 90px; overflow: auto; margin: 4px 0 12px; padding: 11px 12px; border-radius: 12px; background: var(--card-bg); font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
+.cf-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cf-acts button { border: none; border-radius: 13px; padding: 11px 6px; font-size: 13.5px; background: var(--card-bg); color: inherit; }
+.cf-acts button.pri { background: var(--theme-color); color: var(--on-accent, #fff); }
+.cf-acts button.dng { color: var(--danger); }
+.cf-acts button.full { grid-column: 1 / -1; }
+.cf-prog { height: 4px; border-radius: 3px; background: rgba(128,128,128,.18); overflow: hidden; margin: 2px 0 10px; }
+.cf-prog i { display: block; height: 100%; background: var(--theme-color); border-radius: 3px; }
+
+/* v166：收藏星标 */
+.cf-star { width: 13px; height: 13px; vertical-align: -1px; margin-right: 4px; fill: var(--theme-color); stroke: var(--theme-color); stroke-width: 1.2; stroke-linejoin: round; }
+.cf-acts { grid-template-columns: 1fr 1fr; }
+
