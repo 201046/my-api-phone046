@@ -6724,3 +6724,7 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .cf-star { width: 13px; height: 13px; vertical-align: -1px; margin-right: 4px; fill: var(--theme-color); stroke: var(--theme-color); stroke-width: 1.2; stroke-linejoin: round; }
 .cf-acts { grid-template-columns: 1fr 1fr; }
 
+
+/* v168：桌面翻页——网格自己是滚动容器，touch-action 不会从 #desktop 传下来，横滑手势会被部分浏览器（小米浏览器等）抢走；这里让网格和里面的东西也明确「竖向给浏览器、横向给页面」 */
+#desktop:not(.editing) #desktopGrid, #desktop:not(.editing) #desktopGrid * { touch-action: pan-y; }
+#desktop #desktopGrid { overflow-x: hidden; }

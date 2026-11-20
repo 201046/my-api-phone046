@@ -74,12 +74,12 @@
     // 左右滑动切页（非编辑模式）：手指跟着走，松手后超过一定距离就翻页
     (function () {
         // 编辑模式下也能左右滑动翻页：手指快速滑 = 翻页；按住约 0.25 秒再动 = 拖动图标（拖动时不翻页）
-        let sx = 0, sy = 0, on = false, lock = 0, blocked = false; const g = () => $('desktopGrid');
-        const begin = (x, y, tgt) => { if (tgt && tgt.closest && tgt.closest('#hmFolder,#hmBar,.dock,.hm-x,.hm-sz')) return; sx = x; sy = y; on = true; lock = 0; blocked = false; };
+        let sx = 0, sy = 0, lx = 0, ly = 0, on = false, lock = 0, blocked = false; const g = () => $('desktopGrid');
+        const begin = (x, y, tgt) => { if (tgt && tgt.closest && tgt.closest('#hmFolder,#hmBar,.dock,.hm-x,.hm-sz')) return; sx = x; sy = y; lx = x; ly = y; on = true; lock = 0; blocked = false; };
         const move = (x, y) => {
             if (!on) return; if (dr && dr.held) { blocked = true; on = false; g().style.transition = 'transform .2s ease'; g().style.transform = ''; return; }
-            const dx = x - sx, dy = y - sy;
-            if (!lock && Math.hypot(dx, dy) > 10) lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 1 : 2;
+            lx = x; ly = y; const dx = x - sx, dy = y - sy;
+            if (!lock && Math.hypot(dx, dy) > 6) lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 1 : 2;
             if (lock === 1) { const h = getHome(), p = window.homePage || 0, edge = (dx > 0 && p === 0) || (dx < 0 && p >= h.pages - 1); g().style.transition = 'none'; g().style.transform = 'translateX(' + (dx * (edge ? .18 : .55)) + 'px)'; }
         };
         const end = (x, y) => {
@@ -90,7 +90,8 @@
         desk.addEventListener('touchstart', (e) => { const p = e.touches[0]; begin(p.clientX, p.clientY, e.target); }, { passive: true });
         desk.addEventListener('touchmove', (e) => { const p = e.touches[0]; move(p.clientX, p.clientY); if (lock === 1 && e.cancelable) e.preventDefault(); }, { passive: false });
         desk.addEventListener('touchend', (e) => { const p = e.changedTouches[0]; end(p.clientX, p.clientY); }, { passive: true });
-        desk.addEventListener('touchcancel', () => { on = false; g().style.transform = ''; }, { passive: true });
+        // v168：部分浏览器（小米浏览器等）横滑到一半会发 touchcancel；已经明显横滑了就照常翻页，不再直接丢掉
+        desk.addEventListener('touchcancel', () => { const was = on && lock === 1 && !blocked && !(dr && dr.on), dx = lx - sx, dy = ly - sy; on = false; g().style.transform = ''; if (was && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) go((window.homePage || 0) + (dx < 0 ? 1 : -1)); }, { passive: true });
         desk.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') begin(e.clientX, e.clientY, e.target); });
         desk.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && on) move(e.clientX, e.clientY); });
         desk.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') end(e.clientX, e.clientY); });
