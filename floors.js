@@ -63,7 +63,43 @@
     const offLabel = (c) => offRange(c) + ' 字';
     // 把线下模式提示词里默认的「约150~350字」换成这个角色自己的字数
     function applyOffLen(rules, c) {
-        try { const r = offRange(c); return r === '150~350' ? rules : String(rules).replace('约150~350字', '约' + r + '字'); } catch (e) { return rules; }
+        try { const r = offRange(c); rules = r === '150~350' ? rules : String(rules).replace('约150~350字', '约' + r + '字'); } catch (e) { }
+        return applyPov(rules, c);   // v169：同时把「线下人称」写进去
+    }
+
+    /* ---------- 线下模式人称 / 视角（v169） ---------- */
+    const POVS = [
+        ['f', '第一人称（默认）', '「我」写自己，称呼你为「你」'],
+        ['t', '第三人称 · 他/她', '用「他/她」和名字写 TA 自己，称呼你为「你」'],
+        ['n', '第三人称 · 旁白', '像小说叙述者，称呼你为你的名字'],
+        ['a', '双方都用第三人称', 'TA 写作「他/她」，你写作「你的名字/他/她」'],
+        ['c', '自定义…', '自己写一句要求']
+    ];
+    function povCfg(c) {
+        const o = c && c.offPov; if (!o || typeof o !== 'object') return { m: 'f', t: '' };
+        return { m: POVS.some((x) => x[0] === o.m) ? o.m : 'f', t: String(o.t || '').slice(0, 200) };
+    }
+    function povLabel(c) { const o = povCfg(c); if (o.m === 'c') return o.t ? '自定义' : '自定义（未填）'; return (POVS.find((x) => x[0] === o.m) || POVS[0])[1]; }
+    function nameOfMe(c) { try { const u = window.userFor ? userFor(c) : null; if (u && u.name && u.name !== '我') return u.name; } catch (e) { } try { return store.getItem('myName') || ''; } catch (e) { return ''; } }
+    function povText(c) {      // 写进提示词里的那一句；默认（第一人称）返回空
+        const o = povCfg(c); if (o.m === 'f') return '';
+        const cn = (c && c.name) || 'TA', me = nameOfMe(c) || '你';
+        let cp = '他', mp = '';
+        try { if (typeof charGenderInfo === 'function') { const g = charGenderInfo(c); if (g && g.p) cp = g.p; } } catch (e) { }
+        try { if (typeof myGenderInfo === 'function') { const g = myGenderInfo(c); if (g && g.p) mp = g.p; } } catch (e) { }
+        if (o.m === 't') return '用第三人称写你自己：叙述里不要出现「我」指代你自己，用「' + cn + '」或「' + cp + '」来指代你自己；称呼我为「你」（对白里' + cn + '对我说话时照常说「你」「我」）';
+        if (o.m === 'n') return '用第三人称旁白，像小说叙述者一样写' + cn + '这一边发生的事与环境（用「' + cn + '」或「' + cp + '」，不写「我」）；称呼我为「' + me + '」';
+        if (o.m === 'a') return '全程用第三人称叙述：你自己写作「' + cn + '」或「' + cp + '」，我写作「' + me + '」' + (mp ? '或「' + mp + '」' : '') + '，叙述里不要出现「我」和「你」（「」里的对白照常用「我」「你」）';
+        if (o.m === 'c') return o.t ? '人称与视角按我的要求：' + o.t : '';
+        return '';
+    }
+    function applyPov(rules, c) {
+        try {
+            const t = povText(c); if (!t) return rules;
+            const old = '用第一人称「我」写你自己，称呼我为「你」';
+            const add = '（全程保持这个人称，不要中途改回；上面的聊天记录里即使写过别的人称，也以这一条为准）';
+            return String(rules).indexOf(old) >= 0 ? String(rules).replace(old, t + add) : String(rules) + '\n【人称】' + t + add;
+        } catch (e) { return rules; }
     }
 
     /* ---------- 聊天详情里的面板 ---------- */
@@ -77,11 +113,12 @@
             + '<div class="cell-item"><span>记忆已整理到</span><span class="cell-value" id="flUp"></span></div></div>'
             + '<p class="hint-line" id="flHint"></p>'
             + '<p class="section-title">线下模式回复字数</p><div class="cell-group">'
-            + '<div class="cell-item" id="flOffLen" style="cursor:pointer"><span>TA 每次回复约</span><span style="display:flex;align-items:center;gap:6px"><span class="cell-value" id="flOffLenV"></span><span class="cell-arrow">›</span></span></div></div>'
-            + '<p class="hint-line">只对「线下」模式生效，线上聊天还是短消息。字数是给 TA 的大致要求，模型不一定写得刚刚好；如果在设置里限制了「回复最大 token」，字数太多可能会被截断。</p>';
+            + '<div class="cell-item" id="flOffLen" style="cursor:pointer"><span>TA 每次回复约</span><span style="display:flex;align-items:center;gap:6px"><span class="cell-value" id="flOffLenV"></span><span class="cell-arrow">›</span></span></div>'
+            + '<div class="cell-item" id="flOffPov" style="cursor:pointer"><span>线下人称 / 视角</span><span style="display:flex;align-items:center;gap:6px"><span class="cell-value" id="flOffPovV"></span><span class="cell-arrow">›</span></span></div></div>'
+            + '<p class="hint-line">只对「线下」模式生效，线上聊天还是短消息。「人称 / 视角」可以让 TA 用第一人称「我」，或第三人称「他/她」来写，也能自己写要求（只影响之后的新回复）。字数是给 TA 的大致要求，模型不一定写得刚刚好；如果在设置里限制了「回复最大 token」，字数太多可能会被截断。</p>';
         const hint = sc.querySelector('.hint-line');
         if (hint) hint.insertAdjacentElement('afterend', box); else sc.insertBefore(box, sc.firstChild);
-        $('flOffLen').onclick = pickOffLen;
+        $('flOffLen').onclick = pickOffLen; $('flOffPov').onclick = pickOffPov;
     }
     function curChar() {
         const id = typeof currentChatCharId !== 'undefined' ? currentChatCharId : null;
@@ -100,7 +137,7 @@
             if (sget('xmAuto', '1') !== '0') t += need ? ' 再聊 ' + need + ' 楼，记忆册会自动整理一次。' : ' 下一次回复之后，记忆册就会自动整理。';
             else t += ' 记忆册的自动整理现在是关着的。';
             $('flHint').textContent = t;
-            $('flOffLenV').textContent = offLabel(c);
+            $('flOffLenV').textContent = offLabel(c); $('flOffPovV').textContent = povLabel(c);
         } catch (e) { }
     }
     async function pickOffLen() {
@@ -122,6 +159,25 @@
         render();
         uiAlert('线下模式每次回复约 ' + offLabel(cc), 1800);
     }
+    async function pickOffPov() {
+        const c = curChar(); if (!c) return;
+        const cur = povCfg(c);
+        const opts = POVS.map((x) => ({ label: (x[0] === cur.m ? '✓ ' : '') + x[1] + (x[0] === 'c' ? '' : '：' + x[2]), v: x[0] })).concat([{ label: '取消', v: null }]);
+        const v = await uiChoose('线下模式下，TA 用什么人称 / 视角来写？', opts);
+        if (!v) return;
+        let t = cur.t;
+        if (v === 'c') {
+            const s = await uiPrompt('写一句要求，例如：用第三人称「他」写 TA 自己，称呼我为「她」', t, { placeholder: '例如：第三人称，写「他」，称呼我为「小满」' });
+            if (s === null || s === undefined) return;
+            t = String(s).trim().slice(0, 200);
+            if (!t) { uiAlert('没有填内容，已取消'); return; }
+        }
+        const cs = getChars(), cc = cs.find((x) => x.id === c.id); if (!cc) return;
+        cc.offPov = { m: v, t: t };
+        await saveChars(cs);
+        render();
+        uiAlert('线下人称：' + povLabel(cc), 1600);
+    }
     const app = $('chatDetailApp');
     if (app) {
         new MutationObserver(() => { if (!app.classList.contains('hidden')) { build(); render(); } }).observe(app, { attributes: true, attributeFilter: ['class'] });
@@ -129,5 +185,5 @@
     }
 
     window.XFloor = { calc: calc, startIdx: startIdx, floorOfUp: floorOfUp, every: every, keep: keep, pending: pending, windowSize: windowSize, render: render };
-    window.XOffLen = { apply: applyOffLen, label: offLabel };
+    window.XOffLen = { apply: applyOffLen, label: offLabel, povOn: (c) => povCfg(c).m !== 'f' };
 })();
