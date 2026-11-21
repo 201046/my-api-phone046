@@ -72,29 +72,43 @@
         uiConfirm('删除这一页吗？页面上的内容会移到前一页。').then(ok => { if (!ok) return; const hh = getHome(); hh.items.forEach(i => { if (i.page === p) { i.page = Math.max(0, p - 1); delete i.gr; delete i.gc; delete i.fx; delete i.fy; } else if (i.page > p) i.page--; }); hh.pages--; saveHome(hh); window.homePage = Math.max(0, p - 1); window.renderHome(); });
     }
     // 左右滑动切页（非编辑模式）：手指跟着走，松手后超过一定距离就翻页
+    // v169：翻页只看「整个手势的位移」，不再依赖开头几个像素定下来的方向锁。
+    //   旧写法：手指刚动 6px 时就把方向锁死，拇指斜着起手（很常见）就被锁成「竖滑」，之后再怎么横着滑都不翻页；
+    //   而且浏览器（小米浏览器等）中途把手势抢走发 touchcancel 时，没锁成横滑的也会被直接丢掉。
     (function () {
-        // 编辑模式下也能左右滑动翻页：手指快速滑 = 翻页；按住约 0.25 秒再动 = 拖动图标（拖动时不翻页）
-        let sx = 0, sy = 0, lx = 0, ly = 0, on = false, lock = 0, blocked = false; const g = () => $('desktopGrid');
-        const begin = (x, y, tgt) => { if (tgt && tgt.closest && tgt.closest('#hmFolder,#hmBar,.dock,.hm-x,.hm-sz')) return; sx = x; sy = y; lx = x; ly = y; on = true; lock = 0; blocked = false; };
+        let sx = 0, sy = 0, lx = 0, ly = 0, t0 = 0, sc0 = 0, on = false, lock = 0, blocked = false, lastGo = 0; const g = () => $('desktopGrid');
+        const dbg = (() => { try { if (/[?&]swdbg=1/.test(location.search)) localStorage.setItem('xsj_swdbg', '1'); if (/[?&]swdbg=0/.test(location.search)) localStorage.removeItem('xsj_swdbg'); return localStorage.getItem('xsj_swdbg') === '1'; } catch (e) { return false; } })();
+        const cnt = { ts: 0, tm: 0, te: 0, tc: 0, pd: 0, pm: 0, pu: 0, pc: 0 }; let box = null, last = '';
+        const show = (tag) => { if (!dbg) return; if (!box) { box = document.createElement('div'); box.style.cssText = 'position:absolute;left:6px;top:46px;z-index:99999;background:rgba(0,0,0,.72);color:#9f9;font:10px/1.4 monospace;padding:4px 6px;border-radius:6px;pointer-events:none;white-space:pre'; desk.appendChild(box); } if (tag) last = tag; box.textContent = 'touch s/m/e/c ' + cnt.ts + '/' + cnt.tm + '/' + cnt.te + '/' + cnt.tc + '\npointer d/m/u/c ' + cnt.pd + '/' + cnt.pm + '/' + cnt.pu + '/' + cnt.pc + '\ndx ' + Math.round(lx - sx) + ' dy ' + Math.round(ly - sy) + ' lock ' + lock + '\n' + last; };
+        const horiz = (dx, dy, min) => Math.abs(dx) > min && Math.abs(dx) > Math.abs(dy) * 1.2;
+        const scrolled = () => { const el = g(); return !!el && Math.abs(el.scrollTop - sc0) > 3; };
+        const flip = (dx, why) => { const n = Date.now(); if (n - lastGo < 350) return; lastGo = n; show(why + ' -> go ' + (dx < 0 ? 'next' : 'prev')); go((window.homePage || 0) + (dx < 0 ? 1 : -1)); };
+        const begin = (x, y, tgt) => { if (tgt && tgt.closest && tgt.closest('#hmFolder,#hmBar,.dock,.hm-x,.hm-sz')) return; sx = x; sy = y; lx = x; ly = y; t0 = Date.now(); sc0 = g() ? g().scrollTop : 0; on = true; lock = 0; blocked = false; show('begin'); };
         const move = (x, y) => {
             if (!on) return; if (dr && dr.held) { blocked = true; on = false; g().style.transition = 'transform .2s ease'; g().style.transform = ''; return; }
             lx = x; ly = y; const dx = x - sx, dy = y - sy;
-            if (!lock && Math.hypot(dx, dy) > 6) lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 1 : 2;
+            if (lock !== 1 && !scrolled() && horiz(dx, dy, 10)) lock = 1;           // 只要横向明显占优就算横滑（随时可以从「竖」改判成「横」）
+            else if (!lock && Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) * 1.6) lock = 2;
             if (lock === 1) { const h = getHome(), p = window.homePage || 0, edge = (dx > 0 && p === 0) || (dx < 0 && p >= h.pages - 1); g().style.transition = 'none'; g().style.transform = 'translateX(' + (dx * (edge ? .18 : .55)) + 'px)'; }
+            show();
         };
-        const end = (x, y) => {
-            if (!on) return; on = false; const dx = x - sx, dy = y - sy; g().style.transition = 'transform .2s ease'; g().style.transform = '';
-            if (blocked || (dr && dr.on)) return;
-            if (lock === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) go((window.homePage || 0) + (dx < 0 ? 1 : -1));
+        const finish = (x, y, why, minX) => {
+            if (!on) return; on = false; const dx = x - sx, dy = y - sy; const el = g(); el.style.transition = 'transform .2s ease'; el.style.transform = '';
+            if (blocked || (dr && dr.on) || scrolled()) { show(why + ' ignored'); return; }
+            const fast = Date.now() - t0 < 320 && horiz(dx, dy, 28);                 // 快速轻扫：距离短一点也算
+            if (horiz(dx, dy, minX) || fast) flip(dx, why); else show(why + ' short dx' + Math.round(dx));
         };
-        desk.addEventListener('touchstart', (e) => { const p = e.touches[0]; begin(p.clientX, p.clientY, e.target); }, { passive: true });
-        desk.addEventListener('touchmove', (e) => { const p = e.touches[0]; move(p.clientX, p.clientY); if (lock === 1 && e.cancelable) e.preventDefault(); }, { passive: false });
-        desk.addEventListener('touchend', (e) => { const p = e.changedTouches[0]; end(p.clientX, p.clientY); }, { passive: true });
-        // v168：部分浏览器（小米浏览器等）横滑到一半会发 touchcancel；已经明显横滑了就照常翻页，不再直接丢掉
-        desk.addEventListener('touchcancel', () => { const was = on && lock === 1 && !blocked && !(dr && dr.on), dx = lx - sx, dy = ly - sy; on = false; g().style.transform = ''; if (was && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) go((window.homePage || 0) + (dx < 0 ? 1 : -1)); }, { passive: true });
-        desk.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') begin(e.clientX, e.clientY, e.target); });
-        desk.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && on) move(e.clientX, e.clientY); });
-        desk.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') end(e.clientX, e.clientY); });
+        const pt = (e) => (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || null;
+        desk.addEventListener('touchstart', (e) => { cnt.ts++; const p = e.touches[0]; begin(p.clientX, p.clientY, e.target); }, { passive: true });
+        desk.addEventListener('touchmove', (e) => { cnt.tm++; const p = e.touches[0]; move(p.clientX, p.clientY); if (lock === 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+        desk.addEventListener('touchend', (e) => { cnt.te++; const p = pt(e); finish(p ? p.clientX : lx, p ? p.clientY : ly, 'touchend', 40); }, { passive: true });
+        // 部分浏览器（小米浏览器等）横滑到一半会发 touchcancel：用最后一次的位置照常判断
+        desk.addEventListener('touchcancel', () => { cnt.tc++; finish(lx, ly, 'touchcancel', 34); }, { passive: true });
+        // 指针事件当备份（触摸事件没送到时也能翻页）；on 标记保证同一次手势只翻一次
+        desk.addEventListener('pointerdown', (e) => { cnt.pd++; if (!on) begin(e.clientX, e.clientY, e.target); });
+        desk.addEventListener('pointermove', (e) => { cnt.pm++; if (on) move(e.clientX, e.clientY); });
+        desk.addEventListener('pointerup', (e) => { cnt.pu++; finish(e.clientX, e.clientY, 'pointerup', 40); });
+        desk.addEventListener('pointercancel', () => { cnt.pc++; finish(lx, ly, 'pointercancel', 34); }, { passive: true });
         desk.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) < 30) return; go((window.homePage || 0) + (e.deltaX > 0 ? 1 : -1)); }, { passive: true });
     })();
     // ---------- 防误退：via 等浏览器会把「从屏幕左边缘右滑」当成「后退」，在桌面右滑回第一页时一不小心就整个退出去了 ----------
