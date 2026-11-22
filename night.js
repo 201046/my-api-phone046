@@ -40,12 +40,47 @@
     return origApply.call(this, (active && !ALREADY_DARK[mode]) ? 'dark' : mode);
   };
 
+  // 夜间时，壁纸和桌面卡片的「奶油 / 白黑粉」皮肤也要一起变暗，不然会出现浅色底 + 浅色字（看不清）
+  var origUI = window.applyUI;
+  if (typeof origUI === 'function') window.applyUI = function () {
+    var r = origUI.apply(this, arguments);
+    if (active) {
+      try {
+        var ui = getUI(), root = document.documentElement;
+        if (ui && ui.wallpaper === 'wp0') {
+          var w = (typeof WALLPAPERS !== 'undefined') && WALLPAPERS.find(function (x) { return x.id === 'wp0'; });
+          if (w && w.css) root.style.setProperty('--wallpaper', w.css);
+          var dk = $('desktop'); if (dk) dk.classList.add('wp-default');
+        }
+      } catch (e) { }
+    }
+    return r;
+  };
+  var origHS = window.homeStyleOf;
+  if (typeof origHS === 'function') window.homeStyleOf = function () {
+    var v = origHS.apply(this, arguments);
+    return (active && v === 'cream') ? 'glass' : v;
+  };
+  // 夜间时主题选择页仍然高亮「你自己选的」那个主题，不会看起来像被换掉了
+  var origMark = window.markStyle;
+  if (typeof origMark === 'function') window.markStyle = function () {
+    var r = origMark.apply(this, arguments);
+    if (active) {
+      try {
+        var real = store.getItem('themeMode') || 'cream';
+        document.querySelectorAll('.sty-card').forEach(function (c) { c.classList.toggle('on', c.dataset.sty === real); });
+      } catch (e) { }
+    }
+    return r;
+  };
+
   var meta = document.querySelector('meta[name="theme-color"]');
   var metaDay = meta ? meta.getAttribute('content') : null;
 
   function paint() {
     try { window.applyMode(store.getItem('themeMode') || 'cream'); } catch (e) { }
     try { if (typeof applyUI === 'function') applyUI(); } catch (e) { }
+    try { if (typeof renderHome === 'function') renderHome(); } catch (e) { }
     try { if (typeof markStyle === 'function') markStyle(); } catch (e) { }
     document.documentElement.classList.toggle('xsj-night', active);
     if (meta) meta.setAttribute('content', active ? '#111114' : (metaDay || '#f7f2f4'));
@@ -59,7 +94,7 @@
     else if (c.mode === 'system') t = '跟着手机 / 电脑的深色模式走。现在：' + (active ? '夜间' : '白天') + '。';
     else if (mins(c.from) === mins(c.to)) t = '开始和结束时间一样，不会自动开启，请改一下时间。';
     else t = '每天 ' + c.from + ' ~ ' + c.to + ' 自动变暗。现在：' + (active ? '夜间' : '白天') + '。';
-    if (c.mode !== 'off') t += '夜间时浅色主题会显示成暗黑，天亮自动换回你选的主题。';
+    if (c.mode !== 'off') t += '夜间只是临时把画面显示成暗黑，你选的主题没有被换掉，天亮或关闭后自动换回。';
     el.textContent = t;
   }
 
