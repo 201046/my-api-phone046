@@ -345,23 +345,27 @@
   /* 从设置搬进来的块：脚本加载有先后，所以多试几次；全部到位后，设置里的「外观」分类自动消失 */
   function tidySettings() {
     var sx = $('settingsApp'); if (!sx) return;
-    var chip = sx.querySelector('.sx-chip[data-cat="look"]');
-    Array.prototype.forEach.call(sx.querySelectorAll('.sx-card[data-cat="look"]'), function (c) {   // 只剩小标题的空壳卡片
-      var ch = c.querySelector('.sx-in').children, onlyTitles = true;
-      Array.prototype.forEach.call(ch, function (e) { if (!e.classList.contains('section-title')) onlyTitles = false; });
-      if (onlyTitles && homeDone.screen && homeDone.card) c.remove();
+    var chip = sx.querySelector('.sx-chip[data-cat="look"]'), removed = 0;
+    /* v180：设置「外观」里留下的空壳卡片（控件已经搬到「主题」，只剩标题 / 分隔线）——
+       以前要等 屏幕+卡片 都搬完、而且壳里只有标题才会清掉；现在夜间模式也在「外观」里，
+       分类不会再整个消失，空壳就一直露在那里。改成：壳里没有任何可操作的控件，就直接删。 */
+    Array.prototype.forEach.call(sx.querySelectorAll('.sx-card[data-cat="look"]'), function (c) {
+      var inn = c.querySelector('.sx-in'); if (!inn) return;
+      var real = Array.prototype.some.call(inn.querySelectorAll('input,select,textarea,button,.cell-item,.seg'), function (e) {
+        return !(e.tagName === 'INPUT' && (e.type === 'file' || e.type === 'hidden'));
+      });
+      if (!real) { c.remove(); removed++; }
     });
-    if (chip && !sx.querySelector('.sx-card[data-cat="look"]')) {
+    var left = sx.querySelector('.sx-card[data-cat="look"]');
+    if ((removed || !left) && !sx.querySelector('#tnMoved')) {
+      var n = document.createElement('button'); n.type = 'button'; n.id = 'tnMoved'; n.className = 'tn-moved';
+      n.innerHTML = '<span>🎨 屏幕与桌面 · 卡片美化 · 加载动画 已经搬到「主题」里了</span><i>›</i>';
+      n.onclick = function () { safe(function () { openApp('theme'); }); };
+      var host = left && left.querySelector('.sx-in'), l = sx.querySelector('.sx-list');
+      if (host) { n.style.marginTop = '10px'; host.appendChild(n); } else if (l) l.insertBefore(n, l.firstChild);
+    }
+    if (chip && !left) {
       chip.hidden = true;
-      if (!sx.querySelector('#tnMoved')) {
-        var l = sx.querySelector('.sx-list');
-        if (l) {
-          var n = document.createElement('button'); n.type = 'button'; n.id = 'tnMoved'; n.className = 'tn-moved';
-          n.innerHTML = '<span>🎨 外观相关的设置（屏幕 · 卡片 · 加载动画）已经搬到「主题」里了</span><i>›</i>';
-          n.onclick = function () { safe(function () { openApp('theme'); }); };
-          l.insertBefore(n, l.firstChild);
-        }
-      }
       var cur = sx.querySelector('.sx-chip.on'); if (!cur && window.settingsNav) safe(function () { settingsNav.show('api'); });
     }
   }
@@ -381,6 +385,7 @@
     if (++tries < 14 && !(homeDone.screen && homeDone.card && homeDone.splash && $('fontPanel') && window.XChatLook && $('cwOpenWs') && $('cwOpenAdd') && $('myThemesBtn') && $('bubbleStudioBtn'))) setTimeout(settle, 700);
   }
   setTimeout(settle, 300);
+  (function () { var sa2 = $('settingsApp'); if (sa2) new MutationObserver(function () { if (!sa2.classList.contains('hidden')) { setTimeout(tidySettings, 80); setTimeout(tidySettings, 600); } }).observe(sa2, { attributes: true, attributeFilter: ['class'] }); })();
 
   /* 每次打开主题 app：刷新预览 / 头像面板 / 补收新来的块 */
   new MutationObserver(function () {
