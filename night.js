@@ -12,13 +12,17 @@
   var DEF = { mode: 'off', from: '22:00', to: '07:00' };
   var ALREADY_DARK = { dark: 1, monodark: 1 };
   var $ = function (i) { return document.getElementById(i); };
-  var active = false;
+  var active = !!window.__xsjNightOn;   // 页面 <head> 里已经同步判断过一次，这里接着用，避免先变白再变黑
 
+  var LS = 'xsj_night';   // 同步镜像（localStorage）：存储层 IndexedDB 是异步读出来的，开屏时还读不到，靠这份先判断
   function load() {
-    try { return Object.assign({}, DEF, JSON.parse(store.getItem(KEY) || 'null') || {}); }
+    var raw = null;
+    try { raw = store.getItem(KEY); } catch (e) { }
+    if (raw == null) { try { raw = localStorage.getItem(LS); } catch (e) { } }
+    try { return Object.assign({}, DEF, JSON.parse(raw || 'null') || {}); }
     catch (e) { return Object.assign({}, DEF); }
   }
-  function save(c) { try { store.setItem(KEY, JSON.stringify(c)); } catch (e) { } }
+  function save(c) { try { store.setItem(KEY, JSON.stringify(c)); } catch (e) { } try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) { } }
   function mins(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
   // 支持跨午夜（22:00 → 07:00）；开始 = 结束 视为「不启用」
   function inRange(a, b, now) {
@@ -91,7 +95,7 @@
 
   function refresh(force) {
     var w = want(load());
-    if (w !== active || force) { active = w; paint(); }
+    if (w !== active || force) { active = w; window.__xsjNightOn = w; paint(); }
     hint();
   }
 
@@ -109,6 +113,8 @@
     if (t) { t.value = c.to; t.addEventListener('change', function () { if (!t.value) { t.value = load().to; return; } var x = load(); x.to = t.value; save(x); refresh(); }); }
     showRow();
 
+    try { var cc = load(); localStorage.setItem(LS, JSON.stringify(cc)); } catch (e) { }
+    try { if (window.storeReady && window.storeReady.then) window.storeReady.then(function () { try { localStorage.setItem(LS, JSON.stringify(load())); } catch (e) { } refresh(); }); } catch (e) { }
     refresh(true);
     setInterval(refresh, 30000);                                   // 每 30 秒看一眼时间
     document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });

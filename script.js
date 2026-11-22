@@ -401,6 +401,7 @@ function setAccent(color) {
     saveBoot();
 }
 function applyMode(mode) {
+    if (window.__xsjNightOn && mode !== 'dark' && mode !== 'monodark') mode = 'dark';   // 夜间模式（night.js）：浅色类主题一律显示成暗黑
     let vars = LIGHT_VARS;
     if (mode === 'dark') vars = DARK_VARS; else if (mode === 'pinkblack') vars = PINKBLACK_VARS; else if (mode === 'mono') vars = MONO_VARS; else if (mode === 'monodark') vars = MONODARK_VARS; else if (mode === 'cream') vars = CREAM_VARS; else if (mode === 'mpb') vars = MPB_VARS;
     Object.keys(vars).forEach(k => document.documentElement.style.setProperty(k, vars[k]));
@@ -569,6 +570,7 @@ function applyUI() {
         const tm = store.getItem('themeMode'), wp = WALLPAPERS.find(w => w.id === ui.wallpaper) || WALLPAPERS[0];
         r.setProperty('--wallpaper', ui.wallpaper === 'wp0' && tm === 'mpb' ? MPB_WP : ui.wallpaper === 'wp0' && tm === 'cream' ? CREAM_WP : ui.wallpaper === 'wp0' && tm === 'mono' ? MONO_WP : ui.wallpaper === 'wp0' && tm === 'monodark' ? RAIN_WP : wp.css);
     }
+    if (window.__xsjNightOn && ui.wallpaper === 'wp0') r.setProperty('--wallpaper', 'linear-gradient(180deg,#0d0d0f 0%,#050506 55%,#000 100%)');
     const dkEl = document.getElementById('desktop'); if (dkEl) dkEl.classList.toggle('wp-default', ui.wallpaper === 'wp0' && !/^(mono|cream|mpb)/.test(store.getItem('themeMode') || ''));
     // 锁屏自定义
     const lk = document.getElementById('lockScreen');
