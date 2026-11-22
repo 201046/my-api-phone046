@@ -6922,3 +6922,29 @@ html.xsj-night .diary-whisper{color:var(--theme-dark)}
 html[data-theme~="dark"] .diary-whisper,
 html[data-theme~="monodark"] .diary-whisper,
 html.xsj-night .diary-whisper{color:#ff8fb3}
+
+
+/* ===== v180 暗色统一：暗色 / 夜间模式下，页面底、卡片底、文字、边框这五个主变量强制用暗色那套。
+   原因：自定义 CSS / 主题变量（「主题色 / 背景色（全站）」片段、变量编辑器）会写
+   :root{--bg-color:…!important;--card-bg:#fff!important}，把暗色的底色盖回白色，
+   而文字色仍然是暗色模式的浅色 → 全站白底浅字。
+   这里用更高的选择器优先级 + !important 盖回去，所有用到这些变量的页面一起变暗。 ===== */
+html[data-theme~="dark"], html.xsj-night {
+  --bg-color:#111114 !important; --card-bg:#1c1c1e !important; --theme-dark:#f2f2f7 !important;
+  --border-color:#38383a !important; --text-sub:#a0a0a8 !important; --text-main:#f2f2f7 !important;
+  color-scheme:dark;
+}
+html[data-theme~="monodark"] {
+  --bg-color:#0f0f11 !important; --card-bg:#1b1b1e !important; --theme-dark:#f2f2f5 !important;
+  --border-color:#333338 !important; --text-sub:#a2a2aa !important; --text-main:#f2f2f5 !important;
+  color-scheme:dark;
+}
+/* 自定义 CSS 里常见的「写死白色半透明」条：顶栏、输入栏、微信列表 / 标签栏 */
+html[data-theme~="dark"] .app-header, html[data-theme~="monodark"] .app-header, html.xsj-night .app-header,
+html[data-theme~="dark"] .input-area, html[data-theme~="monodark"] .input-area, html.xsj-night .input-area,
+html[data-theme~="dark"] #wechatTabs, html[data-theme~="monodark"] #wechatTabs, html.xsj-night #wechatTabs {
+  background:rgba(24,24,28,.78) !important; border-color:rgba(255,255,255,.08) !important;
+}
+html[data-theme~="dark"] #chatList, html[data-theme~="monodark"] #chatList, html.xsj-night #chatList { background:var(--bg-color) !important; }
+/* 顶栏标题 / 返回按钮跟着变浅 */
+html[data-theme~="dark"] .app-header, html[data-theme~="monodark"] .app-header, html.xsj-night .app-header { color:var(--theme-dark) !important; }
