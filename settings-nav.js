@@ -30,6 +30,7 @@
     { has: '#imgGenSuf', cat: 'photo', o: 2, t: '照片提示词', s: '固定画风 · 排除内容' },
     { has: '#xl42Box', cat: 'photo', o: 3, t: '动态配图 · 链接解读', s: '朋友圈 / 广场帖配图' },
     { has: '#sbToggle', cat: 'look', o: 1, t: '屏幕与桌面', s: '状态栏 · 顶栏 · 屏幕适配' },
+    { has: '#nightModeSel', cat: 'look', o: 1.5, t: '夜间模式', s: '自动变暗 · 定时 · 跟随系统' },
     { has: '#csBox', cat: 'look', o: 2, t: '卡片美化', s: '转账 / 红包 / 位置 / 语音条' },
     { has: '#lcSet', cat: 'look', o: 3, t: '加载动画', s: '打开小手机时的第一眼' },
     { has: '#stoSet', cat: 'general', o: 1.5, t: '储存空间', s: '已用 / 剩余 · 哪些数据最占地方' },

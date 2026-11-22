@@ -76,7 +76,7 @@
         v: 6, skin: 'mist', frame: 'auto', rad: 8, fw: 0.5, fo: 55, nm: 'tag', me: 'right', pw: 100, uframe: 'bubble', unm: 'top', ufw: 1, urad: 10, ufo: 55, uink: '', uml: 14, ual: 'left', kbl: 0, ps: 0.75, ls: 0, dqs: 'auto',
         font: 'inherit', fontCustom: '', size: 15, lh: 1.95, indent: true, drop: false, fade: true,
         bgm: 'solid', bgc: '#ebe8e4', bgc2: '#dcd8d3', bga: 160, bgblur: 0, bgLum: 0.3, dim: 0, dimc: 'dark', sat: 0.5, empty: 'mini', fx: false, fxm: 'scene', fxd: 16, fxs: 1, fxz: 1, fxo: 0.7, fxw: 0, fxc: '', fxsym: '♡ ✧ ⋆ ˚', fxv: 'fall', fdt: 0.32, card: 'chip', ins: 22,
-        ink: '', dq: '', act: '', paper: '', align: 'justify', temp: 1, keep: 16, autoSum: true, optSend: false,
+        ink: '', dq: '', act: '', paper: '', align: 'justify', temp: 1, keep: 16, autoSum: true, optSend: false, optOpen: false,
         deco: { on: true, pack: 'heart', mode: 'rand', wrap: 'none', head: true, tail: false, brk: true, corner: false, busy: true, pool: [] },
         quick: ['沉默地看着 TA', '点点头', '靠近一点', '先不说话，等 TA 开口', '换个话题']
     };
@@ -339,7 +339,7 @@
     function footText(s) {
         const f = s.setup; let t = '', fl = fieldsFor(s);
         if (f.status && fl.length) t += '\n正文写完后，另起一行输出面板（只是面板，不要写进正文）：\n[[状态]] ' + fl.map((x) => x + '=…').join('｜') + '\n字段按当前剧情如实填写，每项不超过 12 个字。';
-        if (f.opts) t += '\n再另起一行输出：\n[[选项]] ' + Array.from({ length: f.optN || 3 }, (_, i) => '选项' + 'ABCDE'[i]).join('｜') + '\n给我 ' + (f.optN || 3) + ' 个我接下去可以做或说的选择，从我的视角写，每个不超过 20 个字，彼此方向不同，不剧透。';
+        if (f.opts) { const n = f.optN || 3, ex = ['先别说话，把外套递给对方', '笑着追问「你刚才在躲什么」', '假装没听见，转身去倒水', '直接握住对方的手', '把话题岔开到明天的安排'].slice(0, n); t += '\n再另起一行输出（这一行必须有，且放在最后）：\n[[选项]] ' + ex.join('｜') + '\n↑ 这只是格式示范，内容与当前剧情无关，不要照抄。你要根据刚写完的剧情，写 ' + n + ' 条我接下去可以做或说的真实选择：每条是完整的一句话，从我的视角写，8 到 20 个字，彼此方向不同，不剧透；条与条之间只用「｜」隔开；不要写「选项A」「选项B」这类编号或占位词，不要写省略号。'; }
         return t ? '\n\n===输出格式===' + t : '';
     }
     function buildSystem(s) {
@@ -365,12 +365,33 @@
         if (kind === 'open') push('user', '（这一刻开始了）请从你这一边写起：先把此刻的环境和气氛带出来，再写你的第一个动作或话语，把话头自然地留给我。');
         else if (kind === 'cont') push('user', '（我这一回合没有动作也没有说话。请你顺着此刻自然地往下写，写你这一边接下来发生的事，别替我行动。）');
         else if (kind === 'brk') push('user', '（请写出转场之后的第一段：交代新的地点、时间和你此刻在做什么，再把话头留给我。）');
+        else if (kind === 'opts') push('user', '（先不要继续写剧情。只根据上面最后一段，重新给我 ' + (s.setup.optN || 3) + ' 个我接下去可以做或说的选择，要和刚才那几条换个方向。只输出一行，以「[[选项]]」开头，条与条之间只用「｜」隔开；每条是完整的一句话，从我的视角写，8 到 20 个字；不要编号，不要省略号，不要输出别的任何内容。）');
         else if (extra) push('user', extra);
         if (out[out.length - 1].role !== 'user') push('user', '（请接着往下写。）');
         return out;
     }
     function parseKV(a) { return String(a).split(/[｜|]/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = /^([^=：:]{1,14})[=：:]\s*(.+)$/.exec(x); return m ? [m[1].trim(), m[2].trim()] : null; }).filter(Boolean); }
-    function parseOpts(a) { return String(a).split(/\n|[｜|]/).map((x) => x.replace(/^\s*(?:[A-Ea-e1-5][.、:：)）]|[-•·])\s*/, '').trim()).filter(Boolean).slice(0, 5); }
+    /* 清洗选项：去掉「选项A：」这类标签；模型把占位符原样抄出来的（「选项A」「选项B」「…」）直接丢掉，去重 */
+    function cleanOpts(arr) {
+        const seen = {}, out = [];
+        (arr || []).forEach((x) => {
+            let v = String(x == null ? '' : x).replace(/^\s*(?:选项\s*[A-Ea-e1-5]?\s*[.、:：)）\-—]*|[A-Ea-e1-5][.、:：)）]|[-•·])\s*/, '').replace(/^[「『“"]\s*|\s*[」』”"]$/g, '').trim();
+            if (!v || /^[.…·\s]+$/.test(v) || /^(?:选项|选择|option|choice)\s*[A-Ea-e1-5]?$/i.test(v) || seen[v]) return;
+            seen[v] = 1; out.push(v);
+        });
+        return out.slice(0, 5);
+    }
+    function parseOpts(a) { return cleanOpts(String(a).split(/\n|[｜|]/)); }
+    let optOpen = false, optBusy = false;
+    const allOpts = (t) => t ? cleanOpts(t.opts).concat((t.uopts || []).map(String)) : [];
+    const IC = {
+        up: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
+        send: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>',
+        pen: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+        x: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+        plus: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+        re: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></svg>'
+    };
     /* 线下面对面不会有表情符号 / 颜文字：模型偶尔还是会带出来，这里统一洗掉（存档和显示都洗） */
     const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2B55}\u{FE0F}\u{200D}]/gu;
     const KAO_CHARS = /[\^＾ωΩ·・°ﾟ´｀`≧≦▽∀εДд∇ˊˋ＞＜><;；_＿￣～~=]/;
@@ -418,7 +439,7 @@
             if (my !== token) return;
             const p = parseReply(raw); if (!p.text) throw new Error('TA 这次没写出内容，再试一次');
             s.turns.push({ id: uid('t'), role: 'ai', text: p.text, foot: p.foot, status: p.status, opts: p.opts, ts: Date.now() });
-            saveS(s);
+            saveS(s); optOpen = !!cfg.optOpen;
         } catch (e) { if (my === token) uiAlert('生成失败：' + (e && e.message || e)); }
         if (my === token) { busy = 0; busyS = null; if (cur === s) { renderRead('lastai'); renderDock(); renderStat(); } maybeSummarize(s); }
     }
@@ -774,12 +795,12 @@
     const memLabel = (s) => ({ rw: '记忆读写', ro: '记忆只读', none: '独立' }[s.setup.mem] || '');
     function openPlay() {
         const app = $('dramaApp'), s = cur; if (!app || !s) return; const old = $('drmPlay'); if (old) old.remove();
-        const p = document.createElement('div'); p.id = 'drmPlay'; p.className = 'drm-play';
+        optOpen = !!cfg.optOpen; optBusy = false; const p = document.createElement('div'); p.id = 'drmPlay'; p.className = 'drm-play';
         p.innerHTML = '<div class="drm-bg"></div><div class="drm-fx"></div>' +
             '<div class="drm-top"><button id="drmPb" aria-label="返回">‹</button><div class="drm-tt"><b id="drmTitle"></b><small id="drmSub"></small></div><button id="drmPm">更多</button></div>' +
             '<div class="drm-stat drm-h" id="drmStat"></div>' +
             '<div class="drm-scroll" id="drmScroll"><div class="drm-read" id="drmRead"></div></div>' +
-            '<div class="drm-dock"><div class="drm-opts drm-h" id="drmOpts"></div><div class="drm-quick drm-h" id="drmQuick"></div>' +
+            '<div class="drm-dock"><div class="drm-optp drm-h" id="drmOptP"></div><div class="drm-opts drm-h" id="drmOpts"></div><div class="drm-quick drm-h" id="drmQuick"></div>' +
             '<div class="drm-in"><textarea id="drmInput" rows="1" placeholder="写下你的动作或对白…"></textarea></div>' +
             '<div class="drm-btns"><button data-ins="q">「」</button><button data-ins="p">（）</button><button id="drmQk">快捷</button><i></i><button id="drmCont">让 TA 继续</button><button class="pri" id="drmSend">发送</button></div></div>';
         p.style.setProperty('--drm-st', getComputedStyle(app).paddingTop || '48px'); app.appendChild(p); app.classList.add('playing');
@@ -791,11 +812,31 @@
         p.querySelectorAll('[data-ins]').forEach((b) => b.onclick = () => { const q = (cur.setup.quote || '「」'), a = b.dataset.ins === 'q' ? q.charAt(0) : '（', z = b.dataset.ins === 'q' ? q.charAt(1) : '）', i = inp.selectionStart || 0, j = inp.selectionEnd || 0; inp.value = inp.value.slice(0, i) + a + inp.value.slice(i, j) + z + inp.value.slice(j); inp.focus(); inp.selectionStart = inp.selectionEnd = i + 1 + (j - i); grow(); });
         $('drmQk').onclick = () => { const q = $('drmQuick'); if (q.classList.contains('drm-h')) { q.innerHTML = (cfg.quick.length ? cfg.quick.map((x, i) => '<button data-qi="' + i + '">' + esc(x) + '</button>').join('') : '<span>在「美化」里添加快捷短语</span>'); q.classList.remove('drm-h'); } else q.classList.add('drm-h'); };
         $('drmQuick').onclick = (e) => { const b = e.target.closest('[data-qi]'); if (!b) return; const v = cfg.quick[+b.dataset.qi]; inp.value = inp.value ? inp.value + v : v; $('drmQuick').classList.add('drm-h'); inp.focus(); grow(); };
+        const pick = (i, mode) => { const v = allOpts(cur.turns[cur.turns.length - 1])[i]; if (!v || busy) return; optOpen = false; if (mode === 'send') { inp.value = v; renderDock(); send(); } else { inp.value = v; renderDock(); inp.focus(); try { inp.setSelectionRange(v.length, v.length); } catch (e) { } grow(); } };
         $('drmOpts').onclick = (e) => {
             const b = e.target.closest('button'); if (!b) return;
-            if (b.dataset.opt !== undefined) { const last = cur.turns[cur.turns.length - 1], v = last && last.opts && last.opts[+b.dataset.opt]; if (!v) return; if (cfg.optSend) { inp.value = v; send(); } else { inp.value = v; inp.focus(); grow(); } }
+            if (b.dataset.optt) { optOpen = !optOpen; renderDock(); }
             else if (b.dataset.retry) gen(kindAfter(cur)); else if (b.dataset.open) gen('open');
         };
+        $('drmOptP').onclick = async (e) => {
+            const b = e.target.closest('button'); if (!b || !cur) return; const last = cur.turns[cur.turns.length - 1];
+            if (b.dataset.opt !== undefined) pick(+b.dataset.opt, cfg.optSend ? 'send' : 'fill');
+            else if (b.dataset.alt !== undefined) pick(+b.dataset.alt, cfg.optSend ? 'fill' : 'send');
+            else if (b.dataset.udel !== undefined) { if (last && last.uopts) { last.uopts.splice(+b.dataset.udel, 1); saveS(cur); renderDock(); } }
+            else if (b.dataset.uadd) { const v = await uiPrompt('写一个自己的选项：', '', { placeholder: '短一点，比如：安静地靠在一起' }); const t = v && String(v).trim(); if (!t || !last || last.role !== 'ai') return; last.uopts = (last.uopts || []).concat(t.slice(0, 80)).slice(-5); saveS(cur); renderDock(); }
+            else if (b.dataset.regen) regenOpts();
+        };
+        inp.addEventListener('input', () => { if (optOpen) { optOpen = false; renderDock(); } });
+        async function regenOpts() {
+            const s = cur; if (!s || busy || optBusy) return; const last = s.turns[s.turns.length - 1]; if (!last || last.role !== 'ai') return;
+            optBusy = true; renderDock();
+            try {
+                const raw = String(await chatCompletion(buildMessages(s, 'opts'), Math.max(0.3, Math.min(1.5, +cfg.temp || 1))) || ''), mo = /\[\[\s*选项\s*\]\]([\s\S]*)$/.exec(raw), o = parseOpts(mo ? mo[1] : raw);
+                if (!o.length) throw new Error('这次没生成出选项，再试一次');
+                if (s.turns[s.turns.length - 1] === last) { last.opts = o; saveS(s); }
+            } catch (e) { uiAlert('换选项失败：' + (e && e.message || e)); }
+            optBusy = false; if (cur === s) renderDock();
+        }
         $('drmCont').onclick = () => { if (!busy) gen('cont'); }; $('drmSend').onclick = send;
         // 键盘弹出 / 收起、不同机型可视高度不同：阅读区高度一变，原本贴在底部的就继续贴着底部
         const sc0 = $('drmScroll'); let stick = true;
@@ -828,13 +869,21 @@
         else if (mode === 'lastai') { const els = rd.querySelectorAll('.drm-t.ai'), el = els[els.length - 1]; if (el) el.classList.add('fresh'); if (el) sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 12; }
     }
     function renderDock() {
-        const p = $('drmPlay'), s = cur; if (!p || !s) return; const last = s.turns[s.turns.length - 1], mine = busy && busyS === s; let h = '';
+        const p = $('drmPlay'), s = cur; if (!p || !s) return; const last = s.turns[s.turns.length - 1], mine = busy && busyS === s; let h = '', ph = '';
         if (!mine) {
             if (!last && s.setup.opener !== 'me') h = '<button class="retry" data-open="1">让 TA 写开场</button>';
-            else if (last && last.role === 'ai' && s.setup.opts && last.opts && last.opts.length) h = last.opts.map((x, i) => '<button data-opt="' + i + '">' + esc(x) + '</button>').join('');
+            else if (last && last.role === 'ai' && s.setup.opts) {
+                const ai = cleanOpts(last.opts), us = last.uopts || [], tot = ai.length + us.length, sendMode = !!cfg.optSend;
+                h = '<button class="drm-optt' + (optOpen ? ' on' : '') + '" data-optt="1">选项' + (tot ? ' ' + tot : '') + IC.up + '</button>';
+                const row = (x, i, u, j) => '<div class="drm-opp-row' + (u ? ' u' : '') + '"><button class="t" data-opt="' + i + '">' + esc(x) + '</button><button class="s" data-alt="' + i + '" aria-label="' + (sendMode ? '填入输入框' : '直接发送') + '">' + (sendMode ? IC.pen : IC.send) + '</button>' + (u ? '<button class="s" data-udel="' + j + '" aria-label="删除这个选项">' + IC.x + '</button>' : '') + '</div>';
+                ph = '<small class="cap">' + (sendMode ? '点一下直接发送，右边的笔是先填进输入框' : '点一下会填进输入框，改完再发；右边的纸飞机是直接发送') + '</small>' +
+                    (tot ? ai.map((x, i) => row(x, i, 0)).join('') + us.map((x, j) => row(x, ai.length + j, 1, j)).join('') : '<p class="drm-opp-none">这一回合没有可用的选项，可以换一批，或者自己写一个。</p>') +
+                    '<div class="drm-opp-foot"><button data-uadd="1">' + IC.plus + '自己写一个</button><button data-regen="1"' + (optBusy ? ' disabled' : '') + '>' + IC.re + (optBusy ? '生成中…' : '换一批') + '</button></div>';
+            }
             else if (last && (last.role === 'user' || (last.role === 'brk' && last.ask))) h = '<button class="retry" data-retry="1">TA 还没回应，点这里重试</button>';
         }
         const o = $('drmOpts'); o.innerHTML = h; o.classList.toggle('drm-h', !h);
+        const pp = $('drmOptP'); if (pp) { pp.innerHTML = ph; pp.classList.toggle('drm-h', !ph || !optOpen); }
         $('drmSend').disabled = !!busy; $('drmCont').disabled = !!busy;
     }
     function renderStat() {
@@ -844,7 +893,7 @@
     }
     function send() {
         const s = cur, inp = $('drmInput'); if (!s || busy || !inp) return; const v = inp.value.trim(); if (!v) return;
-        s.turns.push({ id: uid('t'), role: 'user', text: v, ts: Date.now() }); inp.value = ''; inp.style.height = 'auto'; saveS(s); renderStat(); gen('send');
+        optOpen = false; s.turns.push({ id: uid('t'), role: 'user', text: v, ts: Date.now() }); inp.value = ''; inp.style.height = 'auto'; saveS(s); renderStat(); gen('send');
     }
 
     /* —— 对某一段的操作 —— */
@@ -1011,7 +1060,7 @@
                 '<div class="drm-gt">对白怎么突出</div>' + chipC('dqs', [['auto', '跟随版式'], ['tone', '只变深色'], ['line', '细下划线'], ['mark', '荧光笔'], ['bold', '加粗'], ['none', '不突出']]) +
                 '<div class="drm-gt">颜色（默认跟随版式）</div>' + colr('ink', '正文') + colr('dq', '对白') + colr('act', '内心 / 括号') + colr('paper', '框内纸色'),
             more: () => tg('autoSum', '自动整理前情提要', '演得很长时，把更早的内容压缩成提要，省字数也不忘事') + '<div class="drm-row"><div><b>保留最近原文</b><small>最近这么多段会原样发给 TA</small></div><div class="drm-step"><button data-k="-4">－</button><em>' + cfg.keep + ' 段</em><button data-k="4">＋</button></div></div>' +
-                tg('optSend', '点选项直接发送') + rg('temp', '创意度', 0.6, 1.4, 0.05, '') + rg('kbl', '键盘上方留白', 0, 100, 4, 'px') + '<p class="drm-desc">键盘弹出后，输入栏会自动贴着键盘上方的可见区域，不同机型高度不同也能适应。若键盘上方还有空白，就把它往左调；若输入栏被键盘上那条「∧ ∨ ✓」盖住，就往右调。</p>' + '<div class="drm-gt"></div>' + '<label class="drm-f"><span>快捷短语（一行一个）</span><textarea data-q="1" rows="4">' + esc(cfg.quick.join('\n')) + '</textarea></label><div class="xa-btns"><button class="dan" data-reset="1">还原所有美化</button></div>'
+                tg('optOpen', '新回复后自动展开选项', '关闭时只显示一个「选项」按钮，点开再看') + tg('optSend', '点选项直接发送', '关闭时：点选项会先填进输入框，可以改完再发') + rg('temp', '创意度', 0.6, 1.4, 0.05, '') + rg('kbl', '键盘上方留白', 0, 100, 4, 'px') + '<p class="drm-desc">键盘弹出后，输入栏会自动贴着键盘上方的可见区域，不同机型高度不同也能适应。若键盘上方还有空白，就把它往左调；若输入栏被键盘上那条「∧ ∨ ✓」盖住，就往右调。</p>' + '<div class="drm-gt"></div>' + '<label class="drm-f"><span>快捷短语（一行一个）</span><textarea data-q="1" rows="4">' + esc(cfg.quick.join('\n')) + '</textarea></label><div class="xa-btns"><button class="dan" data-reset="1">还原所有美化</button></div>'
         };
         function tg2(k, l, sub) { return dt(k, l, sub); }
         const html = '<div class="drm-pv" id="drmPvW"><div class="drm-bg"></div><div class="drm-fx" id="drmPvFx"></div><div class="drm-read" id="drmPvR"></div></div><div class="drm-lt" id="drmLt"></div><div id="drmLk"></div>';
@@ -1061,6 +1110,6 @@
     window.DRAMA = {
         open(charId) { if (charId && getChar(charId)) { form.charId = charId; saveForm(); } view = 'new'; try { openApp('drama'); } catch (e) { } },
         state: () => ({ cfg, form, lib, idx }),
-        _t: { parseReply, fmt, parseKV, parseOpts, buildMessages, guessScene, toText }
+        _t: { parseReply, fmt, parseKV, parseOpts, cleanOpts, buildMessages, guessScene, toText }
     };
 })();
