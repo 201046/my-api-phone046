@@ -40,26 +40,17 @@
     return origApply.call(this, (active && !ALREADY_DARK[mode]) ? 'dark' : mode);
   };
 
-  // 夜间时，壁纸和桌面卡片的「奶油 / 白黑粉」皮肤也要一起变暗，不然会出现浅色底 + 浅色字（看不清）
+  // 夜间时：只把壁纸换成纯黑底（图标 / 小组件的样式不换，颜色在 all.css 末尾的「夜间」那段里调暗）
   var origUI = window.applyUI;
   if (typeof origUI === 'function') window.applyUI = function () {
     var r = origUI.apply(this, arguments);
     if (active) {
       try {
         var ui = getUI(), root = document.documentElement;
-        if (ui && ui.wallpaper === 'wp0') {
-          var w = (typeof WALLPAPERS !== 'undefined') && WALLPAPERS.find(function (x) { return x.id === 'wp0'; });
-          if (w && w.css) root.style.setProperty('--wallpaper', w.css);
-          var dk = $('desktop'); if (dk) dk.classList.add('wp-default');
-        }
+        if (ui && ui.wallpaper === 'wp0') root.style.setProperty('--wallpaper', 'linear-gradient(180deg,#0d0d0f 0%,#050506 55%,#000 100%)');   // 和 iOS 深色一样的纯黑底
       } catch (e) { }
     }
     return r;
-  };
-  var origHS = window.homeStyleOf;
-  if (typeof origHS === 'function') window.homeStyleOf = function () {
-    var v = origHS.apply(this, arguments);
-    return (active && v === 'cream') ? 'glass' : v;
   };
   // 夜间时主题选择页仍然高亮「你自己选的」那个主题，不会看起来像被换掉了
   var origMark = window.markStyle;

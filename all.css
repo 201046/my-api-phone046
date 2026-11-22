@@ -6728,3 +6728,25 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 /* v168：桌面翻页——网格自己是滚动容器，touch-action 不会从 #desktop 传下来，横滑手势会被部分浏览器（小米浏览器等）抢走；这里让网格和里面的东西也明确「竖向给浏览器、横向给页面」 */
 #desktop:not(.editing) #desktopGrid, #desktop:not(.editing) #desktopGrid * { touch-action: pan-y; }
 #desktop #desktopGrid { overflow-x: hidden; }
+
+/* ===== 夜间模式：像 iOS 深色一样，只把颜色变暗，图标和小组件的样式不换 ===== */
+html.xsj-night #desktop{--ink:#f2f2f7;--ink2:#a0a0a8;--berry:#ff9bb3}
+html.xsj-night #desktop.ic-cream .icon-bg:not(.custom-img){background:linear-gradient(150deg,#303034,#1d1d20)!important;border:1px solid rgba(255,255,255,.09)!important;box-shadow:0 6px 16px -8px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08)!important}
+html.xsj-night #desktop.ic-cream .icon-bg svg{stroke:#f2f2f7!important}
+html.xsj-night #desktop.ic-cream .dock{background:rgba(40,40,44,.62)!important;border-color:rgba(255,255,255,.1)!important;box-shadow:0 12px 30px -12px rgba(0,0,0,.7)!important}
+html.xsj-night #desktop.w-cream .hw,html.xsj-night #desktop.w-cream .hw-us,html.xsj-night #desktop.w-cream .hw-weather,html.xsj-night #desktop.w-cream .hw-music,html.xsj-night #desktop.w-cream .hw-clock,html.xsj-night #desktop.w-cream .hw-cal{background:rgba(44,44,48,.74)!important;border-color:rgba(255,255,255,.1)!important;color:#f2f2f7!important;box-shadow:0 10px 26px -14px rgba(0,0,0,.7)!important}
+html.xsj-night #desktop.w-cream .hw-two div{background:rgba(255,255,255,.08)!important}
+html.xsj-night #desktop.w-cream .us-av{border-color:#2c2c30!important;box-shadow:none!important}
+/* 「底色：白」的艺术小组件，夜间直接用「黑」的那套颜色 */
+html.xsj-night .art-c.t-light {--k-bg: rgba(24, 24, 28, .66); --k-bg2: rgba(26, 26, 30, .94); --k-ink: #fff; --k-sub: rgba(255, 255, 255, .62); --k-line: rgba(255, 255, 255, .24); --k-pill: rgba(255, 255, 255, .13); --k-edge: rgba(255, 255, 255, .16); --k-notch: rgba(255, 255, 255, .1);}
+html.xsj-night .t-light .ap-card::before {border-color: rgba(255, 255, 255, .26);}
+html.xsj-night .aw.t-light {background: linear-gradient(180deg, #202025, #151518); border-color: rgba(255, 255, 255, .08);}
+html.xsj-night .aw.t-light .aw-lines path {stroke: #fff; stroke-opacity: .42;}
+html.xsj-night .aw.t-light .aw-lines circle {fill: #fff; fill-opacity: .5;}
+html.xsj-night .aw.t-light.fr-auto .aw-fr {background: #0b0b0d; color: #fff; box-shadow: 0 1.6cqw 3.2cqw -1.4cqw rgba(0, 0, 0, .8), 0 0 0 .3cqw rgba(255, 255, 255, .12);}
+html.xsj-night .aw.t-light.fr-auto .aw-ph {background-color: #1a1a1e;}
+html.xsj-night .aw.t-light.fr-auto .aw-ph.e {background: linear-gradient(150deg, #232328, #151518);}
+html.xsj-night .aw.t-light.fr-auto .aw-sp {fill: rgba(255, 255, 255, .34);}
+html.xsj-night .aw.t-light.fr-auto .aw-cap {color: rgba(255, 255, 255, .86);}
+html.xsj-night .aw.t-light .aw-str {background: rgba(255, 255, 255, .38);}
+html.xsj-night .aw.bg-none.t-light {background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; -webkit-backdrop-filter: none; backdrop-filter: none;}
