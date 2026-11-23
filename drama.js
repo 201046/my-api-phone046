@@ -875,10 +875,10 @@
             else if (last && last.role === 'ai' && s.setup.opts) {
                 const ai = cleanOpts(last.opts), us = last.uopts || [], tot = ai.length + us.length, sendMode = !!cfg.optSend;
                 h = '<button class="drm-optt' + (optOpen ? ' on' : '') + '" data-optt="1">选项' + (tot ? ' ' + tot : '') + IC.up + '</button>';
-                const row = (x, i, u, j) => '<div class="drm-opp-row' + (u ? ' u' : '') + '"><button class="t" data-opt="' + i + '">' + esc(x) + '</button><button class="s" data-alt="' + i + '" aria-label="' + (sendMode ? '填入输入框' : '直接发送') + '">' + (sendMode ? IC.pen : IC.send) + '</button>' + (u ? '<button class="s" data-udel="' + j + '" aria-label="删除这个选项">' + IC.x + '</button>' : '') + '</div>';
-                ph = '<small class="cap">' + (sendMode ? '点一下直接发送，右边的笔是先填进输入框' : '点一下会填进输入框，改完再发；右边的纸飞机是直接发送') + '</small>' +
+                const row = (x, i, u, j) => '<div class="drm-opp-row' + (u ? ' u' : '') + '"><button class="t" data-opt="' + i + '"><i class="n">' + (i + 1) + '</i><span class="x">' + esc(x) + '</span>' + (u ? '<em class="mine">我写的</em>' : '') + '</button><button class="s" data-alt="' + i + '" aria-label="' + (sendMode ? '填入输入框' : '直接发送') + '">' + (sendMode ? IC.pen : IC.send) + '</button>' + (u ? '<button class="s del" data-udel="' + j + '" aria-label="删除这个选项">' + IC.x + '</button>' : '') + '</div>';
+                ph = '<div class="drm-opp-hd"><b>选项</b><span>' + (sendMode ? '点文字直接发送，点笔先填入输入框' : '点文字填入输入框，可改；点右边箭头直接发送') + '</span></div><div class="drm-opp-list">' +
                     (tot ? ai.map((x, i) => row(x, i, 0)).join('') + us.map((x, j) => row(x, ai.length + j, 1, j)).join('') : '<p class="drm-opp-none">这一回合没有可用的选项，可以换一批，或者自己写一个。</p>') +
-                    '<div class="drm-opp-foot"><button data-uadd="1">' + IC.plus + '自己写一个</button><button data-regen="1"' + (optBusy ? ' disabled' : '') + '>' + IC.re + (optBusy ? '生成中…' : '换一批') + '</button></div>';
+                    '</div><div class="drm-opp-foot"><button data-uadd="1">' + IC.plus + '自己写一个</button><button data-regen="1"' + (optBusy ? ' disabled' : '') + '>' + IC.re + (optBusy ? '生成中…' : '换一批') + '</button></div>';
             }
             else if (last && (last.role === 'user' || (last.role === 'brk' && last.ask))) h = '<button class="retry" data-retry="1">TA 还没回应，点这里重试</button>';
         }

@@ -1323,8 +1323,8 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (char) systemContent += contextTail(char, scene) + (off ? '' : stickerHint() + (window.chatxHint ? window.chatxHint(char) : ''));
     if (char && !useHistory) systemContent += recentChatDigest(char, 8);   // 没带聊天记录的调用（朋友圈评论等）：也带上刚刚聊的最后几句
     if (off) systemContent += (window.XOffLen ? XOffLen.apply(OFFLINE_RULES, char) : OFFLINE_RULES);   // v162：线下回复字数可自定义
-    else if (opts.chat && getBool('chatSplit', true)) systemContent += SPLIT_HINT;
-    if (!off) systemContent += ONLINE_RULES + personaTail(char);
+    else if (opts.chat && getBool('chatSplit', true)) { const sh = window.XOnRep ? XOnRep.splitHint(char) : null; systemContent += sh == null ? SPLIT_HINT : sh; }
+    if (!off) systemContent += ONLINE_RULES + personaTail(char) + ((opts.chat && window.XOnRep) ? XOnRep.rule(char) : '');
     if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】只发微信式的短消息，不要写场景、动作、神态描写，不要沿用之前线下叙述的文风。';
     if (char) { systemContent += (trustOn() ? (bracketOn() ? TRUST_RULES : TRUST_RULES_NB) : '') + timeTail(); try { if (window.langRule) systemContent += window.langRule(); } catch (e) { } }
     if (!off && opts.chat && window.XMoney) systemContent += XMoney.rule(id);   // TA 可以主动发转账 / 红包（v4.0）
@@ -1419,9 +1419,9 @@ function splitSegments(text, split) {
 function setSendBusy(b) { const btn = document.getElementById('sendBtn'); if (btn) btn.textContent = b ? '停止' : '发送'; }
 
 // ---- 回复节奏：TA 一次回好几条时，每条之间停多久（fast=一次全出来；其余按字数估算打字时间） ----
-function replyPace() { const v = String(store.getItem('replyPace') || 'natural'); return v === 'fast' || v === 'slow' || v === 'slower' ? v : 'natural'; }
-function replyPaceMs(seg) {
-    const P = { natural: [700, 55, 3200], slow: [1400, 100, 6000], slower: [2400, 150, 9000] }[replyPace()]; if (!P) return 0;
+function replyPace(cid) { let ov = null; try { ov = window.XOnRep && cid ? XOnRep.pace(getChar(cid)) : null; } catch (e) { } const v = String(ov || store.getItem('replyPace') || 'natural'); return v === 'fast' || v === 'slow' || v === 'slower' ? v : 'natural'; }
+function replyPaceMs(seg, cid) {
+    const P = { natural: [700, 55, 3200], slow: [1400, 100, 6000], slower: [2400, 150, 9000] }[replyPace(cid)]; if (!P) return 0;
     return Math.round(Math.min(P[2], (P[0] + String(seg || '').length * P[1]) * (0.85 + Math.random() * 0.3)));
 }
 // v86：模型用繁体写系统标签（[語音:] [圖片:] [心聲:] [轉賬] …）时，各个解析器只认简体，标签就原样变成文字气泡。统一在入口转成简体标签名（只改方括号开头的标签名，正文不动）
@@ -1439,10 +1439,10 @@ function emptyReplyMsg(raw) {
 // 让角色回复：流式 + 分段 + 写入历史
 async function chatReply(charId, prompt, opts) {
     opts = opts || {};
-    const split = getBool('chatSplit', true) && !isOffline(getChar(charId)), stream = getBool('chatStream', true), paced = replyPace() !== 'fast';
+    const split = getBool('chatSplit', true) && !isOffline(getChar(charId)), stream = getBool('chatStream', true), paced = replyPace(charId) !== 'fast';
     const here = () => charId === currentChatCharId && !currentGroupId;
     // 线上聊天：去掉括号/星号动作描写；[语音:...] 单独成行
-    const segsOf = (t0) => { const r = segsOf0(t0); return (window.XThought && XThought.dropLeak) ? XThought.dropLeak(r, t0, charId) : r; };
+    const segsOf = (t0, partial) => { let r = segsOf0(t0); r = (window.XThought && XThought.dropLeak) ? XThought.dropLeak(r, t0, charId) : r; return (split && window.XOnRep && !isOffline(getChar(charId))) ? XOnRep.fit(r, getChar(charId), partial) : r; };
     const segsOf0 = (t) => {
         t = normTags(t);
         if (window.AvSwap) t = AvSwap.strip(t); // [换头像:N] 标记不当正文显示（v51）
@@ -1533,7 +1533,7 @@ async function chatReply(charId, prompt, opts) {
                 if (shown > 0) {
                     if (!bubbles[i] || !bubbles[i].isConnected) bubbles[i] = typingBubble();
                     const cb = document.getElementById('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
-                    await sleep(replyPaceMs(segs[i]));
+                    await sleep(replyPaceMs(segs[i], charId));
                     if (controller.signal.aborted || !here()) { needRender = true; break; }
                     if (drawn(idxs[i])) { dropTyping(i); continue; }
                 }
@@ -1552,7 +1552,7 @@ async function chatReply(charId, prompt, opts) {
                 if (paced) return; // 要有节奏地显示：先攒着，等回复完整了再一条一条出来
                 if (window.XV37 && XV37.leakStart && XV37.leakStart(full)) return; // 开头像「思考过程」就先别画，等整段到齐再过滤（v4.2.5）
                 if (!here() || (bubbles[0] && !bubbles[0].isConnected)) return;
-                const segs = segsOf(full);
+                const segs = segsOf(full, true);
                 if (!segs.length) return;
                 segs.forEach((t, i) => { const el = ensureBubble(i, t); setText(el, t); });
                 const cb = document.getElementById('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
@@ -1571,7 +1571,7 @@ async function chatReply(charId, prompt, opts) {
             for (let k = 0; !segs.length && k < 2 && !controller.signal.aborted; k++) { reply = await askAI(prompt, true, charId, aiOpts); segs = segsOf(reply); }
             if (!segs.length) throw new Error(emptyReplyMsg(reply));
             for (let i = 0; i < segs.length; i++) {
-                if (i > 0) await sleep(paced ? replyPaceMs(segs[i]) : 450 + Math.min(1200, segs[i].length * 30));
+                if (i > 0) await sleep(paced ? replyPaceMs(segs[i], charId) : 450 + Math.min(1200, segs[i].length * 30));
                 if (isRecall(segs[i])) { if (ChatX.recallLastAi(charId)) needRender = true; continue; }
                 pushHistory(charId, histMsg(segs[i]));
                 const idx = getHistory(charId).length - 1;
@@ -1581,7 +1581,7 @@ async function chatReply(charId, prompt, opts) {
             ok = true; reply = normTags(reply); if (window.XThought) XThought.attach(charId, reply); try { window.AvSwap && AvSwap.apply(charId, reply); } catch (e) { } try { window.CutX && CutX.apply(charId, reply); } catch (e) { }
         }
     } catch (error) {
-        const partial = segsOf(full);
+        const partial = segsOf(full, true);
         if (stream && partial.length && !ok) { finish(partial); ok = true; }
         else if (!(error && error.name === 'AbortError')) {
             bubbles.forEach(el => el.remove());
@@ -3191,6 +3191,7 @@ async function proactiveTick() {
     if (!charId) return;
     const pc = getChar(charId); if (!pc || pc.blocked || pc.cut || isOffline(pc)) return;
     if (PEND[charId]) return;                                                   // 你发了话、TA 还没回
+    if (window.XOnRep && !XOnRep.proOk(pc)) return;                             // 这个角色单独设了「少找我 / 不找我」（v182）
     const ui = document.getElementById('userInput'); if (ui && ui.value.trim()) return;   // 你正在打字
     const h = getHistory(charId), last = h[h.length - 1];
     if (last && last.role === 'user') return;                                   // 最后一条是你说的：TA 该回你，而不是另起话头
@@ -5777,11 +5778,21 @@ function readStickerFile(file, cb) {
 }
 let stickerManage = false;
 function openStickerPanel() { closeAttachPanel(); stickerManage = false; renderStickerPanel(); $('stickerModal').classList.remove('hidden'); }
+function taStickers() { try { return (!currentGroupId && currentChatCharId && window.charStkFor) ? charStkFor(currentChatCharId) : []; } catch (e) { return []; } }   // v182：TA 的专属表情包，你也能直接发
 function renderStickerPanel() {
-    const all = getStickers();
-    $('stickerGrid').innerHTML = all.map(st => '<div class="stk" data-sid="' + escapeHtml(st.id) + '">' + (st.face ? '<span class="stk-face">' + escapeHtml(st.face) + '</span>' : '<img src="' + st.data + '" referrerpolicy="no-referrer">') + '<i>' + escapeHtml(st.name) + '</i>' + (stickerManage && !st.builtin ? '<b class="stk-x">×</b>' : '') + '</div>').join('');
+    const all = getStickers(), ta = taStickers(), cell = (st, attr, x) => '<div class="stk" ' + attr + '>' + (st.face ? '<span class="stk-face">' + escapeHtml(st.face) + '</span>' : '<img src="' + st.data + '" referrerpolicy="no-referrer">') + '<i>' + escapeHtml(st.name) + '</i>' + (x ? '<b class="stk-x">' + x + '</b>' : '') + '</div>';
+    let h = all.map(st => cell(st, 'data-sid="' + escapeHtml(st.id) + '"', stickerManage && !st.builtin ? '×' : '')).join('');
+    if (ta.length) h += '<p class="hint-line" style="grid-column:1/-1;margin:8px 2px 0">TA 的专属表情包' + (stickerManage ? '（点一下可以加入共用库，所有角色都能用）' : '（你也可以直接发）') + '</p>' + ta.map((st, i) => cell(st, 'data-tai="' + i + '"', stickerManage ? '共享' : '')).join('');
+    $('stickerGrid').innerHTML = h;
+    const sb = $('stkShareBtn'); if (sb) { const have = new Set(all.map(x => x.name)), n = ta.filter(x => !have.has(x.name)).length; sb.style.display = ta.length ? '' : 'none'; sb.textContent = n ? '一键共享：把 TA 的 ' + n + ' 个专属表情包放进共用库' : 'TA 的专属表情包已经全部共享了'; sb.disabled = !n; }
     $('stkManageBtn').textContent = stickerManage ? '完成' : '管理';
 }
+on('stkShareBtn', 'click', () => {
+    const ta = taStickers(); if (!ta.length) return; let u = []; try { u = JSON.parse(store.getItem('stickers') || '[]'); } catch (_) { }
+    const have = new Set(u.map(x => x.name).concat(BUILTIN_STICKERS.map(x => x.name))); let n = 0;
+    ta.forEach(st => { if (have.has(st.name)) return; have.add(st.name); u.push({ id: 'u_' + Date.now() + Math.random().toString(36).slice(2, 6), name: st.name, data: st.data }); n++; });
+    if (!n) return; saveUserStickers(u); renderStickerPanel(); uiAlert('已共享 ' + n + ' 个，所有角色都能用了', 1800);
+});
 on('stkManageBtn', 'click', () => { stickerManage = !stickerManage; renderStickerPanel(); });
 on('stkCloseBtn', 'click', () => $('stickerModal').classList.add('hidden'));
 on('stkAddBtn', 'click', () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;'; document.body.appendChild(inp); inp.onchange = async () => {
@@ -5868,7 +5879,16 @@ function openStickerUrlDialog() {
 };
 on('stkUrlBtn', 'click', openStickerUrlDialog);
 on('stickerGrid', 'click', async (e) => {
-    const el = e.target.closest('.stk'); if (!el) return; const st = getStickers().find(x => x.id === el.dataset.sid); if (!st) return;
+    const el = e.target.closest('.stk'); if (!el) return;
+    if (el.dataset.tai !== undefined) {   // v182：TA 的专属表情包
+        const ts = taStickers()[+el.dataset.tai]; if (!ts) return;
+        if (stickerManage) {
+            let u = []; try { u = JSON.parse(store.getItem('stickers') || '[]'); } catch (_) { }
+            if (u.some(x => x.name === ts.name)) { uiAlert('共用库里已经有「' + ts.name + '」了'); return; }
+            u.push({ id: 'u_' + Date.now() + Math.random().toString(36).slice(2, 5), name: ts.name, data: ts.data }); saveUserStickers(u); renderStickerPanel(); uiAlert('已加入共用库：' + ts.name, 1600); return;
+        }
+        $('stickerModal').classList.add('hidden'); sendSticker(ts); return;
+    } const st = getStickers().find(x => x.id === el.dataset.sid); if (!st) return;
     if (stickerManage) { if (st.builtin) { uiAlert('内置表情包不能删除'); return; } if (!(await uiConfirm('删除表情包「' + st.name + '」吗？'))) return; saveUserStickers(JSON.parse(store.getItem('stickers') || '[]').filter(x => x.id !== st.id)); renderStickerPanel(); return; }
     $('stickerModal').classList.add('hidden'); sendSticker(st);
 });
