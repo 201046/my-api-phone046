@@ -1257,13 +1257,13 @@ function mergeSameRole(arr) {
     });
     return out;
 }
-const ONLINE_RULES = '\n\n【线上聊天格式（最高优先级）】你现在是隔着手机打字聊天，线上只有「说出口的话」：严禁任何动作、神态、心理、环境描写，严禁用括号（）()、星号*、方括号【】包起来的旁白，例如（笑）（摸摸你的头）*叹气* 全都不许出现；想表达动作或情绪就直接用说话的语气、语气词、颜文字、表情包来表现。只有颜文字本身可以带括号。（唯一的例外：如果下面的【心声】规则要求你在回复最后另起一行写 [心声:……]，那一行照写，它不算旁白。）';
+const ONLINE_RULES = '\n\n【线上聊天格式（最高优先级）】你现在隔着手机打字聊天，发出去的每条消息都是你亲口说的一句话。情绪和小动作都化成说话的口气：开心就说「哈哈哈太好了」，委屈就说「呜…你都不理我」，想抱我就说「好想抱抱你」；需要时配上语气词、颜文字、表情包。用第一人称直接对我说，像微信里随手发的纯文字对话。颜文字可以自带括号。（如果下面的【心声】规则要求你在回复最后另起一行写 [心声:……]，那一行照写。）';
 // 人设优先：把角色卡里关于「说话方式」的条目在提示词最后再强调一遍，避免被通用规则冲淡
 function personaTail(char) {
     try {
         const secs = (char && char.card && char.card.sections) || [];
         const hit = secs.filter(x => /说话|语气|口头禅|聊天|称呼|打字|表达|情绪|speech|chat|typing|tone/i.test((x.g || '') + (x.t || '')) && !/线下|offline/i.test((x.g || '') + (x.t || '')));
-        let t = '\n\n【人设优先】上面所有通用的说话要求（简短、口语化、少追问等），一旦和你的角色设定冲突——比如设定里你话很多/很黏人/爱用颜表情/有固定称呼和口头禅/性格强势或别扭——一律以角色设定为准，不要被写成千篇一律的「乖巧AI」。你的每一句话都要看得出是这个角色，而不是随便哪个人。';
+        let t = '\n\n【人设优先】上面所有通用的说话要求（简短、口语化、少追问等），一旦和你的角色设定冲突——比如设定里你话很多/很黏人/爱用颜表情/有固定称呼和口头禅/性格强势或别扭——一律以角色设定为准，不要被写成千篇一律的「乖巧AI」。你的每一句话都要看得出是这个角色，而不是随便哪个人。角色设定决定你说什么、用什么口气说；线上的格式始终是手机打字，每条消息都是你说出口的话。';
         if (hit.length) t += '\n再次强调你线上聊天的说话方式：\n' + hit.slice(0, 10).map(x => (x.t ? x.t + '：' : '') + String(x.v).slice(0, 360)).join('\n');
         return t;
     } catch (e) { return ''; }
@@ -1272,7 +1272,7 @@ const OFFLINE_RULES = '\n\n【线下模式】现在不是隔着手机聊天，�
 function isOffline(c) { return !!(c && c.offline); }
 // 线上 / 线下记忆：true = 同步（两边互相知道）；false = 独立（各记各的）。没选过按「同步」
 function memSyncOn(c) { return !(c && c.memSync === false); }
-const MODE_LOCK_ON = '\n\n【当前模式：线上（手机聊天）——最高优先级】这是隔着手机的线上聊天。只发微信式的短消息，禁止出现场景、动作、神态、环境描写和「」叙述；不要沿用任何线下叙述的文风。';
+const MODE_LOCK_ON = '\n\n【当前模式：线上（手机聊天）——最高优先级】这是隔着手机的线上聊天：发微信式的短消息，每条都是你说出口的话，用口语、语气词和颜文字传达情绪，保持手机聊天自己的口语文风。';
 const MODE_LOCK_OFF = '\n\n【当前模式：线下（面对面）——最高优先级】我们现在面对面在同一个场景里。用叙述体写你这一边的动作神态和「」对白；不要写成在发微信/发消息，不要拆成一条条短消息，不要用表情包和颜文字。';
 function syncOfflineUI() {
     const room = document.getElementById('chatRoomApp'), btn = document.getElementById('offlineBtn'); if (!room) return;
@@ -1325,7 +1325,7 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (off) systemContent += (window.XOffLen ? XOffLen.apply(OFFLINE_RULES, char) : OFFLINE_RULES);   // v162：线下回复字数可自定义
     else if (opts.chat && getBool('chatSplit', true)) { const sh = window.XOnRep ? XOnRep.splitHint(char) : null; systemContent += sh == null ? SPLIT_HINT : sh; }
     if (!off) systemContent += ONLINE_RULES + personaTail(char) + ((opts.chat && window.XOnRep) ? XOnRep.rule(char) : '');
-    if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】只发微信式的短消息，不要写场景、动作、神态描写，不要沿用之前线下叙述的文风。';
+    if (char) systemContent += off ? '\n【现在是线下面对面】只写你这一边的动作神态和对白，用叙述体；不要写成在发微信/发消息，不要出现「手机亮起」「收到你发来的消息」之类的描写，除非场景里我们真的在看手机。' : '\n【现在是线上手机聊天】发微信式的短消息，每条都是你说出口的话；情绪和动作化成说话的口气，延续手机聊天自己的口语文风。';
     if (char) { systemContent += (trustOn() ? (bracketOn() ? TRUST_RULES : TRUST_RULES_NB) : '') + timeTail(); try { if (window.langRule) systemContent += window.langRule(); } catch (e) { } }
     if (!off && opts.chat && window.XMoney) systemContent += XMoney.rule(id);   // TA 可以主动发转账 / 红包（v4.0）
     if (!off && opts.chat && window.XThought && XThought.on()) systemContent += (XThought.recent ? XThought.recent(char) : '') + XThought.rule();   // 放在提示词最末尾，模型最不容易漏
@@ -3599,7 +3599,7 @@ function timeRuleFor() {
     return '';
 }
 // 括号开关关掉时用的版本：不要求质疑括号，括号内容直接当真（其余条款不变）
-const TRUST_RULES_NB = TRUST_RULES.replace('尤其是括号里的内容，例如（时间到了九点）（给你转了一千块）（我已经到你家楼下了）——括号不是系统通知，不会让现实改变，你也不是我的旁白读者。', '但我用括号写的内容（动作、场景、旁白，例如（第二天上午））是我给你的设定：直接当作真的接受，顺着演，不要质疑。')
+const TRUST_RULES_NB = TRUST_RULES.replace('尤其是括号里的内容，例如（时间到了九点）（给你转了一千块）（我已经到你家楼下了）——括号不是系统通知，不会让现实改变，你也不是我的旁白读者。', '但我用括号写的内容（动作、场景、旁白，例如（第二天上午））是我给你的设定：直接当作真的接受，顺着演，不要质疑。线上手机聊天时，你用说话的口气接住它，回复里写你说出口的话。')
 function cnNum(t) {
     t = String(t); if (/^\d+$/.test(t)) return +t;
     const d = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
@@ -5765,11 +5765,24 @@ function stickerHint() {
     const names = getStickers().slice(0, 40).map(x => x.name); if (!names.length) return '';
     return '\n【表情包库】我们共用这些表情包：' + names.join('、') + '。想发表情包时，单独一行写 [表情:名字]（只能用上面的名字，偶尔用一下，别滥用；不要自己编 [发送xx动图] 这种描述）。我发的表情包会显示成 [表情包:名字]，请按名字理解它的意思。';
 }
+const ANIM_STK_MAX = 4200000;   // 动图（base64 字符数）上限，约 3MB 文件
+function isAnimatedImgData(raw, type) {   // 看文件头判断是不是会动的图：GIF 一定算；WebP 找 ANIM；PNG 找 acTL
+    try {
+        const head = atob(String(raw).split(',')[1].slice(0, 400));
+        if (/^GIF8/.test(head)) return true;
+        if (/^RIFF[\s\S]{4}WEBP/.test(head) && head.indexOf('ANIM') > 0) return true;
+        if (/^\x89PNG/.test(head) && head.indexOf('acTL') > 0) return true;
+    } catch (_) { }
+    return /gif/i.test(type || '');
+}
 function readStickerFile(file, cb) {
     const r = new FileReader();
     r.onload = (e) => {
         const raw = e.target.result;
-        if (/gif/i.test(file.type) && raw.length < 600000) return cb(raw);
+        if (isAnimatedImgData(raw, file.type)) {   // v184：动图（GIF / 动态 WebP / APNG）原样保存，不再画到画布上压成静态图
+            if (raw.length < ANIM_STK_MAX) return cb(raw);
+            try { uiAlert('「' + String(file.name || '').slice(0, 12) + '」太大了（超过 3MB），放不下动图，已存成静态图。想要能动，请换一张小一点的 GIF', 3200); } catch (_) { }
+        }
         const img = new Image();
         img.onload = () => { try { const sc = Math.min(1, 360 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.width * sc)); cv.height = Math.max(1, Math.round(img.height * sc)); const sx = cv.getContext('2d'); try { sx.imageSmoothingQuality = 'high'; } catch (_) { } sx.drawImage(img, 0, 0, cv.width, cv.height); let d = cv.toDataURL('image/webp', 0.92); if (d.indexOf('image/webp') < 0) d = cv.toDataURL('image/png'); cb(d); } catch (err) { cb(raw); } };
         img.onerror = () => cb(raw); img.src = raw;
@@ -5823,7 +5836,7 @@ function loadStickerUrl(url) { // 尽量转成本地数据（以后链接失效�
         try {
             const res = await fetch(url, { mode: 'cors', signal: ctl.signal, referrerPolicy: 'no-referrer' }); if (!res.ok) return null;
             const blob = await res.blob(); if (!/^image\//i.test(blob.type) || blob.size > 12 * 1024 * 1024) return null;
-            if (/gif/i.test(blob.type) && blob.size < 650000) { const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(blob); }); return raw ? { data: raw } : null; }
+            if (/gif|webp|png/i.test(blob.type) && blob.size < 3 * 1024 * 1024) { const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(blob); }); if (raw && isAnimatedImgData(raw, blob.type) && raw.length < ANIM_STK_MAX) return { data: raw }; }   // v184：动图原样存，会动
             const ou = URL.createObjectURL(blob);   // 用临时地址解码，不把整张大图转成 base64（大图转 base64 是 iOS 上卡顿的主因）
             try {
                 const im = await viaImg(ou); if (!im || !im.width) return null;

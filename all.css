@@ -6759,227 +6759,39 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .cf-star { width: 13px; height: 13px; vertical-align: -1px; margin-right: 4px; fill: var(--theme-color); stroke: var(--theme-color); stroke-width: 1.2; stroke-linejoin: round; }
 .cf-acts { grid-template-columns: 1fr 1fr; }
 
+/* ==== fanfare.css ==== */
+/* fanfare.css —— Fanfare app */
+.ff-icon{background:linear-gradient(145deg,#8fd3c9,#5a6fd6)}
+#desktop.ic-sweet .ff-icon{--c1:#cdeee8;--c2:#8b9be6}
+#fanfareApp{--ff-ink:#27224a;--ff-sub:#7b7799;--ff-bg:#f1f0fa;--ff-ac:#5a6fd6;--ff-hot:#ff7a90;background:var(--ff-bg);color:var(--ff-ink)}
+.ff-tabs{display:flex;gap:6px;padding:8px 12px 0}
+.ff-tabs button{flex:1;border:0;background:transparent;padding:8px 0;font-size:14px;color:var(--ff-sub);border-bottom:2px solid transparent}
+.ff-tabs button.on{color:var(--ff-ink);font-weight:600;border-color:var(--ff-ac)}
+.ff-body{padding:12px 14px 40px}
+.ff-card{background:#fff;border-radius:16px;padding:12px;margin-bottom:12px}
+.ff-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ff-chips button,.ff-row button{border:1px solid #d9d6ee;background:#fff;border-radius:14px;padding:4px 12px;font-size:13px;color:var(--ff-ink)}
+.ff-chips button.on,.ff-row button.on{background:var(--ff-ac);border-color:var(--ff-ac);color:#fff}
+.ff-st{font-size:12px;color:var(--ff-sub);margin:2px 0 10px}
+.ff-main{width:100%;border:0;border-radius:14px;padding:11px;background:var(--ff-ac);color:#fff;font-size:15px;margin-bottom:12px}
+.ff-card .ff-main{margin-bottom:0}
+.ff-main:disabled{opacity:.55}
+.ff-sub{width:100%;border:0;background:transparent;color:var(--ff-sub);font-size:13px;padding:8px}
+.ff-d{color:var(--ff-sub);font-size:13px;text-align:center;padding:24px 8px}
+.ff-post{margin-bottom:16px}
+.ff-bub{background:#fff;border-radius:4px 18px 18px 18px;padding:11px 14px;font-size:15px;line-height:1.6;white-space:pre-wrap;box-shadow:0 1px 0 #e3e0f3}
+.ff-meta{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--ff-sub);margin:4px 6px 6px}
+.ff-meta button{border:0;background:transparent;color:var(--ff-ac);font-size:12px;padding:0}
+.ff-c{margin:3px 0 0 14px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.65);font-size:13px;line-height:1.5}
+.ff-c b{margin-right:6px;font-weight:600}
+.ff-c i{font-style:normal;font-size:10px;background:var(--ff-hot);color:#fff;border-radius:8px;padding:1px 6px;margin-right:6px}
+.ff-c.star{background:#fff;border:1px solid var(--ff-hot)}
+.ff-c.star b{color:var(--ff-hot)}
+.ff-c.me b{color:var(--ff-ac)}
+.ff-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #eeecf8;font-size:14px}
+.ff-row:last-child{border:0}
+.ff-row>div{flex:1;min-width:0}
+.ff-row small{display:block;color:var(--ff-sub);font-size:12px;margin-top:2px}
+.ff-row em{font-style:normal;font-size:11px;color:var(--ff-ac);border:1px solid #cfd5f5;border-radius:8px;padding:0 6px;margin-left:4px}
+.ff-row input{width:96px;border:1px solid #d9d6ee;border-radius:10px;padding:5px 8px;font-size:14px;text-align:right;color:var(--ff-ink);background:#fff}
 
-/* v168：桌面翻页——网格自己是滚动容器，touch-action 不会从 #desktop 传下来，横滑手势会被部分浏览器（小米浏览器等）抢走；这里让网格和里面的东西也明确「竖向给浏览器、横向给页面」 */
-#desktop:not(.editing) #desktopGrid, #desktop:not(.editing) #desktopGrid * { touch-action: pan-y; }
-#desktop #desktopGrid { overflow-x: hidden; }
-
-/* ===== 夜间模式：像 iOS 深色一样，只把颜色变暗，图标和小组件的样式不换 ===== */
-html.xsj-night #desktop{--ink:#f2f2f7;--ink2:#a0a0a8;--berry:#ff9bb3}
-html.xsj-night #desktop.ic-cream .icon-bg:not(.custom-img){background:linear-gradient(150deg,#303034,#1d1d20)!important;border:1px solid rgba(255,255,255,.09)!important;box-shadow:0 6px 16px -8px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08)!important}
-html.xsj-night #desktop.ic-cream .icon-bg svg{stroke:#f2f2f7!important}
-html.xsj-night #desktop.ic-cream .dock{background:rgba(40,40,44,.62)!important;border-color:rgba(255,255,255,.1)!important;box-shadow:0 12px 30px -12px rgba(0,0,0,.7)!important}
-html.xsj-night #desktop.w-cream .hw:not(.art),html.xsj-night #desktop.w-cream .hw-us,html.xsj-night #desktop.w-cream .hw-weather,html.xsj-night #desktop.w-cream .hw-music,html.xsj-night #desktop.w-cream .hw-clock,html.xsj-night #desktop.w-cream .hw-cal{background:rgba(44,44,48,.74)!important;border-color:rgba(255,255,255,.1)!important;color:#f2f2f7!important;box-shadow:0 10px 26px -14px rgba(0,0,0,.7)!important}
-html.xsj-night #desktop.w-cream .hw-two div{background:rgba(255,255,255,.08)!important}
-html.xsj-night #desktop.w-cream .us-av{border-color:#2c2c30!important;box-shadow:none!important}
-/* 「底色：白」的艺术小组件，夜间直接用「黑」的那套颜色 */
-html.xsj-night .art-c.t-light {--k-bg: rgba(24, 24, 28, .66); --k-bg2: rgba(26, 26, 30, .94); --k-ink: #fff; --k-sub: rgba(255, 255, 255, .62); --k-line: rgba(255, 255, 255, .24); --k-pill: rgba(255, 255, 255, .13); --k-edge: rgba(255, 255, 255, .16); --k-notch: rgba(255, 255, 255, .1);}
-html.xsj-night .t-light .ap-card::before {border-color: rgba(255, 255, 255, .26);}
-html.xsj-night .aw.t-light {background: linear-gradient(180deg, #202025, #151518); border-color: rgba(255, 255, 255, .08);}
-html.xsj-night .aw.t-light .aw-lines path {stroke: #fff; stroke-opacity: .42;}
-html.xsj-night .aw.t-light .aw-lines circle {fill: #fff; fill-opacity: .5;}
-html.xsj-night .aw.t-light.fr-auto .aw-fr {background: #0b0b0d; color: #fff; box-shadow: 0 1.6cqw 3.2cqw -1.4cqw rgba(0, 0, 0, .8), 0 0 0 .3cqw rgba(255, 255, 255, .12);}
-html.xsj-night .aw.t-light.fr-auto .aw-ph {background-color: #1a1a1e;}
-html.xsj-night .aw.t-light.fr-auto .aw-ph.e {background: linear-gradient(150deg, #232328, #151518);}
-html.xsj-night .aw.t-light.fr-auto .aw-sp {fill: rgba(255, 255, 255, .34);}
-html.xsj-night .aw.t-light.fr-auto .aw-cap {color: rgba(255, 255, 255, .86);}
-html.xsj-night .aw.t-light .aw-str {background: rgba(255, 255, 255, .38);}
-html.xsj-night .aw.bg-none.t-light {background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; -webkit-backdrop-filter: none; backdrop-filter: none;}
-
-
-/* ===== v179 暗色修复：这些卡片 / 页面的底色是写死的浅色（粉、奶油、白），
-   但文字走的是主题变量（暗色下会变成浅色），结果「浅字压浅底」看不清。
-   做法：只在暗色 / 夜间模式下，把这些浅色卡片内部的文字变量局部还原成浅色主题那套（深色字），
-   底色、图案都不动。别名变量（--tr-* / --fl-* / --bd-*）是在 #tarotApp / #flightApp 上一次性算好的，
-   所以这里要一起覆盖，光改 --theme-dark 不够。 ===== */
-html[data-theme~="dark"] #tarotRoot,
-html[data-theme~="monodark"] #tarotRoot,
-html.xsj-night #tarotRoot,
-html[data-theme~="dark"] #tarotApp .tr-top,
-html[data-theme~="monodark"] #tarotApp .tr-top,
-html.xsj-night #tarotApp .tr-top,
-html[data-theme~="dark"] .tarot-hero,
-html[data-theme~="monodark"] .tarot-hero,
-html.xsj-night .tarot-hero,
-html[data-theme~="dark"] .tarot-modes button.selected,
-html[data-theme~="monodark"] .tarot-modes button.selected,
-html.xsj-night .tarot-modes button.selected,
-html[data-theme~="dark"] .tarot-spreads button.selected,
-html[data-theme~="monodark"] .tarot-spreads button.selected,
-html.xsj-night .tarot-spreads button.selected,
-html[data-theme~="dark"] .tarot-result,
-html[data-theme~="monodark"] .tarot-result,
-html.xsj-night .tarot-result,
-html[data-theme~="dark"] .tarot-interpret blockquote,
-html[data-theme~="monodark"] .tarot-interpret blockquote,
-html.xsj-night .tarot-interpret blockquote,
-html[data-theme~="dark"] .tarot-char-picker,
-html[data-theme~="monodark"] .tarot-char-picker,
-html.xsj-night .tarot-char-picker,
-html[data-theme~="dark"] .nest-scene,
-html[data-theme~="monodark"] .nest-scene,
-html.xsj-night .nest-scene,
-html[data-theme~="dark"] .nest-type,
-html[data-theme~="monodark"] .nest-type,
-html.xsj-night .nest-type,
-html[data-theme~="dark"] .nest-acts button,
-html[data-theme~="monodark"] .nest-acts button,
-html.xsj-night .nest-acts button,
-html[data-theme~="dark"] .hl-bub.me,
-html[data-theme~="monodark"] .hl-bub.me,
-html.xsj-night .hl-bub.me,
-html[data-theme~="dark"] .hl-bub.inv,
-html[data-theme~="monodark"] .hl-bub.inv,
-html.xsj-night .hl-bub.inv,
-html[data-theme~="dark"] .fl-hero,
-html[data-theme~="monodark"] .fl-hero,
-html.xsj-night .fl-hero,
-html[data-theme~="dark"] .fl-die,
-html[data-theme~="monodark"] .fl-die,
-html.xsj-night .fl-die,
-html[data-theme~="dark"] .fl-pick,
-html[data-theme~="monodark"] .fl-pick,
-html.xsj-night .fl-pick,
-html[data-theme~="dark"] .fl-pick button,
-html[data-theme~="monodark"] .fl-pick button,
-html.xsj-night .fl-pick button,
-html[data-theme~="dark"] .flv-hero,
-html[data-theme~="monodark"] .flv-hero,
-html.xsj-night .flv-hero,
-html[data-theme~="dark"] .flv-flight,
-html[data-theme~="monodark"] .flv-flight,
-html.xsj-night .flv-flight,
-html[data-theme~="dark"] .flv-cert,
-html[data-theme~="monodark"] .flv-cert,
-html.xsj-night .flv-cert,
-html[data-theme~="dark"] .flv-ccard .back,
-html[data-theme~="monodark"] .flv-ccard .back,
-html.xsj-night .flv-ccard .back,
-html[data-theme~="dark"] .flv-ticket,
-html[data-theme~="monodark"] .flv-ticket,
-html.xsj-night .flv-ticket,
-html[data-theme~="dark"] .flv-vc.flv-q,
-html[data-theme~="monodark"] .flv-vc.flv-q,
-html.xsj-night .flv-vc.flv-q,
-html[data-theme~="dark"] .flv-popcard,
-html[data-theme~="monodark"] .flv-popcard,
-html.xsj-night .flv-popcard,
-html[data-theme~="dark"] .bd-hero,
-html[data-theme~="monodark"] .bd-hero,
-html.xsj-night .bd-hero,
-html[data-theme~="dark"] .bd-hero.win,
-html[data-theme~="monodark"] .bd-hero.win,
-html.xsj-night .bd-hero.win,
-html[data-theme~="dark"] .bd-boardwrap,
-html[data-theme~="monodark"] .bd-boardwrap,
-html.xsj-night .bd-boardwrap,
-html[data-theme~="dark"] .bd-die,
-html[data-theme~="monodark"] .bd-die,
-html.xsj-night .bd-die,
-html[data-theme~="dark"] .cw-prevgrid.bg-wall,
-html[data-theme~="monodark"] .cw-prevgrid.bg-wall,
-html.xsj-night .cw-prevgrid.bg-wall,
-html[data-theme~="dark"] .cw-cardprev.bg-wall,
-html[data-theme~="monodark"] .cw-cardprev.bg-wall,
-html.xsj-night .cw-cardprev.bg-wall,
-html[data-theme~="dark"] .cw-prevgrid.bg-light,
-html[data-theme~="monodark"] .cw-prevgrid.bg-light,
-html.xsj-night .cw-prevgrid.bg-light,
-html[data-theme~="dark"] .tr-face.front,
-html[data-theme~="monodark"] .tr-face.front,
-html.xsj-night .tr-face.front,
-html[data-theme~="dark"] .ti-card.revealed,
-html[data-theme~="monodark"] .ti-card.revealed,
-html.xsj-night .ti-card.revealed,
-html[data-theme~="dark"] .tr-say.soft,
-html[data-theme~="monodark"] .tr-say.soft,
-html.xsj-night .tr-say.soft,
-html[data-theme~="dark"] .tf-tubewrap,
-html[data-theme~="monodark"] .tf-tubewrap,
-html.xsj-night .tf-tubewrap,
-html[data-theme~="dark"] .tf-sign,
-html[data-theme~="monodark"] .tf-sign,
-html.xsj-night .tf-sign,
-html[data-theme~="dark"] .tf-cmp-row.ok,
-html[data-theme~="monodark"] .tf-cmp-row.ok,
-html.xsj-night .tf-cmp-row.ok,
-html[data-theme~="dark"] .tf-hb-stage,
-html[data-theme~="monodark"] .tf-hb-stage,
-html.xsj-night .tf-hb-stage,
-html[data-theme~="dark"] .mp-t em.off,
-html[data-theme~="monodark"] .mp-t em.off,
-html.xsj-night .mp-t em.off,
-html[data-theme~="dark"] .mp-t em.on,
-html[data-theme~="monodark"] .mp-t em.on,
-html.xsj-night .mp-t em.on,
-html[data-theme~="dark"] .wl-qq,
-html[data-theme~="monodark"] .wl-qq,
-html.xsj-night .wl-qq,
-html[data-theme~="dark"] .wl-box,
-html[data-theme~="monodark"] .wl-box,
-html.xsj-night .wl-box,
-html[data-theme~="dark"] .nt-entry,
-html[data-theme~="monodark"] .nt-entry,
-html.xsj-night .nt-entry,
-html[data-theme~="dark"] .nt-entry.nt-latest,
-html[data-theme~="monodark"] .nt-entry.nt-latest,
-html.xsj-night .nt-entry.nt-latest{
-  --theme-dark:#3b3640;--text-main:#3b3640;--text-sub:#6f6873;--card-bg:#fffdf9;--bg-color:#f7f4ef;--border-color:#ece4da;
-  --tr-ink:#3b3640;--tr-sub:#6f6873;--tr-card:#fffdf9;--tr-line:#ece4da;
-  --fl-ink:#3b3640;--fl-sub:#6f6873;--fl-card:#fffdf9;--fl-line:#ece4da;
-  --bd-ink:#3b3640;--bd-sub:#6f6873;--bd-card:#fffdf9;--bd-line:rgba(0,0,0,.07);
-  color:#3b3640;color-scheme:light;
-}
-/* 浅色卡片里的输入框 / 下拉：用浅色控件，别被系统暗色拉成黑底 */
-html[data-theme~="dark"] #tarotRoot :is(input,select,textarea),
-html[data-theme~="monodark"] #tarotRoot :is(input,select,textarea),
-html.xsj-night #tarotRoot :is(input,select,textarea),
-html[data-theme~="dark"] .fl-pick :is(input,select,textarea),
-html[data-theme~="monodark"] .fl-pick :is(input,select,textarea),
-html.xsj-night .fl-pick :is(input,select,textarea),
-html[data-theme~="dark"] .bd-hero :is(input,select,textarea),
-html[data-theme~="monodark"] .bd-hero :is(input,select,textarea),
-html.xsj-night .bd-hero :is(input,select,textarea),
-html[data-theme~="dark"] .wl-box :is(input,select,textarea),
-html[data-theme~="monodark"] .wl-box :is(input,select,textarea),
-html.xsj-night .wl-box :is(input,select,textarea){color:#3b3640;color-scheme:light}
-
-/* 深色字压在深色底上（暗色下页面底是黑的，但字写死成了深色） */
-html[data-theme~="dark"] .flv-vc:not(.flv-q),
-html[data-theme~="monodark"] .flv-vc:not(.flv-q),
-html.xsj-night .flv-vc:not(.flv-q),
-html[data-theme~="dark"] .flv-wxname,
-html[data-theme~="monodark"] .flv-wxname,
-html.xsj-night .flv-wxname,
-html[data-theme~="dark"] .diary-whisper,
-html[data-theme~="monodark"] .diary-whisper,
-html.xsj-night .diary-whisper{color:var(--theme-dark)}
-html[data-theme~="dark"] .diary-whisper,
-html[data-theme~="monodark"] .diary-whisper,
-html.xsj-night .diary-whisper{color:#ff8fb3}
-
-
-/* ===== v180 暗色统一：暗色 / 夜间模式下，页面底、卡片底、文字、边框这五个主变量强制用暗色那套。
-   原因：自定义 CSS / 主题变量（「主题色 / 背景色（全站）」片段、变量编辑器）会写
-   :root{--bg-color:…!important;--card-bg:#fff!important}，把暗色的底色盖回白色，
-   而文字色仍然是暗色模式的浅色 → 全站白底浅字。
-   这里用更高的选择器优先级 + !important 盖回去，所有用到这些变量的页面一起变暗。 ===== */
-html[data-theme~="dark"], html.xsj-night {
-  --bg-color:#111114 !important; --card-bg:#1c1c1e !important; --theme-dark:#f2f2f7 !important;
-  --border-color:#38383a !important; --text-sub:#a0a0a8 !important; --text-main:#f2f2f7 !important;
-  color-scheme:dark;
-}
-html[data-theme~="monodark"] {
-  --bg-color:#0f0f11 !important; --card-bg:#1b1b1e !important; --theme-dark:#f2f2f5 !important;
-  --border-color:#333338 !important; --text-sub:#a2a2aa !important; --text-main:#f2f2f5 !important;
-  color-scheme:dark;
-}
-/* 自定义 CSS 里常见的「写死白色半透明」条：顶栏、输入栏、微信列表 / 标签栏 */
-html[data-theme~="dark"] .app-header, html[data-theme~="monodark"] .app-header, html.xsj-night .app-header,
-html[data-theme~="dark"] .input-area, html[data-theme~="monodark"] .input-area, html.xsj-night .input-area,
-html[data-theme~="dark"] #wechatTabs, html[data-theme~="monodark"] #wechatTabs, html.xsj-night #wechatTabs {
-  background:rgba(24,24,28,.78) !important; border-color:rgba(255,255,255,.08) !important;
-}
-html[data-theme~="dark"] #chatList, html[data-theme~="monodark"] #chatList, html.xsj-night #chatList { background:var(--bg-color) !important; }
-/* 顶栏标题 / 返回按钮跟着变浅 */
-html[data-theme~="dark"] .app-header, html[data-theme~="monodark"] .app-header, html.xsj-night .app-header { color:var(--theme-dark) !important; }
