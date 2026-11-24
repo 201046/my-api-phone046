@@ -3736,7 +3736,7 @@ function contextTail(c, scene) {
     try { const vm = visibleMomentsText(c); if (vm) t += '\n【我最近发的朋友圈（你能看到）】\n' + vm + '\n（如果自然，可以聊到；你看不到的内容不要说出来）'; } catch (e) {}
     try { const om = ownMomentsText(c); if (om) t += '\n【你最近发的朋友圈和评论区（「我」=用户）】\n' + om; } catch (e) {}
     try { t += genderTail(c); } catch (e) {}
-    try { if (!/^(0|false)$/.test(String(store.getItem('liveOn') || '1'))) t += varietySeed(); } catch (e) {}
+    try { if (!/^(0|false)$/.test(String(store.getItem('liveOn') || '1')) && !(window.XOnRep && XOnRep.noVibe && XOnRep.noVibe(c))) t += varietySeed(); } catch (e) {}   // v183：设了条数 / 字数、或这次是深聊，就不再随机塞「本条很简短」
     try { if (window.linkContextFor) t += window.linkContextFor(c); } catch (e) { }
     t += identityGuard(c);
     return t;
