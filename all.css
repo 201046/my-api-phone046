@@ -6774,7 +6774,7 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 #fanfareApp button{font-family:inherit;cursor:pointer}
 #fanfareApp .app-header{background:var(--ff-card);color:var(--ff-ink);border-bottom:1px solid var(--ff-bd)}
 #fanfareApp .app-header button{color:var(--ff-ac);background:transparent;border:0;font-size:15px}
-#fanfareApp #ffTitle{font-weight:600;color:var(--ff-ink)}
+#fanfareApp #fanTitle{font-weight:600;color:var(--ff-ink)}
 .ff-hbtn{width:48px;font-size:18px!important}
 
 /* ── 顶部信息条 ── */
@@ -6966,4 +6966,25 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .ff-pre{display:flex;align-items:center;gap:8px;border:1.5px solid var(--ff-bd);background:var(--ff-card);color:var(--ff-ink);border-radius:12px;padding:8px 10px;font-size:13px}
 .ff-pre i{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);border:1px solid var(--ff-bd);flex-shrink:0}
 .ff-pre.on{border-color:var(--ff-ac);background:color-mix(in srgb,var(--ff-ac) 10%,var(--ff-card))}
+
+/* ── 多订阅 / 团体 ── */
+.ff-st-tap{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
+.ff-gbadge{font-size:9.5px;background:var(--ff-ac2);color:#fff;border-radius:6px;padding:1px 5px;margin-left:5px;vertical-align:middle;font-weight:500}
+.ff-gav{display:grid;gap:1px;background:color-mix(in srgb,var(--ff-ac) 16%,var(--ff-card));font-size:12px}
+.ff-gav.n2{grid-template-columns:1fr 1fr}
+.ff-gav.n3{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.ff-gav.n3>:first-child{grid-row:1/3}
+.ff-gav img,.ff-gav b{width:100%;height:100%;object-fit:cover;display:flex;align-items:center;justify-content:center;color:var(--ff-ac);font-weight:600;background:var(--ff-card)}
+.ff-lcard{display:flex;align-items:center;gap:12px;margin:0 16px 10px;padding:12px 14px;background:var(--ff-card);border:1.5px solid var(--ff-bd);border-radius:14px;position:relative;cursor:pointer}
+.ff-lcard.on{border-color:var(--ff-ac)}
+.ff-lcard .ff-av{width:46px;height:46px}
+.ff-lc-i{flex:1;min-width:0}
+.ff-lc-n{display:flex;align-items:center}
+.ff-lc-n b{font-size:15px}
+.ff-lc-t{margin-left:auto;font-size:11px;color:var(--ff-sub)}
+.ff-lc-p{font-size:13px;color:var(--ff-sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:26px}
+.ff-lc-m{font-size:11px;color:var(--ff-ac);margin-top:3px}
+.ff-ub{position:absolute;right:12px;bottom:11px;min-width:18px;height:18px;border-radius:9px;background:var(--ff-hot);color:#fff;font-size:11px;font-style:normal;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.ff-picker b{font-size:14px}
+.ff-picker input{display:block;width:100%;box-sizing:border-box;margin-top:8px;border:1.5px solid var(--ff-bd);background:var(--ff-bg);color:var(--ff-ink);border-radius:10px;padding:8px 10px;font-size:14px;outline:none}
 
