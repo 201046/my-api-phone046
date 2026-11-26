@@ -24,7 +24,7 @@ const lum = h => { h = String(h || '#fff').replace('#', ''); if (h.length === 3)
 
 /* ── 默认配置 ── */
 const DC = { nick: '小宝', starAlias: '', fanName: '', ppd: 2, silent: 20, flip: 15, delay: 40, cmts: 4, fanActive: 55,
-  evRate: 12, subDays: 30, followers: 12800, leakAt: 8, maxCatch: 4, auto: 1, dmOn: 1, link: 1, keep: 80, meetRate: 20, liveOn: 1, liveRate: 30, pic: 1, picMax: 6 };
+  evRate: 12, subDays: 30, followers: 12800, leakAt: 8, maxCatch: 4, auto: 1, dmOn: 1, link: 1, keep: 80, meetRate: 20, liveOn: 1, liveRate: 30, pic: 1, picMax: 6, meFreq: 25, schChg: 35, teamRate: 40, albumMax: 40 };
 const LB = {
   nick:      ['我的昵称（明星怎么叫我）', null, null],
   starAlias: ['明星称呼（留空=用角色名）', null, null],
@@ -44,6 +44,10 @@ const LB = {
   meetRate:  ['签售会 / 见面会每天出现概率 %', 0, 100],
   liveRate: ['TA 每天开直播的概率 %', 0, 100],
   picMax: ['每天最多生图几张（0 = 不自动生图，防止扣费）', 0, 30],
+  meFreq: ['TA 提到 / 点名你的频率 %（越低越像在对所有粉丝营业）', 0, 100],
+  schChg: ['行程中途变化的概率 %（每次 TA 营业时判断一次，一天最多 3 次）', 0, 100],
+  teamRate: ['团体成员后台花絮每天出现概率 %（仅团体）', 0, 100],
+  albumMax: ['写真集最多保留几张', 5, 120],
 };
 const TG = { auto: '离线补帖（打开时按离开时间补发）', dmOn: '每日专属私信 + 每日一问', link: '联动聊天（互动写进 TA 的记忆）', liveOn: 'TA 会开直播', pic: '动态 / 直播自动生图（用角色外貌和参考图画脸；没开生图时显示文字画面卡）' };
 const DF = [
@@ -99,7 +103,7 @@ let S = Object.assign({
   day: '', st: '', rev: {}, chat: [], coins: 30, streak: 0, ckDay: '', ckLast: '',
   inv: { stick: 0, rush: 0, fill: 0 }, buff: 0, rushOn: 0, dayN: { d: '', reply: 0, heart: 0, vote: 0, tix: 0 },
   dk: {}, subs: null, groups: [], fol: 0, hot: 30, vote: null, lastGen: {}, linkN: { d: '', n: 0 }, fanRep: [], sx: {}, v3: 0,
-  ach: {}, achInit: 0, idol: {}, live: {}, lr: {}, picN: { d: '', n: 0 }, stat: {}, wk: null, wkLast: null, wkNew: 0, ms: {}, arc: {}, meet: {}, pity: {}, keeps: [],
+  ach: {}, achInit: 0, idol: {}, live: {}, lr: {}, sch: {}, hist: [], album: [], tr: {}, picN: { d: '', n: 0 }, stat: {}, wk: null, wkLast: null, wkNew: 0, ms: {}, arc: {}, meet: {}, pity: {}, keeps: [],
 }, jg('ffS', {}));
 let tab = 'chat', subTab = 'all', meSub = 'ov';
 let picker = null;
@@ -205,7 +209,7 @@ function link(txt, imp, chId, only) {
 
 function roll() {
   const d = dayKey(0); if (S.day === d) return;
-  S.day = d; S.st = Math.random() * 100 < cfg.silent ? '失联' : pick(SCHEDULES);
+  S.day = d; schSync();
   const on = evs.filter(e => e.on);
   S.ev = (on.length && Math.random() * 100 < cfg.evRate) ? pick(on) : null; S.evDone = 0; S.evRes = null;
   S.hot = clamp(S.hot - 5, 0, 100);
@@ -214,9 +218,9 @@ function roll() {
 }
 
 let askX = '';   // 一次性的附加提示（用完即清）
-async function ask(sysP, usr) {
+async function ask(sysP, usr, mode) {   // mode：'off' = 线下面对面（签售会），'none' = 不加内置准则（排行程这类），默认线上
   const x = askX; askX = '';
-  const r = await chatCompletion([{ role: 'system', content: sysP + x + memRule(sysP) }, { role: 'user', content: usr }], 1.0);
+  const r = await chatCompletion([{ role: 'system', content: sysP + x + ((window.RB && RB.fan && mode !== 'none') ? RB.fan(mode === 'off') : '') + memRule(sysP) }, { role: 'user', content: usr }], 1.0);
   return parseJSONLoose(r) || {};
 }
 function addCmts(p, arr) {
@@ -256,12 +260,17 @@ function cleanPics() {
   const keep = new Set();
   S.posts.forEach(p => (p.pics || []).forEach(q => keep.add(q.id)));
   const ids = Object.keys(S.live || {}).sort((a, b) => S.live[b].ts - S.live[a].ts);
-  ids.slice(6).forEach(i => delete S.live[i]);
+  ids.slice(30).forEach(i => delete S.live[i]);
   Object.keys(S.live).forEach(i => (S.live[i].pics || []).forEach(q => keep.add(q.id)));
+  (S.album || []).forEach(a => keep.add(a.id));
   Object.keys(PICS).forEach(k => { if (!keep.has(k)) delete PICS[k]; });
 }
 /* 生一张图：p 可以是动态，也可以是直播（都有 ch / mem）。card 模式不生图，显示文字画面卡 */
 async function genPic(p, pc, force) {
+  await genPic0(p, pc, force);
+  if (pc.st === 'ok' || pc.st === 'card') albumAdd(p, pc);
+}
+async function genPic0(p, pc, force) {
   if (!picOn()) { pc.st = 'card'; return; }
   const d = dayKey(0); if (!S.picN || S.picN.d !== d) S.picN = { d, n: 0 };
   if (!force && S.picN.n >= (cfg.picMax || 0)) { pc.st = 'card'; return; }
@@ -292,50 +301,206 @@ function starBody(p, text, pickId) {
   return starMedia(p) + (tx ? `<div class="ff-bub ff-bs${sel}"${pa}>${esc(tx)}</div>` : '');
 }
 
+/* ── 行程：每位明星各自一份；当天会中途变化（延误 / 临时加通告 / 取消 / 提前收工 / 突发状况），每次变化都会记下来 ── */
+const hm = m => pad2(Math.floor(m / 60) % 24) + ':' + pad2(m % 60);
+const toMin = s => { const q = /^(\d{1,2})[:：](\d{2})/.exec(String(s || '')); return q ? clamp(+q[1] * 60 + +q[2], 0, 1440) : null; };
+const ACTS = ['练习室练舞', '录音棚录歌', '拍摄通告', '杂志采访', '健身', '开会对流程', '造型 / 化妆', '综艺录制', '广告拍摄', '舞台彩排', '声乐课', '拍写真'];
+const SILENT_ACTS = ['闭关写歌', '手机被收了', '休假关机', '出国飞行中'];
+const nowMin = () => { const q = new Date(); return q.getHours() * 60 + q.getMinutes(); };
+function localPlan(silent) {
+  if (silent) return [{ id: uid(), f: 0, t: 1440, a: pick(SILENT_ACTS) }];
+  const it = []; let m = 0;
+  const push = (to, a) => { to = Math.min(1440, to); if (to > m) { it.push({ id: uid(), f: m, t: to, a }); m = to; } };
+  push(rnd(420, 540), '睡觉');
+  push(m + rnd(30, 60), '起床洗漱 / 路上');
+  while (m < 700) push(m + rnd(90, 180), pick(ACTS));
+  push(m + rnd(40, 70), '吃饭休息');
+  while (m < 1060) push(m + rnd(90, 180), pick(ACTS));
+  push(m + rnd(40, 70), '吃饭 / 路上');
+  while (m < 1290) push(m + rnd(60, 150), pick(ACTS.concat(['回宿舍休息', '看回放 / 复盘'])));
+  push(1440, '睡觉');
+  return it;
+}
+function normPlan(arr) {
+  const a = (Array.isArray(arr) ? arr : []).map(x => ({ f: toMin(x && x.f), t: toMin(x && x.t), a: String((x && x.a) || '').trim().slice(0, 24) }))
+    .filter(x => x.f !== null && x.t !== null && x.t > x.f && x.a).sort((p, q) => p.f - q.f);
+  if (a.length < 3) return null;
+  let m = 0; a.forEach(x => { x.f = m; if (x.t <= x.f) x.t = Math.min(1440, x.f + 60); m = x.t; });
+  a[a.length - 1].t = 1440;
+  return a.filter(x => x.t > x.f).map(x => ({ id: uid(), f: x.f, t: x.t, a: x.a }));
+}
+function schGet(ch) {
+  ch = ch || S.charId; if (!ch) return null;
+  S.sch = S.sch || {}; const d = dayKey(0); let p = S.sch[ch];
+  if (!p || p.d !== d) {
+    const silent = Math.random() * 100 < cfg.silent;
+    p = S.sch[ch] = { d, silent: silent ? 1 : 0, items: localPlan(silent), log: [], src: 'local', lastChg: 0, logged: 0 };
+  }
+  return p;
+}
+const schAtMin = (p, m) => p.items.find(x => m >= x.f && m < x.t) || p.items[p.items.length - 1] || { a: '休息' };
+function schSync() { const p = schGet(); if (!p) return; S.st = p.silent ? '失联' : schAtMin(p, nowMin()).a; }
+const schText = p => p.items.map(x => hm(x.f) + '-' + hm(x.t >= 1440 ? 1439 : x.t) + ' ' + x.a + (x.chg ? '（临时）' : '')).join('；');
+const schSleeping = () => { const p = schGet(); return !!p && !p.silent && /睡/.test(schAtMin(p, nowMin()).a); };
+function hist(type, text, ref, d, ch) {
+  (S.hist = S.hist || []).push({ id: uid(), ts: Date.now(), ch: ch || S.charId, type, text: String(text || '').slice(0, 400), ref: ref || '', d: d || null });
+  if (S.hist.length > 300) S.hist = S.hist.slice(-300);
+}
+/* 每天第一次营业前，按角色身份排一份今天的行程（失败就用本地排的） */
+async function planAI(ch) {
+  const c = chObj(ch); if (!c) return; const p = schGet(ch);
+  if (p.src === 'local') {
+    p.src = 'try';
+    if (!p.silent) {
+      try {
+        const x = X(ch), dow = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date().getDay()];
+        const j = await ask(`你是明星${c.isGroup ? '团体「' + c.name + '」' : '「' + c.name + '」'}的行程编排。\n${card(c)}\n${x.habit ? '营业习惯（用户补充）：' + x.habit + '\n' : ''}今天是 ${dow}。${S.ev ? '今日事件：' + S.ev.n + '，' + S.ev.t + '。' : ''}\n请按这个身份排出今天从 00:00 到 24:00 的行程：6~8 段，时间连续不重叠，包含睡觉、吃饭和工作；${c.isGroup ? '团体就多些团体活动、通告和练习' : '符合 TA 的身份和生活习惯'}；要有点人味的不完美（赖床、赶场、临时空档）。只输出 JSON：{"plan":[{"f":"00:00","t":"08:30","a":"睡觉"}]}`, '排行程', 'none');
+        const np = normPlan(j.plan); if (np) { p.items = np; p.src = 'ai'; }
+      } catch (e) {}
+    }
+    if (p.src === 'try') p.src = 'local';
+  }
+  if (!p.logged) { p.logged = 1; hist('sch', p.silent ? '今天几乎失联：' + p.items[0].a : '今日行程：' + schText(p), '', null, ch); }
+  save();
+}
+function applySch(ch, s, ct) {
+  const p = schGet(ch); if (!s || p.silent) return;
+  const na = (Array.isArray(s.items) ? s.items : []).map(x => ({ f: toMin(x && x.f), t: toMin(x && x.t), a: String((x && x.a) || '').trim().slice(0, 24) }))
+    .filter(x => x.f !== null && x.t !== null && x.t > x.f && x.a).sort((a, b) => a.f - b.f);
+  let m = ct; const tail = [];
+  na.forEach(x => { const f = Math.max(x.f, m); if (x.t > f) { tail.push({ id: uid(), f, t: x.t, a: x.a, chg: 1 }); m = x.t; } });
+  if (!tail.length) return;
+  tail[0].f = ct; tail[tail.length - 1].t = 1440;
+  const head = p.items.filter(x => x.f < ct).map(x => (x.t > ct ? Object.assign({}, x, { t: ct }) : x));
+  p.items = head.concat(tail); p.lastChg = Date.now();
+  const why = String(s.why || '行程有变').slice(0, 60);
+  p.log.push({ ts: Date.now(), text: hm(ct) + ' ' + why });
+  hist('sch', '行程有变（' + hm(ct) + '）：' + why + '。之后：' + tail.map(x => hm(x.f) + ' ' + x.a).join('、'), '', null, ch);
+}
+function schCard() {
+  const p = schGet(); if (!p) return '';
+  const nm = nowMin();
+  const rows = p.items.map(x => { const on = nm >= x.f && nm < x.t; return `<div class="ff-sch-r${on ? ' now' : nm >= x.t ? ' past' : ''}"><span>${hm(x.f)}</span><em>${esc(x.a)}</em>${x.chg ? '<i>临时</i>' : ''}${on ? '<b>现在</b>' : ''}</div>`; }).join('');
+  const lg = p.log.map(l => `<div class="ff-sch-l">${esc(l.text)}</div>`).join('');
+  return `<div class="ff-section-title">今日行程 <span>${esc(sname())}</span></div><div class="ff-card ff-pad ff-sch">${rows}${lg ? `<div class="ff-sch-log">${lg}</div>` : ''}</div>`;
+}
+
+/* ── 写真集：TA 发过的自拍 / vlog / 直播画面自动收进来，按月份排 ── */
+function albumAdd(p, pc) {
+  S.album = S.album || [];
+  const o = { id: pc.id, ch: p.ch, mem: p.mem || '', ts: p.ts || Date.now(), scene: pc.scene, cap: pc.cap || '', url: pc.url || '', from: p.kind ? (KL[p.kind] || '动态') : '直播', st: pc.st };
+  const i = S.album.findIndex(x => x.id === pc.id);
+  if (i >= 0) Object.assign(S.album[i], o); else S.album.push(o);
+  const mx = Math.max(5, cfg.albumMax || 40);
+  while (S.album.length > mx) S.album.shift();
+  save();
+}
+const albThumb = a => { const src = PICS[a.id] || a.url; return src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<div class="ff-al-t">${esc(clip(a.scene, 40))}</div>`; };
+function albHtml() {
+  const list = (S.album || []).filter(a => a.ch === S.charId).slice().reverse();
+  let h = `<div class="ff-section-title">写真集 <span>${list.length} 张 · ${esc(sname())}</span></div>`;
+  if (!list.length) return h + '<p class="ff-d">TA 发的自拍、vlog、直播画面会自动收进这里，按月份排好。</p>';
+  const by = {}, ks = [];
+  list.forEach(a => { const d = new Date(a.ts), k = d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月'; if (!by[k]) { by[k] = []; ks.push(k); } by[k].push(a); });
+  ks.forEach(k => { h += `<div class="ff-section-title">${k}</div><div class="ff-alb">${by[k].map(a => { const m = a.mem && memById(a.mem); return `<div class="ff-al-i" data-act="alv" data-v="${a.id}">${albThumb(a)}${m ? `<i>${esc(m.name)}</i>` : ''}</div>`; }).join('')}</div>`; });
+  return h + `<p class="ff-note">最多保留 ${cfg.albumMax} 张，更早的会被换掉（可以在「参数」里改）。</p>`;
+}
+function albView(id) {
+  const a = (S.album || []).find(x => x.id === id); if (!a) return;
+  const old = $('fanAlv'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'fanAlv'; el.className = 'ff-alv'; el.dataset.act = 'alc';
+  const src = PICS[a.id] || a.url;
+  el.innerHTML = `<div class="ff-alv-b">${src ? `<img src="${esc(src)}" alt="">` : `<div class="ff-pcard" style="min-height:200px"><div class="ff-pc-t">${esc(a.scene)}</div></div>`}<div class="ff-alv-t">${esc(a.scene)}</div><small>${esc(a.from)} · ${fmtDT(a.ts)}</small><div class="ff-btnrow" style="padding:10px 0 0"><button class="ff-sub-btn" data-act="alx" data-v="${a.id}">从写真集移除</button><button class="ff-sub-btn" data-act="alc">关闭</button></div></div>`;
+  appEl().appendChild(el);
+}
+
+/* ── 历史记录 ── */
+let hFilter = 'all';
+const HT = { sch: '行程', live: '直播', essay: '小作文', team: '团综', event: '事件', meet: '见面' };
+function histHtml() {
+  const all = (S.hist || []).filter(h => h.ch === S.charId);
+  const list = all.filter(h => hFilter === 'all' || h.type === hFilter).slice().reverse().slice(0, 80);
+  const chips = ['all'].concat(Object.keys(HT)).map(k => `<button data-act="hf" data-v="${k}" class="${hFilter === k ? 'on' : ''}">${k === 'all' ? '全部' : HT[k]}</button>`).join('');
+  let h = `<div class="ff-section-title">历史记录 <span>${esc(sname())} · 共 ${all.length} 条</span></div><div class="ff-filter" style="flex-wrap:wrap">${chips}</div>`;
+  if (!list.length) return h + '<p class="ff-d">还没有记录。TA 的行程变动、直播、小作文、团综花絮、事件和见面都会记在这里。</p>';
+  let ld = '';
+  h += '<div class="ff-card">' + list.map(r => {
+    const dl = dayLabel(r.ts), head = dl !== ld ? (ld = dl, `<div class="ff-hd">${dl}</div>`) : '';
+    const lv = r.type === 'live' && r.ref && S.live[r.ref], tl = r.d && r.d.lines ? r.d.lines.map(l => `<div class="ff-team-l"><b>${esc(l.n)}</b><span>${esc(l.t)}</span></div>`).join('') : '';
+    const body = r.type === 'essay' && r.d && r.d.t ? `<div class="ff-es-t" style="font-size:13px;margin-top:4px">${esc(r.d.t)}</div>` : '';
+    return head + `<div class="ff-row ff-hrow"${lv ? ` data-act="live" data-v="${r.ref}"` : ''}><div class="ff-row-info"><b><span class="ff-kind" style="margin:0 6px 0 0">${HT[r.type] || r.type}</span>${esc(r.text)}</b>${body}${tl}<small>${fmtTime(r.ts)}${lv ? ' · 点击进入 / 看回放' : ''}</small></div></div>`;
+  }).join('') + '</div>';
+  return h;
+}
+const teamCard = it => `<div class="ff-team"><div class="ff-team-h">成员日常 · ${esc(it.title || '')}</div>${(it.lines || []).map(l => { const m = memById(l.mem); return `<div class="ff-team-l"><b>${esc(m ? m.name : '成员')}</b><span>${esc(l.t)}</span></div>`; }).join('')}<small>粉丝偷看到的花絮 · ${fmtTime(it.ts)}</small></div>`;
+
 async function genStar(n, forceLive) {
   const c = star(); if (!c) return;
-  const G = !!c.isGroup, WM = '"who":"成员名"', x = X();
-  const dk = (S.dk[S.charId] && S.dk[S.charId].d === dayKey(0)) ? S.dk[S.charId] : (S.dk[S.charId] = { d: dayKey(0), dm: 0, ask: 0 });
+  schSync();
+  const G = !!c.isGroup, WM = '"who":"成员名"', x = X(), ch = S.charId, p0 = schGet(ch), day = dayKey(0);
+  const dk = (S.dk[ch] && S.dk[ch].d === day) ? S.dk[ch] : (S.dk[ch] = { d: day, dm: 0, ask: 0 });
   const wantDm = cfg.dmOn && !dk.dm && S.st !== '失联', wantAsk = cfg.dmOn && !dk.ask && S.st !== '失联';
   const wantLive = forceLive !== undefined ? forceLive : needLive();
+  const now = Date.now(), lg = S.lastGen[ch] || (now - 864e5 / Math.max(1, cfg.ppd)), nz = Math.max(n, 0);
+  const tss = []; for (let i = 0; i < nz; i++) tss.push(Math.round(lg + (now - lg) * (i + 1) / nz) - (i < nz - 1 ? rnd(0, 6e5) : 0));
+  const nm0 = nowMin(), tmin = ts => new Date(ts).getHours() * 60 + new Date(ts).getMinutes(), sameDay = ts => new Date(ts).toDateString() === day;
+  const actAt = ts => sameDay(ts) ? schAtMin(p0, tmin(ts)).a : '（昨天，自由发挥）';
+  const fanPick = () => fans.length ? pick(fans).n : '某位粉丝';
+  const toMe = tss.map(() => Math.random() * 100 < cfg.meFreq);
+  const chgRoll = !p0.silent && now - (p0.lastChg || 0) > 90 * 6e4 && (p0.log || []).length < 3 && nm0 > 490 && nm0 < 1320 && Math.random() * 100 < cfg.schChg;
+  let ct = 0; if (chgRoll) { const lo = sameDay(lg) ? Math.max(490, tmin(lg)) : 490; ct = nm0 - lo >= 10 ? rnd(lo, nm0) : nm0; }
+  let wantTeam = false;
+  if (G && c.members.length >= 2 && cfg.teamRate > 0 && !p0.silent) { S.tr = S.tr || {}; if (S.tr[ch] !== day) { S.tr[ch] = day; wantTeam = Math.random() * 100 < cfg.teamRate; } }
   const ctxStr = '今日状态：' + S.st + (S.ev ? '；今日事件：' + S.ev.n + '，' + S.ev.t : '；没有特别的事');
   const dow = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date().getDay()];
-  const kinds = '每条是一个对象，kind 取下面之一：\n  · moment：随手一句话 → {"kind":"moment","text":"..."}\n  · selfie：一张照片 → {"kind":"selfie","text":"配文","scene":"画面：动作、表情、场景、光线、机位（40~80字，人物外貌不用写）"}\n  · vlog：两张连拍 → {"kind":"vlog","text":"总配文","frames":[{"scene":"...","cap":"短说明"},{"scene":"...","cap":"..."}]}\n  · essay：小作文 → {"kind":"essay","title":"标题","text":"100~220字，真诚、有细节，像真明星写给粉丝的长文"}\n  · call：点名回评论 → {"kind":"call","text":"以「@昵称 」开头，回应下面「评论区」里某位粉丝（或{nick}）说过的话"}\n  先按你的人设和今天的状态想一想「今天你会怎么营业」：有人爱随手一句话，有人爱发自拍、深夜 vlog、长篇小作文、点名回某位粉丝；别每次都同一种，别每条都是自拍。画面要是你此刻真的拍得到的（符合状态、场景、时间），不要写成广告大片。';
-  const postRule = n > 0 ? '按时间顺序写 ' + n + ' 条营业内容。' + kinds + (G ? '\n  团体时每条都加 ' + WM + '，成员轮流发、会互相接话拆台。' : '') + '\n  称呼粉丝用{nick}，不必每条都提；' + (n > 1 ? '至少有一条不是纯文字（selfie / vlog / essay / call 之一）。' : '可以是任何一种。') : '返回空数组 []';
-  const liveRule = wantLive ? '- live：今天你决定开一场直播（按人设：爱直播的会开，嘴硬的可能说「随便开着玩」）。写标题和开播画面：{"title":"直播标题（不超过 16 字）","scene":"开播时镜头里的画面（40~80字，不用写外貌）"' + (G ? ',"who":"主播成员名"' : '') + '}\n' : '';
+  const kinds = '每条是一个对象，kind 取下面之一：\n  · moment：随手一句话 → {"kind":"moment","text":"..."}\n  · selfie：一张照片 → {"kind":"selfie","text":"配文","scene":"画面：动作、表情、场景、光线、机位（40~80字，人物外貌不用写）"}\n  · vlog：两张连拍 → {"kind":"vlog","text":"总配文","frames":[{"scene":"...","cap":"短说明"},{"scene":"...","cap":"..."}]}\n  · essay：小作文 → {"kind":"essay","title":"标题","text":"100~220字，真诚、有细节，像真明星写给粉丝的长文"}\n  · call：点名回评论 → {"kind":"call","text":"以「@昵称 」开头，回应这位粉丝说过的话（点名对象见下面每条的安排；对象不在评论区就按 TA 的人设随口提一句）"}\n  先按你的人设和今天的状态想一想「今天你会怎么营业」：有人爱随手一句话，有人爱发自拍、深夜 vlog、长篇小作文、点名回粉丝；别每次都同一种，别每条都是自拍。画面要是你此刻真的拍得到的（符合当时的行程、场景、时间），不要写成广告大片。';
+  const per = tss.map((ts, i) => '  第 ' + (i + 1) + ' 条（' + hm(tmin(ts)) + '，当时行程：' + actAt(ts) + '）：' + (toMe[i] ? '可以自然提到{nick}（别硬凑）' : '面向全体粉丝或自言自语，不要提到{nick}') + '；若这条是 call，点名对象是 ' + (toMe[i] ? '{nick}' : fanPick())).join('\n');
+  const postRule = n > 0 ? '按时间顺序写 ' + n + ' 条营业内容，发出的时间和当时的行程如下：\n' + per + '\n  内容必须和当时的行程吻合（在练舞就别写在逛街）；如果行程中途有变，变化之后的内容要按新情况写。大部分内容是你自己的生活、工作和心情，对所有粉丝说话，别事事围着{nick}转，也会提别的粉丝、工作人员、成员。\n  ' + kinds + (G ? '\n  团体时每条都加 ' + WM + '，成员轮流发、会互相接话拆台。' : '') + (n > 1 ? '\n  至少有一条不是纯文字（selfie / vlog / essay / call 之一）。' : '') : '返回空数组 []';
+  const liveRule = wantLive ? '- live：今天你决定开一场直播（按人设：爱直播的会开，嘴硬的可能说「随便开着玩」），开播要落在行程的空档里、和当时在做的事呼应。写标题和开播画面：{"title":"直播标题（不超过 16 字）","scene":"开播时镜头里的画面（40~80字，不用写外貌）"' + (G ? ',"who":"主播成员名"' : '') + '}\n' : '';
+  const schRule = chgRoll ? '- sch：今天的行程在 ' + hm(ct) + ' 发生了变化（比如延误、临时加通告、被取消、提前收工、突发小状况，挑一种合理的）。写变化原因 why（一句话，符合你的人设和身份）和变化后从 ' + hm(ct) + ' 到 24:00 的新安排 items：{"why":"...","items":[{"f":"HH:MM","t":"HH:MM","a":"..."}]}\n' : '';
+  const teamRule = wantTeam ? '- team：团体成员私下的一小段日常（宿舍 / 练习室 / 车上 / 后台，要符合当时的行程），4~7 句对话，成员之间各有性格地互动（斗嘴、照顾、吐槽），和{nick}无关、不面向粉丝，像粉丝偷看到的花絮：{"title":"小标题","lines":[{"who":"成员名","t":"..."}]}\n' : '';
   const sysP = `你在模拟类似 Bubble 的明星粉丝平台。${G ? '明星团体是「' + c.name + '」，成员：' + c.members.map(m => m.name).join('、') + '。' : '明星是「' + c.name + '」。'}
 ${card(c)}
-现在是 ${fmtDT(Date.now())}（${dow}）。${ctxStr}
+现在是 ${fmtDT(now)}（${dow}）。${ctxStr}
+你今天的行程：${schText(p0)}。此刻（${hm(nm0)}）你在：${schAtMin(p0, nm0).a}。
 ${lvLine()}
 ${x.habit ? '营业习惯（用户补充）：' + x.habit + '\n' : ''}${x.scene ? '画面偏好（用户补充）：' + x.scene + '\n' : ''}${cfg.fanName ? '你对粉丝的统称是「' + cfg.fanName + '」。\n' : ''}粉丝库（评论要来自这里）：
 ${fanList()}
 评论区最近的评论：${recentCmts()}
-${S.fanRep.length ? '{nick}最近在评论区回复过粉丝：' + S.fanRep.map(q => q.fan + '：' + q.text).join('；') + '（粉丝们可以自然接话）\n' : ''}{nick}最近对你说过的话：${myWords()}
+${S.fanRep.length ? '{nick}最近在评论区回复过粉丝：' + S.fanRep.map(q => q.fan + '：' + q.text).join('；') + '（粉丝们可以自然接话）\n' : ''}{nick}最近对你说过的话（仅供参考，不必每次提起）：${myWords()}
 规则：
 - posts：${postRule}
 - comments：${n > 0 ? '写 ' + cfg.cmts + ' 条粉丝评论（针对最后一条），风格各异，可@互相回复，不要全是夸，偶尔有酸的或聊题外话；「不对付」的粉丝会互怼' : '返回空数组 []'}
-${liveRule}${wantDm ? (G ? '- dm：额外一条只发给{nick}一个人的专属私信，形如 {' + WM + ',"text":"..."}（2~3句，更私人更真）\n' : '- dm：额外写一条只发给{nick}一个人的专属私信（2~3句，更私人更真，可以提起TA之前说过的话）\n') : ''}${wantAsk ? (G ? '- ask：额外抛一个今天想问粉丝的小问题，形如 {' + WM + ',"text":"..."}（一句话，有趣）\n' : '- ask：额外抛一个今天想问粉丝的小问题（一句话，有趣、能引发聊天，别太沉重）\n') : ''}只输出 JSON：{"posts":[...],"comments":[{"fan":"昵称","text":"..."}]${wantDm ? ',"dm":' + (G ? '{' + WM + ',"text":"..."}' : '"..."') : ''}${wantAsk ? ',"ask":' + (G ? '{' + WM + ',"text":"..."}' : '"..."') : ''}${wantLive ? ',"live":{...}' : ''}}`;
+${schRule}${teamRule}${liveRule}${wantDm ? (G ? '- dm：额外一条只发给{nick}一个人的专属私信，形如 {' + WM + ',"text":"..."}（2~3句，更私人更真）\n' : '- dm：额外写一条只发给{nick}一个人的专属私信（2~3句，更私人更真，可以提起TA之前说过的话）\n') : ''}${wantAsk ? (G ? '- ask：额外抛一个今天想问粉丝的小问题，形如 {' + WM + ',"text":"..."}（一句话，有趣）\n' : '- ask：额外抛一个今天想问粉丝的小问题（一句话，有趣、能引发聊天，别太沉重）\n') : ''}只输出 JSON：{"posts":[...],"comments":[{"fan":"昵称","text":"..."}]${chgRoll ? ',"sch":{...}' : ''}${wantTeam ? ',"team":{...}' : ''}${wantDm ? ',"dm":' + (G ? '{' + WM + ',"text":"..."}' : '"..."') : ''}${wantAsk ? ',"ask":' + (G ? '{' + WM + ',"text":"..."}' : '"..."') : ''}${wantLive ? ',"live":{...}' : ''}}`;
   askX = tacitReq(c);
   const j = await ask(sysP, '最近的动态：\n' + recent());
-  const now = Date.now(), lg = S.lastGen[S.charId] || (now - 864e5 / Math.max(1, cfg.ppd));
-  const ps = (Array.isArray(j.posts) ? j.posts : []).slice(0, Math.max(n, 0)).map(normPost).map((m, i, a) => ({
-    id: uid(), ts: Math.round(lg + (now - lg) * (i + 1) / a.length) - (i < a.length - 1 ? rnd(0, 6e5) : 0), by: 'star', kind: m.kind, title: fill(m.title), text: fill(m.text || ''),
-    mem: G ? resolveWho(c, m.who) : '', cmts: [], ch: S.charId, pics: m.pics.map(q => ({ id: uid(), scene: q.scene, cap: fill(q.cap), st: 'new' }))
+  const ps = (Array.isArray(j.posts) ? j.posts : []).slice(0, nz).map(normPost).map((m, i) => ({
+    id: uid(), ts: tss[i] !== undefined ? tss[i] : now, by: 'star', kind: m.kind, title: fill(m.title), text: fill(m.text || ''),
+    mem: G ? resolveWho(c, m.who) : '', cmts: [], ch, pics: m.pics.map(q => ({ id: uid(), scene: q.scene, cap: fill(q.cap), st: 'new' }))
   })).filter(q => q.text || q.pics.length);
   const dm = wantDm ? normMsg(j.dm || '') : {}, ak = wantAsk ? normMsg(j.ask || '') : {};
   const lj = wantLive && j.live && (j.live.title || j.live.scene) ? j.live : null;
-  if (n > 0 && !ps.length && !dm.text && !ak.text && !lj) throw new Error('没有生成内容，再试一次');
+  const tj = wantTeam && j.team && Array.isArray(j.team.lines) ? j.team : null;
+  const tl = tj ? tj.lines.slice(0, 8).filter(l => l && l.t).map(l => ({ mem: resolveWho(c, l.who), t: fill(l.t) })) : [];
+  if (n > 0 && !ps.length && !dm.text && !ak.text && !lj && tl.length < 2) throw new Error('没有生成内容，再试一次');
+  if (chgRoll && j.sch) applySch(ch, j.sch, ct);
   if (ps.length) addCmts(ps[ps.length - 1], j.comments);
   ps.forEach(p => {
     S.posts.push(p); cp({ k: 'star', pid: p.id, text: p.text, ts: p.ts, m: 'fan', mem: p.mem });
-    if (p.kind === 'essay') S.stat.essay = (S.stat.essay || 0) + 1;
+    if (p.kind === 'essay') { S.stat.essay = (S.stat.essay || 0) + 1; hist('essay', p.title || clip(p.text, 20), p.id, { t: p.text }, ch); }
   });
+  if (tl.length >= 2) {
+    const ttl = fill(String(tj.title || '后台日常')).slice(0, 20);
+    cp({ k: 'team', title: ttl, lines: tl, text: '成员日常：' + ttl, m: 'fan', ts: now - 1000 });
+    hist('team', ttl, '', { lines: tl.map(l => ({ n: (memById(l.mem) || {}).name || '成员', t: l.t })) }, ch);
+    tacitSave(c, {}, tl);
+  }
   if (dm.text) { dk.dm = 1; cp({ k: 'dm', text: fill(dm.text), m: 'fan', mem: G ? resolveWho(c, dm.who) : '' }); }
   if (ak.text) { dk.ask = 1; cp({ k: 'ask', aid: uid(), text: fill(ak.text), m: 'fan', mem: G ? resolveWho(c, ak.who) : '' }); }
-  S.fanRep = []; S.lastGen[S.charId] = Date.now(); tacitSave(c, j, ps);
+  S.fanRep = []; S.lastGen[ch] = Date.now(); tacitSave(c, j, ps);
   if (ps.length) { const l = ps[ps.length - 1]; ping(l.kind === 'essay' && l.title ? '写了一篇小作文：' + l.title : l.text === '[照片]' ? '发了一张照片' : l.text); }
   if (lj) startLive(lj, G ? resolveWho(c, lj.who) : '');
-  save();
+  schSync(); save();
   (async () => { for (const p of ps) await queuePics(p); })();
 }
 
@@ -344,6 +509,7 @@ let liveId = '', liveBusy = false;
 const liveOn = L => !L.over && Date.now() - L.ts < 3 * 36e5;
 const livesOf = ch => Object.keys(S.live || {}).map(i => S.live[i]).filter(l => l.ch === ch).sort((a, b) => b.ts - a.ts);
 function needLive() {
+  schSync(); if (schSleeping()) return false;
   const lv = livesOf(S.charId)[0];
   if (!cfg.liveOn || S.mode !== 'fan' || S.st === '失联' || (lv && lv.d === dayKey(0))) return false;
   S.lr = S.lr || {}; if (S.lr[S.charId] === dayKey(0)) return false;   // 每天每位明星只抽一次签
@@ -358,6 +524,7 @@ function startLive(lj, mem) {
   S.live[id] = L;
   cp({ k: 'live', lid: id, text: L.title, m: 'fan', mem: mem || '' });
   ping('开播了：' + L.title, ch);
+  hist('live', '开播《' + L.title + '》', L.id, null, ch);
   queuePics(L);
 }
 function liveCard(it) {
@@ -409,6 +576,7 @@ function endLive(L) {
   L.over = 1; L.log.push({ k: 'sys', t: '主播下播了', ts: Date.now() });
   const mine = L.log.filter(m => m.k === 'me');
   S.stat.lives = (S.stat.lives || 0) + 1;
+  hist('live', '《' + L.title + '》下播' + (mine.length ? '，你发了 ' + mine.length + ' 条弹幕' : ''), L.id, null, L.ch);
   cp({ k: 'sys', text: '直播《' + L.title + '》结束了' + (mine.length ? '，你发了 ' + mine.length + ' 条弹幕' : ''), m: 'fan', ch: L.ch });
   if (mine.length) {
     X(L.ch).intim += 2 + Math.min(mine.length, 3);
@@ -430,7 +598,7 @@ ${x.habit ? '营业习惯（用户补充）：' + x.habit + '\n' : ''}${x.scene 
 ${lvLine()}
 ${cfg.fanName ? '你对粉丝的统称是「' + cfg.fanName + '」。\n' : ''}粉丝库（其他观众的弹幕来自这里）：
 ${fanList()}
-{nick} 是直播间里你认识的粉丝。
+{nick} 是直播间里你认识的粉丝，但只是众多观众之一。你会先回应{nick}的弹幕，之后也会念别的观众的弹幕、点名粉丝库里的其他人、聊跟{nick}无关的话，别整场只围着{nick}转。
 `;
     if (ro) {
       const j = await ask(head + '这是一场已经结束的直播，请回放它的精华：用 10~14 条还原直播片段（你的发言和观众弹幕交错，有开场、聊天、一个小高潮、结尾告别）。{nick}当时不在场。只输出 JSON：{"lines":[{"k":"star或fan","n":"说话人","t":"..."}]}', '请回放');
@@ -466,20 +634,20 @@ ${fanList()}
 async function autoCatch() {
   if (busy || S.mode !== 'fan' || Date.now() - lastTry < 6e4) return;
   const c = star(); if (!c || !cfg.auto || subLeft() <= 0) return;
-  roll(); if (S.st === '失联') return;
+  roll(); schSync(); if (S.st === '失联') return;
   const lg = S.lastGen[S.charId]; let n = !lg ? 1 : clamp(Math.floor((Date.now() - lg) / (864e5 / Math.max(1, cfg.ppd))), 0, cfg.maxCatch);
   const d = S.dk[S.charId], needD = cfg.dmOn && !(d && d.d === dayKey(0) && d.dm && d.ask), wl = needLive();
   if (n < 1 && !needD && !wl) return;
-  lastTry = Date.now(); await work(() => genStar(n, wl), true);
+  lastTry = Date.now(); await work(async () => { await planAI(S.charId); await genStar(n, wl); }, true);
 }
 async function refresh(force) {
   const c = star(); if (!c) return toast('先选一位角色当明星');
   if (S.mode !== 'fan') return;
   if (subLeft() <= 0) return toast('订阅已到期，去「我的」续订');
-  roll(); if (S.st === '失联') return toast('他今天失联了，明天再看看 ╮(￣▽￣)╭');
+  roll(); schSync(); if (S.st === '失联') return toast('他今天失联了，明天再看看 ╮(￣▽￣)╭');
   const last = S.posts.filter(p => p.ch === S.charId && p.by === 'star').pop();
   if (!force && last && Date.now() - last.ts < (864e5 / cfg.ppd) * (0.5 + Math.random() * 0.6)) return toast('他还没发新的，稍后再刷');
-  await work(() => genStar(rnd(1, 2)));
+  await work(async () => { await planAI(S.charId); await genStar(rnd(1, 2)); });
 }
 
 /* ── 翻牌 ── */
@@ -660,6 +828,7 @@ async function pickEv(i) {
     arcStart(e, o, j);
     S.evRes = { n: e.n, pick: o.t, camp: fill(j.camp || '') };
     S.evLog.unshift({ ts: Date.now(), n: e.n, pick: o.t, camp: fill(j.camp || '') }); S.evLog = S.evLog.slice(0, 5);
+    hist('event', e.n + '：' + o.t + (j.camp ? ' → ' + fill(j.camp) : ''));
     if (S.evRes.camp) sys('粉丝圈动向：' + S.evRes.camp);
   });
 }
@@ -712,7 +881,7 @@ function stripHtml() {
   const c = star(); if (!c) return '';
   const fm = S.mode === 'fan', x = X(), sc = S.st || '休息';
   const dot = `<span class="ff-dot" style="background:${sc === '失联' ? 'var(--ff-hot)' : 'var(--ff-green)'}"></span>`;
-  const sub = fm ? `${dot}${esc(sc)}${c.isGroup ? ' · ' + c.members.length + ' 人' : ''} · 订阅 D-${Math.max(0, subLeft())} · ${LV[lvI()][1]}`
+  const sub = fm ? `${dot}${esc(sc)}${c.isGroup ? ' · ' + c.members.length + ' 人' : ''} · 陪伴 ${Math.floor((Date.now() - x.since) / 864e5) + 1} 天 · ${LV[lvI()][1]}`
                  : `热度 ${S.hot} · ${Number(S.fol).toLocaleString('zh-CN')} 粉丝${x.endDone ? '' : ' · 匿名线 ' + x.leak + '/' + cfg.leakAt}`;
   const bg = TH.hero ? `style="background-image:linear-gradient(color-mix(in srgb,var(--ff-card) 55%,transparent),color-mix(in srgb,var(--ff-card) 80%,transparent)),url('${TH.hero}');background-size:cover;background-position:center"` : '';
   const name = fm ? sname() : cfg.nick;
@@ -727,6 +896,7 @@ function msgHtml0(it, p0) {
   if (it.k === 'dm') return `<div class="ff-dm${it.rv ? ' rv' : ''}"><div class="ff-dm-h">${it.rv ? '✦ ' + esc(it.n || '匿名粉丝') + ' 的私信' : (mc ? '✦ ' + esc(mc.name) + ' 的专属私信 · 只发给你' : '✦ 专属私信 · 只发给你')}</div><div class="ff-dm-t">${esc(it.text)}</div><div class="ff-dm-f">${fmtTime(it.ts)}</div></div>`;
   if (it.k === 'ask') return `<div class="ff-ask"><div class="ff-ask-h">${mc ? esc(mc.name) + ' · ' : ''}今日一问</div><div class="ff-ask-t">${esc(it.text)}</div>${it.done ? `<div class="ff-ask-d">已回答：${esc(clip(it.ans, 40))}${it.picked ? ' · 被 TA 选中 ✦' : ''}</div>` : `<button class="ff-ask-b" data-act="ans" data-v="${it.aid}">回答</button>`}</div>`;
   const qt = it.q ? `<div class="ff-qt">${esc(clip(it.q, 40))}</div>` : '';
+  if (it.k === 'team') return teamCard(it);
   if (it.k === 'live') return liveCard(it);
   if (it.k === 'star') {
     const p = it.pid ? S.posts.find(q => q.id === it.pid) : null, kd = p && KL[p.kind] ? `<span class="ff-kind">${KL[p.kind]}</span>` : '';
@@ -812,7 +982,7 @@ function feedHtml() {
 /* ── 活动页 ── */
 function actHtml() {
   const fm = S.mode === 'fan', c = star(); roll();
-  let h = `<div class="ff-card ff-today"><div class="ff-today-r"><div><b>${fm ? '今日行程' : '今日热度'}</b><small>${fm ? esc(S.st || '休息') : '热度 ' + S.hot + ' / 100'}</small></div></div></div>`;
+  let h = fm ? schCard() : `<div class="ff-card ff-today"><div class="ff-today-r"><div><b>今日热度</b><small>热度 ${S.hot} / 100</small></div></div></div>`;
   h += liveActHtml();
   /* 事件 */
   if (S.ev) {
@@ -828,9 +998,9 @@ function actHtml() {
 
 /* ── 我的 ── */
 function meHtml() {
-  const segs = [['ov', '总览'], ['biz', '营业'], ['fans', '粉丝'], ['evs', '事件'], ['cfg', '参数'], ['th', '美化'], ['ach', '成就'], ['data', '数据']];
+  const segs = [['ov', '总览'], ['biz', '营业'], ['alb', '写真集'], ['hist', '历史'], ['fans', '粉丝'], ['evs', '事件'], ['cfg', '参数'], ['th', '美化'], ['ach', '成就'], ['data', '数据']];
   const bar = `<div class="ff-seg">${segs.map(s => `<button data-act="mesub" data-v="${s[0]}" class="${meSub === s[0] ? 'on' : ''}">${s[1]}</button>`).join('')}</div>`;
-  return bar + ({ ov: ovHtml, biz: bizHtml, fans: fansHtml, evs: evsHtml, cfg: cfgHtml, th: thHtml, ach: achHtml, data: dataHtml }[meSub] || ovHtml)();
+  return bar + ({ ov: ovHtml, biz: bizHtml, alb: albHtml, hist: histHtml, fans: fansHtml, evs: evsHtml, cfg: cfgHtml, th: thHtml, ach: achHtml, data: dataHtml }[meSub] || ovHtml)();
 }
 async function idolGen(id) {
   const ch = gc(id); if (!ch) return;
@@ -935,6 +1105,7 @@ function render(bottom) {
     if (!S.subs.length && cs.length) S.subs = [S.charId && cs.some(c => c.id === S.charId) ? S.charId : cs[0].id];
     if (!S.charId || !S.subs.includes(S.charId)) { if (S.charId && !grp() && cs.some(c => c.id === S.charId)) S.subs.push(S.charId); else S.charId = S.subs[0] || ''; }
     if (!S.v3 && S.charId) migrate();
+    schSync();
     $('fanStrip').innerHTML = stripHtml();
     let html = '';
     try { html = ({ list: listHtml, chat: chatHtml, feed: feedHtml, act: actHtml, me: meHtml }[tab] || chatHtml)(); }
@@ -1019,7 +1190,7 @@ async function onAct(a, v) {
   else if (a === 'reset') {
     if (!(await uiConfirm('清空当前明星的所有动态和聊天？粉丝库、参数、美化会保留。'))) return;
     S.posts = S.posts.filter(p => p.ch !== S.charId); S.chat = S.chat.filter(x => x.ch !== S.charId); S.pend = S.pend.filter(x => x.ch !== S.charId);
-    S.flips = 0; S.rev = {}; delete S.sx[S.charId]; delete S.lastGen[S.charId]; delete S.arc[S.charId]; delete S.meet[S.charId]; delete S.dk[S.charId]; repTo = '';
+    S.flips = 0; S.rev = {}; delete S.sx[S.charId]; delete S.lastGen[S.charId]; delete S.arc[S.charId]; delete S.meet[S.charId]; delete S.dk[S.charId]; S.hist = (S.hist || []).filter(h => h.ch !== S.charId); S.album = (S.album || []).filter(a => a.ch !== S.charId); delete (S.sch || {})[S.charId]; repTo = '';
   }
   else if (a === 'pre') { Object.assign(TH, PRE[v], { pre: v }); delete TH.n; }
   else if (a === 'img') return pickImg(v === 'img' ? 720 : v === 'hero' ? 640 : 160, v === 'avS' || v === 'avM', d => { TH[v] = d; save(); render(); });
@@ -1413,6 +1584,7 @@ async function pickArc(i) {
       S.stat.arcs = (S.stat.arcs || 0) + 1; gain(10, 25, '剧情通关');
       sys('【' + a.n + '】完结：' + a.end);
       S.evLog.unshift({ ts: Date.now(), n: a.n + '（连续剧情）', pick: a.hist.map(x => x.pick).join(' → '), camp: a.end }); S.evLog = S.evLog.slice(0, 5);
+    hist('event', a.n + '（连续剧情）：' + a.hist.map(x => x.pick).join(' → ') + (a.end ? ' → ' + a.end : ''));
     } else {
       a.t = fill(String(nx.t)); a.o = nx.o.map(q => fill(String(q))).slice(0, 3); while (a.o.length < 3) a.o.push((fm ? GENT : SOT)[a.o.length]);
       a.avail = Date.now() + rnd(1, 4) * 36e5;
@@ -1449,13 +1621,14 @@ async function runMeet() {
   const said = (t && String(t).trim()) || '（太紧张了，一句话都没说出来）';
   await work(async () => {
     const c0 = co.isGroup ? pick(co.members) : co;
-    const j = await ask(`你是「${c0.name}」，一位明星。${card(c0)}\n${co.isGroup ? '你所在的团体是「' + co.name + '」。\n' : ''}你正在${m.kind}上和粉丝{nick}面对面，只有几十秒。亲密度等级：${LV[lvI()][1]}。粉丝对你说：${said}\n用你的性格回应（2~3 句，真实自然，用{nick}称呼，不要太黏人），再写 sign：给{nick}的签名寄语（一句话，不超过 20 字）。只输出 JSON：{"text":"...","sign":"..."}`, '开始');
+    const j = await ask(`你是「${c0.name}」，一位明星。${card(c0)}\n${co.isGroup ? '你所在的团体是「' + co.name + '」。\n' : ''}你正在${m.kind}上和粉丝{nick}面对面，只有几十秒。亲密度等级：${LV[lvI()][1]}。粉丝对你说：${said}\n用你的性格回应（2~3 句，真实自然，用{nick}称呼，不要太黏人），再写 sign：给{nick}的签名寄语（一句话，不超过 20 字）。只输出 JSON：{"text":"...","sign":"..."}`, '开始', 'off');
     if (!j.text) throw new Error('没有生成内容，再入场一次吧（排队序号还在）');
     const sign = fill(j.sign || '谢谢你来');
     cp({ k: 'me', text: said, m: 'fan' });
     cp({ k: 'star', text: fill(j.text), m: 'fan', mem: co.isGroup ? c0.id : '' });
     cp({ k: 'keep', text: sign, kind: m.kind, who: c0.name, m: 'fan' });
     S.keeps.unshift({ ts: Date.now(), ch, kind: m.kind, who: c0.name, sign }); S.keeps = S.keeps.slice(0, 30);
+    hist('meet', m.kind + '：我说「' + clip(said, 30) + '」，纪念签「' + sign + '」', '', null, ch);
     m.ph = 'done'; m.sign = sign; S.stat.meets = (S.stat.meets || 0) + 1; gain(8, 10, m.kind); forceBottom = true;
     link('我在' + m.kind + '上和粉丝 ' + cfg.nick + ' 面对面见到了，TA 对我说：「' + clip(said, 40) + '」，我回应了并签了名', 3, ch, co.isGroup ? c0.id : '');
   });
@@ -1495,18 +1668,22 @@ async function onAct2(a, v) {
     case 'arc': await pickArc(+v); return true;
     case 'live': openLive(v); return true;
     case 'livex': closeLive(); return true;
+    case 'hf': hFilter = v; render(); return true;
+    case 'alv': albView(v); return true;
+    case 'alc': { const e = $('fanAlv'); if (e) e.remove(); return true; }
+    case 'alx': { S.album = (S.album || []).filter(a => a.id !== v); const e = $('fanAlv'); if (e) e.remove(); cleanPics(); save(); render(); return true; }
     case 'idolgen': await idolGen(v); return true;
     case 'lvsend': liveSend(); return true;
     case 'repic': {
       const [pid, cid] = v.split('|'), p = S.posts.find(q => q.id === pid), pc = p && (p.pics || []).find(q => q.id === cid); if (!pc) return true;
       const s0 = await uiPrompt('想让这张画面是什么样？\n（留空 = 照原来的画面再来一次）', pc.scene); if (s0 === null || s0 === undefined) return true;
       const s = String(s0).trim(); if (s) pc.scene = s.slice(0, 220);
-      if (picOn()) await genPic(p, pc, true); else { pc.st = 'card'; delete PICS[pc.id]; delete pc.url; toast('还没开生图，画面文字已按你写的改了'); save(); render(); }
+      if (picOn()) await genPic(p, pc, true); else { pc.st = 'card'; delete PICS[pc.id]; delete pc.url; albumAdd(p, pc); toast('还没开生图，画面文字已按你写的改了'); save(); render(); }
       return true;
     }
     case 'ownpic': {
       const [pid, cid] = v.split('|'), p = S.posts.find(q => q.id === pid), pc = p && (p.pics || []).find(q => q.id === cid); if (!pc) return true;
-      pickImg(640, false, d => { PICS[pc.id] = d; delete pc.url; pc.st = 'ok'; save(); render(); });
+      pickImg(640, false, d => { PICS[pc.id] = d; delete pc.url; pc.st = 'ok'; albumAdd(p, pc); save(); render(); });
       return true;
     }
     case 'mapply': {

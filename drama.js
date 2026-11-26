@@ -354,6 +354,7 @@
         t += memText(c, s) + (grp ? memOthers(cs.slice(1), s) : '') + stageText(s) + styleText(s) + footText(s);
         if (s.summary) t += '\n\n===前情提要（这场戏更早发生的事，只当事实，别复述）===\n' + s.summary;
         if (f.mem === 'none') t += '\n\n【说明】这是一段独立的经历，你只知道上面这些信息；你不知道我们在手机上聊过什么，别提起。';
+        try { if (window.RB && RB.live) t += RB.live(true); } catch (e) { }   // 内置准则·活人感（线下），玩家看不见
         t += '\n\n===最后再提醒===\n你就是' + cs.map((x) => x.name).join('、') + '本人，这是你真实经历的一刻。面对面：没有任何表情符号、颜文字、^^、~ 之类的符号；不用打字聊天的腔调和卖萌口癖，情绪放进神态、动作和语气里；性格不变，不要比自己更温柔、更话多、更迎合我。';
         return t;
     }
