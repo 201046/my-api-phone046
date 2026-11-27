@@ -113,6 +113,7 @@ let S = Object.assign({
   ach: {}, achInit: 0, idol: {}, live: {}, lr: {}, sch: {}, hist: [], album: [], tr: {}, picN: { d: '', n: 0 }, stat: {}, wk: null, wkLast: null, wkNew: 0, ms: {}, arc: {}, meet: {}, pity: {}, keeps: [],
 }, jg('ffS', {}));
 let tab = 'chat', subTab = 'all', meSub = 'ov';
+let hub = true, goDirect = false;   // hub：先看到「粉丝 / 明星」两个大按钮；goDirect：从通知横幅点进来时跳过
 let picker = null;
 let busy = false, pendFlipTimer = null, repTo = '', lastTry = 0, forceBottom = false, trayOpen = false;
 
@@ -159,6 +160,13 @@ const lvI = () => lvAt();
 const dn = () => { if (S.dayN.d !== dayKey(0)) S.dayN = { d: dayKey(0), reply: 0, heart: 0, vote: 0, tix: 0 }; return S.dayN; };
 const myPosts = () => S.posts.filter(p => p.ch === S.charId);
 const mineChat = () => S.chat.filter(x => x.m === S.mode && x.ch === S.charId);
+/* 旧存档里「帖子抄进聊天」的那一份：帖子只在广场显示，聊天里不再重复（翻牌回复不算） */
+const isMirror = it => it.k === 'star' && !!it.pid && !it.flip && S.posts.some(q => q.id === it.pid && q.by === 'star');
+function unreadOf(id) {
+  const xs = X(id), sf = xs.seenF != null ? xs.seenF : xs.seen;
+  return S.chat.filter(q => q.ch === id && q.m === 'fan' && (q.k === 'dm' || q.k === 'ask' || q.k === 'live' || (q.k === 'star' && !isMirror(q))) && q.ts > xs.seen).length
+    + S.posts.filter(p => p.ch === id && p.by === 'star' && p.ts > sf).length;
+}
 const fanList = () => fans.map(f => f.n + '（' + f.k + (f.g ? '，' + f.g + '性' : '') + '：' + f.s + (f.love >= 3 ? '；和' + cfg.nick + '很熟' : '') + (f.rival ? '；跟' + f.rival + '不对付' : '') + (f.mem && f.mem.length ? '；记得' + cfg.nick + '说过：' + f.mem.slice(-2).map(m => '「' + m.t + '」').join('') : '') + '）').join('\n');
 const myWords = () => mineChat().filter(x => x.k === 'me' && x.text).slice(-4).map(x => '「' + clip(x.text, 50) + '」').join('、') || '（还没有）';
 const lvLine = () => '亲密度等级：' + LV[lvI()][1] + '（' + X().intim + '）。' + (lvI() >= 3 ? cfg.nick + '已是你印象很深的粉丝，可以自然提起TA之前说过的话。' : '');
@@ -462,6 +470,15 @@ function histHtml() {
 }
 const teamCard = it => `<div class="ff-team"><div class="ff-team-h">成员日常 · ${esc(it.title || '')}</div>${(it.lines || []).map(l => { const m = memById(l.mem); return `<div class="ff-team-l"><b>${esc(m ? m.name : '成员')}</b><span>${esc(l.t)}</span></div>`; }).join('')}<small>粉丝偷看到的花絮 · ${fmtTime(it.ts)}</small></div>`;
 
+/* 私信 / 今日一问 和动态内容几乎一样（AI 在同一次回复里写重复了）时，丢掉私信，不让它出现两遍 */
+const normTx = x => String(x || '').replace(/[\s\p{P}\p{S}]/gu, '');
+function simTx(a, b) {
+  a = normTx(a); b = normTx(b); if (!a || !b) return 0;
+  if (a.includes(b) || b.includes(a)) return 1;
+  const g = x => { const r = new Set(); for (let i = 0; i < x.length - 1; i++) r.add(x.slice(i, i + 2)); return r; };
+  const A = g(a), B = g(b); let k = 0; A.forEach(y => { if (B.has(y)) k++; });
+  return k / Math.max(1, Math.min(A.size, B.size));
+}
 async function genStar(n, forceLive) {
   const c = star(); if (!c) return;
   schSync();
@@ -499,7 +516,7 @@ ${S.fanRep.length ? '{nick}最近在评论区回复过粉丝：' + S.fanRep.map(
 规则：
 - posts：${postRule}
 - comments：${n > 0 ? '写 ' + cfg.cmts + ' 条粉丝评论（针对最后一条），风格各异，可@互相回复，不要全是夸，偶尔有酸的或聊题外话；「不对付」的粉丝会互怼' : '返回空数组 []'}
-${schRule}${teamRule}${liveRule}${wantDm ? (G ? '- dm：额外一条只发给{nick}一个人的专属私信，形如 {' + WM + ',"text":"..."}（2~3句，更私人更真）\n' : '- dm：额外写一条只发给{nick}一个人的专属私信（2~3句，更私人更真，可以提起TA之前说过的话）\n') : ''}${wantAsk ? (G ? '- ask：额外抛一个今天想问粉丝的小问题，形如 {' + WM + ',"text":"..."}（一句话，有趣）\n' : '- ask：额外抛一个今天想问粉丝的小问题（一句话，有趣、能引发聊天，别太沉重）\n') : ''}只输出 JSON：{"posts":[...],"comments":[{"fan":"昵称","text":"...","re":序号可省略}]${chgRoll ? ',"sch":{...}' : ''}${wantTeam ? ',"team":{...}' : ''}${wantDm ? ',"dm":' + (G ? '{' + WM + ',"text":"..."}' : '"..."') : ''}${wantAsk ? ',"ask":' + (G ? '{' + WM + ',"text":"..."}' : '"..."') : ''}${wantLive ? ',"live":{...}' : ''}}`;
+${schRule}${teamRule}${liveRule}${wantDm ? (G ? '- dm：额外一条只发给{nick}一个人的专属私信，形如 {' + WM + ',"text":"..."}（2~3句，更私人更真；内容必须和 posts 里的每一条都不一样，不能复制或改写动态）\n' : '- dm：额外写一条只发给{nick}一个人的专属私信（2~3句，更私人更真，可以提起TA之前说过的话；内容必须和 posts 里的每一条都不一样，不能复制或改写动态）\n') : ''}${wantAsk ? (G ? '- ask：额外抛一个今天想问粉丝的小问题，形如 {' + WM + ',"text":"..."}（一句话，有趣）\n' : '- ask：额外抛一个今天想问粉丝的小问题（一句话，有趣、能引发聊天，别太沉重）\n') : ''}只输出 JSON：{"posts":[...],"comments":[{"fan":"昵称","text":"...","re":序号可省略}]${chgRoll ? ',"sch":{...}' : ''}${wantTeam ? ',"team":{...}' : ''}${wantDm ? ',"dm":' + (G ? '{' + WM + ',"text":"..."}' : '"..."') : ''}${wantAsk ? ',"ask":' + (G ? '{' + WM + ',"text":"..."}' : '"..."') : ''}${wantLive ? ',"live":{...}' : ''}}`;
   askX = tacitReq(c);
   const j = await ask(sysP, '最近的动态：\n' + recent());
   const ps = (Array.isArray(j.posts) ? j.posts : []).slice(0, nz).map(normPost).map((m, i) => ({
@@ -514,7 +531,7 @@ ${schRule}${teamRule}${liveRule}${wantDm ? (G ? '- dm：额外一条只发给{ni
   if (chgRoll && j.sch) applySch(ch, j.sch, ct);
   if (ps.length) addCmts(ps[ps.length - 1], j.comments);
   ps.forEach(p => {
-    S.posts.push(p); cp({ k: 'star', pid: p.id, text: p.text, ts: p.ts, m: 'fan', mem: p.mem });
+    S.posts.push(p);
     if (p.kind === 'essay') { S.stat.essay = (S.stat.essay || 0) + 1; hist('essay', p.title || clip(p.text, 20), p.id, { t: p.text }, ch); }
   });
   if (tl.length >= 2) {
@@ -523,10 +540,12 @@ ${schRule}${teamRule}${liveRule}${wantDm ? (G ? '- dm：额外一条只发给{ni
     hist('team', ttl, '', { lines: tl.map(l => ({ n: (memById(l.mem) || {}).name || '成员', t: l.t })) }, ch);
     tacitSave(c, {}, tl);
   }
-  if (dm.text) { dk.dm = 1; cp({ k: 'dm', text: fill(dm.text), m: 'fan', mem: G ? resolveWho(c, dm.who) : '' }); }
-  if (ak.text) { dk.ask = 1; cp({ k: 'ask', aid: uid(), text: fill(ak.text), m: 'fan', mem: G ? resolveWho(c, ak.who) : '' }); }
+  const dupPool = ps.map(q => q.text).concat(S.posts.filter(q => q.by === 'star' && q.ch === ch).slice(-6).map(q => q.text));
+  const isDup = tx => dupPool.some(q => simTx(q, tx) > 0.6);
+  if (dm.text && !isDup(fill(dm.text))) { dk.dm = 1; cp({ k: 'dm', text: fill(dm.text), m: 'fan', mem: G ? resolveWho(c, dm.who) : '' }); }
+  if (ak.text && !isDup(fill(ak.text))) { dk.ask = 1; cp({ k: 'ask', aid: uid(), text: fill(ak.text), m: 'fan', mem: G ? resolveWho(c, ak.who) : '' }); }
   S.fanRep = []; S.lastGen[ch] = Date.now(); tacitSave(c, j, ps);
-  if (ps.length) { const l = ps[ps.length - 1]; ping(l.kind === 'essay' && l.title ? '写了一篇小作文：' + l.title : l.text === '[照片]' ? '发了一张照片' : l.text); }
+  if (ps.length) { const l = ps[ps.length - 1]; ping(l.kind === 'essay' && l.title ? '写了一篇小作文：' + l.title : l.text === '[照片]' ? '发了一张照片' : l.text, undefined, 'feed'); }
   if (lj) startLive(lj, G ? resolveWho(c, lj.who) : '');
   schSync(); save();
   (async () => { for (const p of ps) await queuePics(p); })();
@@ -703,10 +722,10 @@ async function dueFlips() {
         (x.q && x.kind !== 'ask' ? '你被回复的消息：' + x.q + '\n' : '') + '粉丝{nick}说：' + x.t);
       if (j.text) {
         const t = fill(j.text);
-        cp({ k: 'star', text: t, q: x.t, flip: 1, pid: x.pid || '', m: 'fan', ch: x.ch, mem: co.isGroup ? c.id : '' });
+        if (!(x.kind === 'cmt' && p)) cp({ k: 'star', text: t, q: x.t, flip: 1, pid: x.pid || '', m: 'fan', ch: x.ch, mem: co.isGroup ? c.id : '' });
         if (x.kind === 'cmt' && p) p.cmts.push({ n: c.name, t, ts: Date.now(), star: 1, me: 0, ch: 0 });
         if (x.kind === 'ask') { const a = S.chat.find(q => q.k === 'ask' && q.aid === x.aid); if (a) a.picked = 1; }
-        S.flips++; wk().flips++; gain(5, 6, '被翻牌了'); ping(t, x.ch);
+        S.flips++; wk().flips++; gain(5, 6, '被翻牌了'); ping(t, x.ch, x.kind === 'cmt' && p ? 'feed' : 'chat');
         link('我在粉丝平台 Fanfare 上当明星，' + cfg.nick + '是我的粉丝。TA 留言「' + clip(x.t, 40) + '」，我翻牌回了：「' + clip(t, 50) + '」', 2, x.ch, co.isGroup ? c.id : '');
       }
     } catch (e) { x.tr = (x.tr || 0) + 1; if (x.tr < 3) { x.at = Date.now() + 3e5; continue; } }   // 生成失败：5 分钟后重试，最多 3 次
@@ -849,7 +868,7 @@ async function pickEv(i) {
       j = await ask(`你在模拟类似 Bubble 的明星粉丝平台。明星是「${c.name}」。${card(c)}\n今日事件：${e.n}，${e.t}\n粉丝{nick}的态度：${o.t}（${o.tone}）\n粉丝库：\n${fanList()}\n写：star=明星看到后发给{nick}的一条短消息（真实自然，一两句${c.isGroup ? '；团体时 star 写成带 who（成员名）和 text 两个字段的对象' : ''}）；comments=${cfg.cmts} 条粉丝评论（对事件有不同反应，会分成不同阵营，可互怼）；camp=一句话概括粉丝圈走向。只输出 JSON：{"star":"...","comments":[{"fan":"昵称","text":"...","re":序号可省略}],"camp":"..."}`, '最近：\n' + recent());
       const sm = normMsg(j.star || ''); if (sm.text) {
         const p = { id: uid(), ts: Date.now(), by: 'star', text: fill(sm.text), mem: c.isGroup ? resolveWho(c, sm.who) : '', cmts: [], ch: S.charId }; addCmts(p, j.comments);
-        S.posts.push(p); cp({ k: 'star', pid: p.id, text: p.text, m: 'fan', mem: p.mem }); ping(p.text);
+        S.posts.push(p); ping(p.text, undefined, 'feed');
       }
       link('粉丝平台 Fanfare 上发生了「' + e.n + '」，' + cfg.nick + '的态度是：' + o.t, 2);
     } else {
@@ -868,6 +887,7 @@ async function pickEv(i) {
 
 /* ═════════ UI ═════════ */
 const TABS = [['list', 'Stars', '明星'], ['chat', 'Chat', '聊天'], ['feed', 'Feed', '广场'], ['act', 'Events', '活动'], ['me', 'Me', '我的']];
+const tabsNow = () => (S.mode === 'star' ? TABS.map(t => (t[0] === 'chat' ? ['chat', 'Stream', '互动'] : t)) : TABS);
 
 function applyTheme() {
   const el = $('fanfareApp'); if (!el) return;
@@ -921,7 +941,7 @@ function stripHtml() {
   const bg = TH.hero ? `style="background-image:linear-gradient(color-mix(in srgb,var(--ff-card) 55%,transparent),color-mix(in srgb,var(--ff-card) 80%,transparent)),url('${TH.hero}');background-size:cover;background-position:center"` : '';
   const name = fm ? sname() : cfg.nick;
   return `<div class="ff-strip" ${bg}><div class="ff-st-tap" data-act="tolist">${av(fm ? 'star' : 'me', name)}<div class="ff-st-i"><b>${esc(name)}${fm && c.isGroup ? '<span class="ff-gbadge">Group</span>' : ''}</b><small>${sub}</small></div></div>
-    ${tab === 'chat' ? '<button class="ff-sbtn" data-act="search">' + ICON.search + '</button>' : ''}<button class="ff-mpill" data-act="mode" data-v="${fm ? 'star' : 'fan'}">${IC.swap}${fm ? '粉丝视角' : '明星视角'}</button></div>`;
+    ${tab === 'chat' ? '<button class="ff-sbtn" data-act="search">' + ICON.search + '</button>' : ''}</div>`;
 }
 
 /* ── 聊天页（泡泡式） ── */
@@ -950,8 +970,8 @@ function msgHtml0(it, p0) {
 }
 function chatBox() {
   const c = star(); if (!c) return '<p class="ff-d">还没有角色，先去「微信」里创建一位吧。</p>';
-  const items = mineChat().filter(chatMatch), fm = S.mode === 'fan'; let h = '', ld = '', lp = '';
-  if (!items.length && sq) h = '<div class="ff-sys"><span>没有找到「' + esc(sq) + '」</span></div>'; else if (!items.length) h = `<div class="ff-sys"><span>${fm ? '订阅成功！打开就会收到 TA 的消息' : '发第一条动态吧，TA 可能正匿名看着你'}</span></div>`;
+  const items = mineChat().filter(it => !isMirror(it)).filter(chatMatch), fm = S.mode === 'fan'; let h = '', ld = '', lp = '';
+  if (!items.length && sq) h = '<div class="ff-sys"><span>没有找到「' + esc(sq) + '」</span></div>'; else if (!items.length) h = `<div class="ff-sys"><span>${fm ? '这里放 TA 的私信和回复，动态在「广场」里看' : '发第一条动态吧，TA 可能正匿名看着你'}</span></div>`;
   items.forEach(it => {
     const d = dayLabel(it.ts); if (d !== ld) { h += `<div class="ff-sys"><span>${d}</span></div>`; ld = d; }
     h += msgHtml(it, lp); lp = it.k === 'fan' ? it.pid : '';
@@ -973,8 +993,8 @@ function listHtml() {
   let h = `<div class="ff-section-title">我的明星 <span>${S.subs.length} 个订阅</span></div>`;
   S.subs.forEach(id => {
     const co = chObj(id); if (!co) return;
-    const xs = X(id), items = S.chat.filter(q => q.ch === id && q.m === S.mode && q.k !== 'sys'), last = items[items.length - 1];
-    const un = fm ? S.chat.filter(q => q.ch === id && q.m === 'fan' && (q.k === 'star' || q.k === 'dm' || q.k === 'ask' || q.k === 'live') && q.ts > xs.seen).length : 0;
+    const xs = X(id), items = S.chat.filter(q => q.ch === id && q.m === S.mode && q.k !== 'sys' && !isMirror(q)), last = items[items.length - 1];
+    const un = fm ? unreadOf(id) : 0;
     const sub = fm ? LV[lvAt(id)][1] + ' · 陪伴 ' + (Math.floor((Date.now() - xs.since) / 864e5) + 1) + ' 天' : '热度 ' + S.hot + (xs.endDone ? ' · 已坦白' : ' · 匿名线 ' + xs.leak + '/' + cfg.leakAt);
     const avh = co.isGroup ? avGroup(co) : (id === S.charId ? av('star', co.name) : avChar(co));
     const lm = last && last.mem ? memById(last.mem) : null;
@@ -1103,12 +1123,21 @@ function updComp() {
   r.classList.toggle('hidden', !ref); r.innerHTML = ref ? `<span>回复：${esc(clip(ref.text, 26))}</span><button data-act="unrep">${IC.close}</button>` : '';
   $('fanTray').classList.add('hidden');
 }
+function hubHtml() {
+  const un = unreadAll(), fol = Number(S.fol || cfg.followers).toLocaleString('zh-CN');
+  return `<div class="ff-hub"><div class="ff-hub-h"><i class="ff-script">Fanfare</i><small>今天想站在哪一边？</small></div>
+    <button class="ff-hub-b" data-act="enter" data-v="fan"><span class="ff-hub-k">FAN</span><b>我当粉丝</b><small>TA 是明星：订阅、翻牌、看 TA 的动态和私信</small><em class="ff-hub-m">订阅 ${(S.subs || []).length} 位</em>${un ? `<i class="ff-ub">${un}</i>` : ''}</button>
+    <button class="ff-hub-b star" data-act="enter" data-v="star"><span class="ff-hub-k">STAR</span><b>我当明星</b><small>我是明星：发动态给粉丝看，TA 在评论区匿名当粉丝</small><em class="ff-hub-m">热度 ${S.hot} · ${fol} 粉丝</em></button></div>`;
+}
 function render(bottom) {
   const b = $('fanBody'); if (!b) return;
   try {
-    applyTheme(); chkAch();
-    $('fanNav').innerHTML = TABS.map(t => `<button data-tab="${t[0]}" aria-label="${t[2]}" class="${tab === t[0] ? 'on' : ''}">${TIC[t[0]]}<span>${t[1]}</span>${(t[0] === 'act' && actDot()) || (t[0] === 'list' && unreadAll()) ? '<i class="ff-nd"></i>' : ''}</button>`).join('');
-    $('fanTitle').textContent = 'Fanfare';
+    applyTheme();
+    ['fanNav', 'fanStrip'].forEach(i => { const e = $(i); if (e) e.style.display = hub ? 'none' : ''; });
+    if (hub) { $('fanTitle').textContent = 'Fanfare'; $('fanRef').style.visibility = 'hidden'; $('fanComp').classList.add('hidden'); b.innerHTML = hubHtml(); accent(b); b.scrollTop = 0; paintBadge(); return; }
+    chkAch();
+    $('fanNav').innerHTML = tabsNow().map(t => `<button data-tab="${t[0]}" aria-label="${t[2]}" class="${tab === t[0] ? 'on' : ''}">${TIC[t[0]]}<span>${t[1]}</span>${(t[0] === 'act' && actDot()) || (t[0] === 'list' && unreadAll()) ? '<i class="ff-nd"></i>' : ''}</button>`).join('');
+    $('fanTitle').textContent = S.mode === 'fan' ? 'Fanfare · 粉丝' : 'Fanfare · 明星';
     $('fanRef').style.visibility = S.mode === 'fan' ? 'visible' : 'hidden';
     const top = b.scrollTop, near = b.scrollHeight - b.scrollTop - b.clientHeight < 140;
     const cs = allChars();
@@ -1124,6 +1153,7 @@ function render(bottom) {
     catch (e2) { html = `<p class="ff-d" style="color:var(--ff-hot)">渲染出错：${esc(String(e2))}</p>`; }
     b.innerHTML = html; accent(b);
     if (tab === 'chat' && star() && appOpen()) X().seen = Date.now();
+    if (tab === 'feed' && star() && appOpen()) X().seenF = Date.now();
     if (tab === 'chat' && (forceBottom || bottom && near)) b.scrollTop = b.scrollHeight; else b.scrollTop = top;
     forceBottom = false; updComp(); paintBadge(); if (pv) paintPost();
   } catch (e) { console.error('[Fanfare]', e); }
@@ -1132,7 +1162,7 @@ function migrate() {
   S.v3 = 1; if (!S.fol) S.fol = cfg.followers;
   S.posts.forEach(p => { if (!p.ch) p.ch = S.charId; });
   if (!S.chat.length) S.posts.forEach(p => {
-    if (p.by === 'star') cp({ k: 'star', pid: p.id, text: p.text, ts: p.ts, m: 'fan', ch: p.ch });
+    if (p.by === 'star') return;
     else { cp({ k: 'me', pid: p.id, text: p.text, ts: p.ts, m: 'star', ch: p.ch }); p.cmts.forEach((q, i) => cp({ k: 'fan', pid: p.id, cix: i, n: q.n, text: q.t, ta: q.ch ? 1 : 0, m: 'star', ts: q.ts, ch: p.ch })); }
   });
   save();
@@ -1141,6 +1171,7 @@ function migrate() {
 /* ── 交互 ── */
 async function onAct(a, v, el) {
   if (await onAct2(a, v, el)) return;
+  if (a === 'enter') { S.mode = v; hub = false; subTab = 'all'; repTo = ''; tab = v === 'fan' ? 'feed' : 'chat'; forceBottom = tab === 'chat'; save(); render(true); if (v === 'fan') { dueFlips(); scheduleDueFlips(); autoCatch(); } return; }
   if (a === 'mode') { S.mode = v; subTab = 'all'; repTo = ''; forceBottom = true; }
   else if (a === 'tolist') tab = 'list';
   else if (a === 'open') { if (!chObj(v)) return; S.charId = v; tab = 'chat'; repTo = ''; forceBottom = true; save(); render(true); return autoCatch(); }
@@ -1341,26 +1372,26 @@ async function osNotify(title, body, tag) {
     new Notification(title, o);
   } catch (e) {}
 }
-function banner(title, text, ch) {
+function banner(title, text, ch, tb) {
   if (appOpen()) return;
   const host = ($('callScreen') && $('callScreen').parentElement) || document.body;
   const old = $('fanBanner'); if (old) old.remove();
   const b = document.createElement('div'); b.id = 'fanBanner'; b.className = 'ff-ban';
   b.innerHTML = `<div class="ff-ban-ic" style="background:${esc(TH.ac)}">${ICON.mega}</div><div class="ff-ban-t"><b>${esc(title)}</b><span>${esc(clip(text, 40))}</span></div>`;
-  b.onclick = () => { b.remove(); if (ch && chObj(ch)) { S.charId = ch; tab = 'chat'; forceBottom = true; save(); } try { openApp('fanfare'); } catch (e) {} };
+  b.onclick = () => { b.remove(); if (ch && chObj(ch)) { S.charId = ch; S.mode = 'fan'; goDirect = true; tab = tb || 'chat'; forceBottom = tab === 'chat'; save(); } try { openApp('fanfare'); } catch (e) {} };
   host.appendChild(b); setTimeout(() => { if (b.parentNode) b.remove(); }, 5000);
 }
-function ping(t, ch) {
+function ping(t, ch, tb) {
   try {
     const id = ch || S.charId, co = chObj(id), nm = co ? (co.isGroup || id !== S.charId ? co.name : sname()) : sname();
     if (document.visibilityState === 'hidden') osNotify(nm, clip(t, 60), 'ff-' + id);
-    else banner(nm, t, id);
+    else banner(nm, t, id, tb);
   } catch (e) {}
   paintBadge();
 }
 function unreadAll() {
   let n = 0;
-  (S.subs || []).forEach(id => { const xs = X(id); n += S.chat.filter(q => q.ch === id && q.m === 'fan' && (q.k === 'star' || q.k === 'dm' || q.k === 'ask' || q.k === 'live') && q.ts > xs.seen).length; });
+  (S.subs || []).forEach(id => { n += unreadOf(id); });
   return n;
 }
 function todoN() {
@@ -1588,7 +1619,7 @@ async function pickArc(i) {
       const sm_ = normMsg(j.star || '');
       if (sm_.text) {
         const p = { id: uid(), ts: Date.now(), by: 'star', text: fill(sm_.text), mem: c.isGroup ? resolveWho(c, sm_.who) : '', cmts: [], ch }; addCmts(p, j.comments);
-        S.posts.push(p); cp({ k: 'star', pid: p.id, text: p.text, m: 'fan', mem: p.mem }); ping(p.text, ch);
+        S.posts.push(p); ping(p.text, ch, 'feed');
       }
     } else {
       const p = { id: uid(), ts: Date.now(), by: 'me', text: '【' + a.n + '】' + o.t, cmts: [], ch }; addCmts(p, j.comments);
@@ -1669,7 +1700,7 @@ function pickerHtml() {
 function initPtr() {
   const b = $('fanBody'), p = $('fanPtr'); if (!b || !p) return;
   let y0 = 0, dy = 0, on = false;
-  const ok = () => (tab === 'chat' || tab === 'feed') && S.mode === 'fan' && !busy && b.scrollTop <= 0;
+  const ok = () => !hub && (tab === 'chat' || tab === 'feed') && S.mode === 'fan' && !busy && b.scrollTop <= 0;
   b.addEventListener('touchstart', e => { if (!ok() || e.touches.length !== 1) { on = false; return; } y0 = e.touches[0].clientY; dy = 0; on = true; }, { passive: true });
   b.addEventListener('touchmove', e => {
     if (!on) return; dy = e.touches[0].clientY - y0;
@@ -1761,7 +1792,7 @@ function msgHtml(it, p0) {
 }
 
 /* ═════════ v5：黑白线条风 · IG 式帖子 / 详情 / 发帖 / 底部面板 ═════════ */
-const I24 = (p, w, fill) => `<svg viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I24 = (p, w, fill) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const I28 = (p, fill, w) => `<svg viewBox="0 0 28 28" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${w || 1.7}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const P_HEART = '<path d="M14 24.2C14 24.2 3.6 17.6 3.6 10.4 3.6 7 6.1 4.6 9.1 4.6c2 0 3.8 1.1 4.9 2.9 1.1-1.8 2.9-2.9 4.9-2.9 3 0 5.5 2.4 5.5 5.8 0 7.2-10.4 13.8-10.4 13.8z"/>';
 const P_CMT = '<path d="M14 3.8C8.9 3.8 4.8 7.6 4.8 12.4c0 4.5 3.8 8.1 8.6 8.5l6.2 2.1-1-4.1c3.1-1.3 4.6-3.6 4.6-6.5C23.2 7.6 19.1 3.8 14 3.8z"/>';
@@ -1846,12 +1877,13 @@ function postCard(p, o) {
   const avh = pm ? avChar(pm) : av(mine ? 'me' : 'star', nm), pics = p.pics || [], tx = p.text === '[照片]' ? '' : (p.text || '');
   let media, mcls = '';
   if (pics.length) media = `<div class="fp-slides">${pics.map(pc => `<div class="fp-slide">${picBody(pc)}</div>`).join('')}</div>${pics.length > 1 ? `<span class="fp-count">1/${pics.length}</span>` : ''}`;
-  else { mcls = ' poster'; media = `<div class="fp-poster">${p.kind === 'essay' && p.title ? `<div class="fp-po-h">${esc(p.title)}</div>` : ''}<div class="fp-po-t${tx.length > 90 ? ' long' : ''}">${esc(tx)}</div><span class="fp-po-s">Fanfare</span><span class="fp-po-d">${dateEn(p.ts)}</span></div>`; }
-  const cap = pics.length ? ((tx ? tx + ' ' : '') + (/#\S/.test(tx) ? '' : tagsOf(p))).trim() : tagsOf(p);
+  else { media = ''; }
+  const cap = ((tx ? tx + ' ' : '') + (/#\S/.test(tx) ? '' : tagsOf(p))).trim();
+  const capH = `<div class="fp-cap${pics.length ? '' : ' fp-txt'}"${!pics.length && !o.full && !o.pv ? ` data-act="popen" data-v="${p.id}"` : ''}><b>${esc(nm)}</b><span>${!pics.length && p.kind === 'essay' && p.title ? `<strong class="fp-cap-h">${esc(p.title)}</strong>` : ''}${esc(cap)}</span></div>`;
   const cm = p.cmts || [], n = cm.length, pend = S.pend.some(x => x.pid === p.id);
   const foot = (o.full || o.pv) ? '' : (n ? `<button class="fp-all" data-act="popen" data-v="${p.id}">View all ${n} comment${n > 1 ? 's' : ''}</button>${cm.slice(-2).map(x => `<div class="fp-prev"><b>${esc(x.n)}</b>${esc(clip(x.t, 60))}</div>`).join('')}` : `<button class="fp-all" data-act="pcmt" data-v="${p.id}">Add a comment…</button>`);
   return `<article class="fp${o.full ? ' fp-full' : ''}" data-pid="${p.id}"><header class="fp-h">${avh}<div class="fp-who" data-act="pwho"><b>${esc(nm)}${mine ? '' : IC.ver}</b><small>${esc(locOf(p))}</small></div><button class="fp-dots" data-act="pmenu" data-v="${p.id}" aria-label="More">${IC.dots}</button></header>
-    <div class="fp-media${mcls}" data-act="pmedia" data-v="${p.id}">${media}</div>${pics.length > 1 ? `<div class="fp-dotsrow">${pics.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}${barHtml(p)}${likesHtml(p)}<div class="fp-cap"><b>${esc(nm)}</b><span>${esc(cap)}</span></div>${foot}<div class="fp-time">${ago(p.ts)}${pend ? '<span class="fp-pend">待翻牌…</span>' : ''}</div></article>`;
+    ${pics.length ? `<div class="fp-media" data-act="pmedia" data-v="${p.id}">${media}</div>` : capH}${pics.length > 1 ? `<div class="fp-dotsrow">${pics.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}${barHtml(p)}${likesHtml(p)}${pics.length ? capH : ''}${foot}<div class="fp-time">${ago(p.ts)}${pend ? '<span class="fp-pend">待翻牌…</span>' : ''}</div></article>`;
 }
 function feedHtml() {
   const c = star(); if (!c) return '<p class="ff-d">还没有角色，先去「微信」里创建一位吧。</p>';
@@ -2092,7 +2124,7 @@ function ensure() {
     <div class="ff-comp-row"><input id="fanIn" maxlength="200" autocomplete="off"><button class="ff-send" id="fanSend" aria-label="发送">${IC.up}</button></div></div>
   <div class="ff-nav" id="fanNav"></div>`;
   ($('callScreen') ? $('callScreen').parentElement : document.body).appendChild(el);
-  $('fanBack').onclick = () => goHome();
+  $('fanBack').onclick = () => { if (hub) goHome(); else { hub = true; repTo = ''; closeOv(); render(); } };
   $('fanNav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; forceBottom = tab === 'chat'; render(); } };
   el.onclick = e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { if (b.dataset.act !== 'noop' && b.closest('#fanSheet')) closeSheet(); onAct(b.dataset.act, b.dataset.v, b); } };
   el.oninput = onInput; el.onchange = onChange;
@@ -2100,7 +2132,7 @@ function ensure() {
   $('fanIn').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } };
   initPtr(); initSlides(el);
   let wasHid = true;
-  new MutationObserver(() => { const h = el.classList.contains('hidden'); if (h && !wasHid) closeOv(); if (!h && wasHid) { roll(); render(true); dueFlips(); scheduleDueFlips(); autoCatch(); } wasHid = h; }).observe(el, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { const h = el.classList.contains('hidden'); if (h && !wasHid) closeOv(); if (!h && wasHid) { hub = !goDirect; goDirect = false; roll(); render(true); if (!hub) { dueFlips(); scheduleDueFlips(); autoCatch(); } } wasHid = h; }).observe(el, { attributes: true, attributeFilter: ['class'] });
 }
 
 try {

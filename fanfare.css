@@ -539,3 +539,27 @@
 .fp-cm-m span+span::before,.fp-cm-m span+button::before{content:'';}
 .fp-more{display:block;width:100%;border:0;background:transparent;color:var(--ff-sub);font-family:var(--ff-script);font-style:italic;font-synthesis:none;font-size:17px;padding:14px 16px 22px;text-align:center}
 .fp-cm .ff-typing{padding:8px 0}
+
+/* ── 入口：粉丝 / 明星 两个大按钮 ── */
+.ff-hub{display:flex;flex-direction:column;gap:14px;padding:30px 18px calc(24px + env(safe-area-inset-bottom,0px))}
+.ff-hub-h{text-align:center;margin-bottom:6px}
+.ff-hub-h .ff-script{display:block;font-size:34px;color:var(--ff-ink)}
+.ff-hub-h small{display:block;margin-top:6px;font-size:12.5px;color:var(--ff-sub)}
+.ff-hub-b{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;text-align:left;font:inherit;padding:24px 20px;border-radius:var(--ff-rad);border:1px solid var(--ff-bd);background:var(--ff-card);color:var(--ff-ink)}
+.ff-hub-b:active{transform:scale(.985)}
+.ff-hub-k{font-family:var(--ff-script);font-style:italic;font-size:13px;letter-spacing:1px;color:var(--ff-sub)}
+.ff-hub-b b{font-size:22px;font-weight:600;line-height:1.2}
+.ff-hub-b small{font-size:12.5px;line-height:1.5;color:var(--ff-sub)}
+.ff-hub-m{font-style:normal;font-size:12px;margin-top:6px;color:var(--ff-sub)}
+.ff-hub-b.star{background:var(--ff-ink);border-color:var(--ff-ink);color:var(--ff-card)}
+.ff-hub-b.star .ff-hub-k,.ff-hub-b.star small,.ff-hub-b.star .ff-hub-m{color:color-mix(in srgb,var(--ff-card) 70%,transparent)}
+.ff-hub-b .ff-ub{top:14px;bottom:auto}
+
+/* ── 顶栏图标尺寸 / 纯文字帖 ── */
+#fanfareApp .app-header button svg{width:22px;height:22px}
+#fanfareApp .app-header #fanRef svg{width:20px;height:20px}
+.fp-cap.fp-txt{padding-top:4px;gap:0;line-height:1.7}
+.fp-cap.fp-txt>b{display:none}
+.fp-cap.fp-txt>span{color:var(--ff-ink);font-weight:400}
+.fp-cap-h{display:block;font-family:var(--ff-serif);font-size:17px;font-weight:700;margin-bottom:4px}
+.fp-cap.fp-txt+.fp-bar{padding-top:10px}
