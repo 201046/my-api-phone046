@@ -720,6 +720,13 @@ async function dueFlips() {
       const co = chObj(x.ch); if (!co) { x.tr = 9; throw 0; }
       const c = co.isGroup ? (co.members.find(m => m.id === x.mem) || pick(co.members)) : co;
       const p = S.posts.find(q => q.id === x.pid);
+      /* 匿名问答回复 */
+      if (x.kind === 'anonq') {
+        const aq = (S.anonQ || []).find(q => q.id === x.qid); if (!aq || aq.ansDone) { S.pend = S.pend.filter(y => y !== x); continue; }
+        const j2 = await ask(`你是「${c.name}」，一位明星。${card(c)}\n一位匿名粉丝向你提问：「${aq.q}」\n请公开回答这个问题（2~3句，真实自然，不用猜测是谁问的）。只输出 JSON：{"ans":"..."}`, '', 'none');
+        if (j2.ans) { aq.ans = fill(j2.ans); aq.ansDone = 1; cp({ k: 'aq', qtext: aq.q, ans: aq.ans, m: 'fan', ch: x.ch }); gain(3, 3, '匿名问答'); ping(aq.ans, x.ch, 'chat'); }
+        S.pend = S.pend.filter(y => y !== x); continue;
+      }
       const what = x.kind === 'ask' ? '你之前在群里问粉丝：' + x.q + '。你选中了{nick}的这条回答来回应。' : '你随手回了一条粉丝的留言（翻牌）。';
       const j = await ask(`你是「${c.name}」，一位明星。${card(c)}\n${co.isGroup ? '你所在的团体是「' + co.name + '」。\n' : ''}${what}口吻真实自然，一两句，用{nick}称呼，不要太黏人。亲密度等级：${LV[lvI()][1]}。只输出 JSON：{"text":"..."}`,
         (x.q && x.kind !== 'ask' ? '你被回复的消息：' + x.q + '\n' : '') + '粉丝{nick}说：' + x.t);
@@ -763,7 +770,7 @@ async function answerAsk(aid) {
   const t = await uiPrompt('回答 TA 的问题：\n' + a.text, '');
   if (!t || !String(t).trim()) return;
   a.done = 1; a.ans = String(t).trim(); cp({ k: 'me', text: a.ans, q: a.text, m: 'fan' }); gain(3, 3, '每日一问');
-  if (Math.random() * 100 < clamp(35 + lvI() * 6 + (S.buff > 0 ? 25 : 0), 0, 95)) {
+  if (Math.random() * 100 < clamp(50 + lvI() * 6 + (S.buff > 0 ? 25 : 0), 0, 98)) {
     let at = Date.now() + cfg.delay * 3e4 * (0.4 + Math.random() * 0.6); if (S.rushOn) { S.rushOn = 0; at = Date.now() + 2500; }
     S.pend.push({ id: uid(), kind: 'ask', aid, t: a.ans, q: a.text, ch: S.charId, mem: a.mem || '', at }); scheduleDueFlips();
   }
@@ -959,7 +966,8 @@ function msgHtml0(it, p0) {
   const fm = S.mode === 'fan', nm = sname(), mc = it.mem ? memById(it.mem) : null;
   if (it.k === 'sys') return `<div class="ff-sys"><span>${esc(it.text)}</span></div>`;
   if (it.k === 'dm') return `<div class="ff-dm${it.rv ? ' rv' : ''}"><div class="ff-dm-h"><i class="ff-script">${it.rv ? 'Fan mail' : 'Private'}</i><span>${it.rv ? esc(it.n || '匿名粉丝') + ' 的私信' : (mc ? esc(mc.name) + ' 的专属私信 · 只发给你' : '专属私信 · 只发给你')}</span></div><div class="ff-dm-t">${esc(it.text)}</div><div class="ff-dm-f">${fmtTime(it.ts)}</div></div>`;
-  if (it.k === 'ask') return `<div class="ff-ask"><div class="ff-ask-h"><i class="ff-script">Today's question</i><small>${mc ? esc(mc.name) + ' · ' : ''}今日一问</small></div><div class="ff-ask-t">${esc(it.text)}</div>${it.done ? `<div class="ff-ask-d">已回答：${esc(clip(it.ans, 40))}${it.picked ? ' · 被 TA 选中' : ''}</div>` : `<button class="ff-ask-b" data-act="ans" data-v="${it.aid}">回答</button>`}</div>`;
+  if (it.k === 'ask') { const pendingReply = it.done && !it.picked && S.pend.some(x => x.kind === 'ask' && x.aid === it.aid); return `<div class="ff-ask"><div class="ff-ask-h"><i class="ff-script">Today's question</i><small>${mc ? esc(mc.name) + ' · ' : ''}今日一问</small></div><div class="ff-ask-t">${esc(it.text)}</div>${it.done ? `<div class="ff-ask-d">已回答：${esc(clip(it.ans, 40))}${it.picked ? ' · 被 TA 选中 ✦' : (pendingReply ? '<span class="ff-ask-pend">TA 正在看大家的回答…</span>' : '')}</div>` : `<button class="ff-ask-b" data-act="ans" data-v="${it.aid}">回答</button>`}</div>`; }
+  if (it.k === 'aq') return `<div class="ff-ask"><div class="ff-ask-h"><i class="ff-script">Anonymous Q&A</i><small>匿名问答</small></div><div class="ff-aq-q" style="margin:6px 0 4px"><span class="ff-aq-label">Q</span>${esc(it.qtext)}</div><div class="ff-aq-a"><span class="ff-aq-label ans">A</span>${esc(it.ans)}</div></div>`;
   const qt = it.q ? `<div class="ff-qt">${esc(clip(it.q, 40))}</div>` : '';
   if (it.k === 'team') return teamCard(it);
   if (it.k === 'live') return liveCard(it);
@@ -1001,14 +1009,21 @@ function listStarHtml() {
   const on = new Set(S.sf || []);
   const cs = allChars().map(c => chObj(c.id)).filter(Boolean).concat((S.groups || []).map(g => chObj(g.id)).filter(Boolean));
   let h = `<div class="ff-section-title">我的粉丝角色 <span>已选 ${on.size} / ${MAXSF}</span></div>`;
-  if (!cs.length) h += '<p class="ff-d">还没有角色，先去「微信」里创建几位吧。</p>';
+  if (!cs.length) { h += '<p class="ff-d">还没有角色，先去「微信」里创建几位吧。</p>'; return h; }
+  h += '<div class="ff-sf-grid">';
   cs.forEach(co => {
     const id = co.id, sel = on.has(id), xs = X(id);
     const avh = co.isGroup ? avGroup(co) : avChar(co);
-    h += `<div class="ff-lcard${sel ? ' on' : ''}" data-act="sf" data-v="${esc(id)}">${avh}<div class="ff-lc-i"><div class="ff-lc-n"><b>${esc(co.name)}</b>${co.isGroup ? '<span class="ff-gbadge">Group</span>' : ''}</div>
-      <div class="ff-lc-p">${sel ? (xs.hid ? '马甲：' + esc(xs.hid) : '马甲还没出现') : '没选，不会来当我的粉丝'}</div><div class="ff-lc-m">${sel ? (xs.endDone ? '已坦白' : '匿名线 ' + xs.leak + '/' + cfg.leakAt) + ' · 已猜中 ' + xs.hits + ' 次' : '点一下选上'}${co.isGroup ? ' · 团体里随机一位来当粉丝' : ''}</div></div><span class="ff-lc-sw">${sel ? '已选' : '未选'}</span></div>`;
+    const info = sel ? (xs.hid ? esc(xs.hid) : (xs.endDone ? '已坦白' : '匿名中')) : '未选';
+    h += `<div class="ff-sf-cell${sel ? ' on' : ''}" data-act="sf" data-v="${esc(id)}">${avh}<div class="ff-sf-name">${esc(co.name)}${co.isGroup ? '<span class="ff-gbadge" style="font-size:9px;padding:1px 4px">团</span>' : ''}</div><div class="ff-sf-info">${info}</div>${sel ? '<div class="ff-sf-chk">✓</div>' : ''}</div>`;
   });
-  return h + `<p class="ff-note">选中的角色每次都会各用一个匿名马甲，在你发的动态下留言，你要猜哪条是谁。每位的匿名线进度、猜中次数是分开记的。最多同时选 ${MAXSF} 位，选太多会让每次发动态变慢。</p>`;
+  h += '</div>';
+  if (on.size > 0) {
+    h += `<div class="ff-card ff-pad" style="margin:8px 16px;font-size:12px;color:var(--ff-sub);line-height:1.6">`;
+    [...on].forEach(id => { const co = chObj(id), xs = X(id); if (!co) return; h += `<b>${esc(co.name)}</b>：${xs.hid ? '马甲「' + esc(xs.hid) + '」' : '马甲未出现'}，猜中 ${xs.hits} 次${xs.endDone ? '，已坦白' : '，匿名线 ' + xs.leak + '/' + cfg.leakAt}<br>`; });
+    h += '</div>';
+  }
+  return h + `<p class="ff-note">点选角色让 TA 匿名来当你的粉丝。最多同时选 ${MAXSF} 位。</p>`;
 }
 function listHtml() {
   if (S.mode === 'star') return listStarHtml();
@@ -1044,9 +1059,71 @@ function actHtml() {
     else h += `<div class="ff-evc-d">已处理${S.evRes ? '：' + esc(S.evRes.pick) + (S.evRes.camp ? '<br>粉丝圈：' + esc(S.evRes.camp) : '') : ''}</div>`;
     h += '</div>';
   }
-  h += arcHtml() + meetHtml();
+  h += arcHtml() + meetHtml() + anonQHtml();
   if (S.evLog.length) h += `<div class="ff-section-title">事件记录</div><div class="ff-card">${S.evLog.map(e => `<div class="ff-row"><div class="ff-row-info"><b>${esc(e.n)}</b><small>${fmtDT(e.ts)} · ${esc(e.pick)}${e.camp ? '<br>' + esc(e.camp) : ''}</small></div></div>`).join('')}</div>`;
   return h;
+}
+function anonQHtml() {
+  const fm = S.mode === 'fan';
+  const qs = (S.anonQ || []).filter(q => q.ch === S.charId && q.dir === (fm ? 'toStar' : 'toFan'));
+  let h = `<div class="ff-section-title">匿名问答箱 <span>${fm ? '匿名向 TA 提问' : '来自匿名粉丝'}</span></div><div class="ff-card ff-pad">`;
+  if (fm) {
+    h += `<p style="font-size:12px;color:var(--ff-sub);margin:0 0 10px;line-height:1.6">你的提问会以「匿名粉丝」身份发出，TA 不知道是你。TA 随机抽取部分问题公开回答。</p>`;
+  } else {
+    h += `<p style="font-size:12px;color:var(--ff-sub);margin:0 0 10px;line-height:1.6">匿名粉丝向你提问。选择公开回答后，问答会出现在你的聊天流中。</p>`;
+  }
+  if (!qs.length) {
+    h += `<p class="ff-d" style="margin:0">${fm ? '还没有提过问题' : '暂时没有匿名提问'}</p>`;
+  } else {
+    qs.slice().reverse().slice(0, 5).forEach(q => {
+      h += `<div class="ff-aq-item${q.ansDone ? ' done' : ''}"><div class="ff-aq-q"><span class="ff-aq-label">Q</span>${esc(q.q)}</div>`;
+      if (q.ansDone) {
+        h += `<div class="ff-aq-a"><span class="ff-aq-label ans">A</span>${esc(q.ans)}</div>`;
+      } else if (!fm) {
+        h += `<button class="ff-ask-b" data-act="ansanonq" data-v="${q.id}" style="margin-top:8px;font-size:12px;padding:5px 16px">公开回答</button>`;
+      } else {
+        h += `<div class="ff-aq-pend">等待回复中…</div>`;
+      }
+      h += '</div>';
+    });
+  }
+  h += `</div><button class="ff-sub-btn" data-act="askanonq">${fm ? '+ 匿名提问' : '+ 生成匿名提问'}</button>`;
+  return h;
+}
+async function askAnonQ() {
+  const fm = S.mode === 'fan';
+  if (fm) {
+    const t = await uiPrompt('匿名向 TA 提问（以「匿名粉丝」身份发出）：', '');
+    if (!t || !String(t).trim()) return;
+    const q = { id: uid(), q: String(t).trim(), ts: Date.now(), ch: S.charId, dir: 'toStar', ansDone: 0 };
+    S.anonQ = (S.anonQ || []).concat(q);
+    // 随机决定 TA 是否选中并回答（60% 概率），有延迟
+    if (Math.random() < 0.6) {
+      const at = Date.now() + cfg.delay * 3e4 * (1 + Math.random());
+      S.pend.push({ id: uid(), kind: 'anonq', qid: q.id, t: q.q, ch: S.charId, at }); scheduleDueFlips();
+    }
+    toast('已匿名提交！');
+  } else {
+    // star mode: 生成一条匿名粉丝提问
+    const c = star(); if (!c) return;
+    toast('正在生成匿名提问…');
+    try {
+      const j = await ask(`你是「${c.name}」的一位匿名粉丝，想向明星（也就是用户 ${cfg.nick}）公开提问一个有趣的问题。问题要有点个性，可以关于 TA 的日常、创作、身份或感想，不要太正式。只输出 JSON：{"q":"..."}`, '', 'none');
+      if (!j.q) throw 0;
+      const q = { id: uid(), q: fill(j.q), ts: Date.now(), ch: S.charId, dir: 'toFan', ansDone: 0 };
+      S.anonQ = (S.anonQ || []).concat(q);
+      toast('新的匿名提问！');
+    } catch (e) { toast('生成失败，再试一次'); return; }
+  }
+  save(); render();
+}
+async function ansAnonQ(qid) {
+  const q = (S.anonQ || []).find(x => x.id === qid); if (!q || q.ansDone) return;
+  const t = await uiPrompt('公开回答这个问题：\n' + q.q, '');
+  if (!t || !String(t).trim()) return;
+  q.ans = String(t).trim(); q.ansDone = 1;
+  cp({ k: 'aq', qtext: q.q, ans: q.ans, m: S.mode, ch: S.charId }); gain(2, 2, '匿名问答');
+  save(); render(true);
 }
 
 /* ── 我的 ── */
@@ -1255,6 +1332,8 @@ async function onAct(a, v, el) {
   else if (a === 'unrep') repTo = '';
   else if (a === 'hrt') return heart(v);
   else if (a === 'ans') return answerAsk(v);
+  else if (a === 'askanonq') return askAnonQ();
+  else if (a === 'ansanonq') return ansAnonQ(v);
   else if (a === 'endpick') { const q = String(v).split('|'); return q.length > 1 ? endPick(+q[1], q[0]) : endPick(+v); }
   else if (a === 'ev') return pickEv(+v);
   else if (a === 'newround') return (newRound(v || ''), save(), render());
@@ -1451,7 +1530,7 @@ function todoN() {
   (S.subs || []).forEach(id => {
     const a = S.arc[id], m = S.meet[id];
     if (a && !a.done && a.avail <= Date.now()) n++;
-    if (m && (m.ph === 'apply' || m.ph === 'won')) n++;
+    if (m && m.ph === 'won') n++;
   });
   return n;
 }
