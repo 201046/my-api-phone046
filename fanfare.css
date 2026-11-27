@@ -563,3 +563,7 @@
 .fp-cap.fp-txt>span{color:var(--ff-ink);font-weight:400}
 .fp-cap-h{display:block;font-family:var(--ff-serif);font-size:17px;font-weight:700;margin-bottom:4px}
 .fp-cap.fp-txt+.fp-bar{padding-top:10px}
+
+/* ── 明星端：勾选粉丝角色 ── */
+.ff-lc-sw{margin-left:auto;flex-shrink:0;align-self:center;font-size:12px;padding:4px 11px;border-radius:14px;border:1px solid var(--ff-bd);color:var(--ff-sub)}
+.ff-lcard.on .ff-lc-sw{background:var(--ff-ink);color:var(--ff-card);border-color:var(--ff-ink)}

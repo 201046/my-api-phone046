@@ -154,12 +154,15 @@ const X = id => {
   if (x.since == null) x.since = x.subAt || Date.now(); if (!x.pairs) x.pairs = {};
   return x;
 };
-const taChar = () => { const c = star(); if (!c || !c.isGroup) return c; const x = X(); if (!x.ta || !c.members.some(m => m.id === x.ta)) x.ta = pick(c.members).id; return gc(x.ta); };
+const taOf = id => { const c = chObj(id); if (!c || !c.isGroup) return c; const x = X(id); if (!x.ta || !c.members.some(m => m.id === x.ta)) x.ta = pick(c.members).id; return gc(x.ta); };
+const taChar = () => taOf(S.charId);
+const MAXSF = 4;   // 明星端同时最多几位角色当匿名粉丝
+const fanPool = () => (S.sf || []).map(id => ({ id, c: taOf(id), x: X(id) })).filter(e => e.c);
 const lvAt = id => { let i = 0; LV.forEach((x, k) => { if (X(id).intim >= x[0]) i = k; }); return i; };
 const lvI = () => lvAt();
 const dn = () => { if (S.dayN.d !== dayKey(0)) S.dayN = { d: dayKey(0), reply: 0, heart: 0, vote: 0, tix: 0 }; return S.dayN; };
-const myPosts = () => S.posts.filter(p => p.ch === S.charId);
-const mineChat = () => S.chat.filter(x => x.m === S.mode && x.ch === S.charId);
+const myPosts = () => (S.mode === 'star' ? S.posts.filter(p => p.by === 'me' && !p.fan) : S.posts.filter(p => p.ch === S.charId));
+const mineChat = () => S.chat.filter(x => x.m === S.mode && (S.mode === 'star' || x.ch === S.charId));
 /* 旧存档里「帖子抄进聊天」的那一份：帖子只在广场显示，聊天里不再重复（翻牌回复不算） */
 const isMirror = it => it.k === 'star' && !!it.pid && !it.flip && S.posts.some(q => q.id === it.pid && q.by === 'star');
 function unreadOf(id) {
@@ -789,9 +792,10 @@ function addMyComment(pid, txt, re) {
 
 /* ═════════ star 视角：我发动态，TA 匿名当粉丝 ═════════ */
 async function postStar(t0, o) {
-  const c = taChar(); if (!c) return;
+  if (!star()) return;
+  const pool = fanPool();
   o = o || {}; const t = t0 || '[照片]', np = (o.pics || []).length;
-  const x = X(), p = { id: uid(), ts: Date.now(), by: 'me', text: t, cmts: [], ch: S.charId, loc: o.loc || '', pics: o.pics || [] };
+  const p = { id: uid(), ts: Date.now(), by: 'me', text: t, cmts: [], ch: pool.length ? pool[0].id : S.charId, loc: o.loc || '', pics: o.pics || [] };
   S.posts.push(p); cp({ k: 'me', pid: p.id, text: t, m: 'star' }); roll();
   S.hot = clamp(S.hot + 8, 0, 100);
   S.fol = Math.round(S.fol * (1 + 0.0015 * (0.5 + Math.random()) * (1 + S.hot / 60))) + rnd(0, 6);
@@ -802,43 +806,49 @@ async function postStar(t0, o) {
   }
   forceBottom = true; save(); render(true);
   await work(async () => {
-    if (!x.hid) x.hid = '匿名粉丝' + rnd(1000, 9999);
-    const on = !x.endDone && Math.random() * 100 < cfg.fanActive, pct = Math.round(x.leak / cfg.leakAt * 100);
-    const pn = pnOf(c);
+    const live = pool.map(e => { if (!e.x.hid) e.x.hid = '匿名粉丝' + rnd(1000, 9999); return Object.assign({}, e, { on: !e.x.endDone && Math.random() * 100 < cfg.fanActive, pct: Math.round(e.x.leak / cfg.leakAt * 100) }); });
+    const tas = live.filter(e => !e.x.endDone).map(e => { const pn = pnOf(e.c); return '另有一位匿名粉丝「' + e.x.hid + '」，真实身份是角色「' + e.c.name + '」。' + card1(e.c, 1200, 1) + '\n' + pn + (e.on ? '现在在线，会留一条符合其性格的评论（口吻像普通粉丝，标 isChar:true，fan 字段写成「' + e.x.hid + '」，不直说身份）。当前露馅程度 ' + e.pct + '%：越高越容易不小心露出只有熟悉' + pn + '的人才懂的小习惯（口癖、爱用的词、称呼方式）。' : '现在不在线，不要写' + pn + '的评论。'); });
     const ctxStr = '今日状态：' + S.st + (S.ev ? '；今日事件：' + S.ev.n : '');
     const sysP = `你在模拟类似 Bubble 的平台。用户（昵称「${cfg.nick}」）是明星，正在发动态。
 ${ctxStr}
 粉丝库：
 ${fanList()}
-${x.endDone ? '' : '另有一位匿名粉丝「' + x.hid + '」，真实身份是角色「' + c.name + '」。' + card1(c, 1200, 1) + '\n' + pn + (on ? '现在在线，会留一条符合其性格的评论（口吻像普通粉丝，标 isChar:true，不直说身份）。当前露馅程度 ' + pct + '%：越高越容易不小心露出只有熟悉' + pn + '的人才懂的小习惯（口癖、爱用的词、称呼方式）。' : '现在不在线，不要写' + pn + '的评论。')}
+${tas.join('\n')}${tas.length > 1 ? '\n这几位匿名粉丝互相不认识，各写各的，不要提到彼此。' : ''}
 再写 ${cfg.cmts + (S.hot >= 70 ? 2 : 0)} 条其他粉丝的评论，风格各异，可互相@，不要全是夸。「不对付」的粉丝会互怼。
 只输出 JSON：{"comments":[{"fan":"昵称","text":"...","re":序号可省略,"isChar":false}]}`;
     const j = await ask(sysP, '明星的动态：' + (t === '[照片]' ? '（只发了照片，没有文字）' : t) + (np ? '（附 ' + np + ' 张照片）' : ''));
-    (j.comments || []).forEach(q => { if (q && q.isChar) q.fan = x.hid; });
+    const onl = live.filter(e => e.on && !e.x.endDone), used = {};
+    (j.comments || []).forEach(q => { if (!q || !q.isChar) return; const e = onl.find(z => z.x.hid === q.fan) || onl.find(z => !used[z.id]); if (e) { used[e.id] = 1; q.fan = e.x.hid; } else q.isChar = false; });
     const from = p.cmts.length; addCmts(p, j.comments);
-    p.cmts.forEach((q, i) => { if (i >= from) { cp({ k: 'fan', pid: p.id, cix: i, n: q.n, text: q.t, ta: q.ch ? 1 : 0, m: 'star', ts: Date.now() + i * 400 }); if (q.ch) { x.leak++; link('我在 Fanfare 上用小号「' + x.hid + '」匿名当' + cfg.nick + '的粉丝，今天在 TA 的动态「' + clip(t, 30) + '」下留了言：「' + clip(q.t, 40) + '」', 2, '', c.id); } } });
-    if (x.leak >= cfg.leakAt && !x.endDone && !x.endOpts) await ending();
+    p.cmts.forEach((q, i) => {
+      if (i < from) return;
+      const e = q.ch ? live.find(z => z.x.hid === q.n) : null; if (e) q.cid = e.id;
+      cp({ k: 'fan', pid: p.id, cix: i, n: q.n, text: q.t, ta: q.ch ? 1 : 0, cid: q.cid || '', m: 'star', ts: Date.now() + i * 400 });
+      if (e) { e.x.leak++; link('我在 Fanfare 上用小号「' + e.x.hid + '」匿名当' + cfg.nick + '的粉丝，今天在 TA 的动态「' + clip(t, 30) + '」下留了言：「' + clip(q.t, 40) + '」', 2, '', e.c.id); }
+    });
+    for (const e of live) { if (e.x.leak >= cfg.leakAt && !e.x.endDone && !e.x.endOpts) { await ending(e.id); break; } }
   });
 }
 function guess(pid, cix) {
   const p = S.posts.find(q => q.id === pid); if (!p || p.gd) return;
   const q = p.cmts[cix]; if (!q) return;
   p.gd = 1; S.rev[pid] = 1; wk().guessN++;
-  if (q.ch) { p.gok = 1; wk().guessOk++; X().hits++; X().leak += 2; gain(6, 12, '猜中了！就是 TA'); sys('你认出了 TA：「' + X().hid + '」', 'star'); }
+  const gid = q.cid || S.charId, gx = X(gid), gt = taOf(gid);
+  if (q.ch) { p.gok = 1; wk().guessOk++; gx.hits++; gx.leak += 2; gain(6, 12, '猜中了！就是 ' + (gt ? gt.name : 'TA')); sys('你认出了' + (gt ? '「' + gt.name + '」' : ' TA') + '：马甲「' + gx.hid + '」', 'star'); }
   else { gain(1, 0, '猜错了'); sys('不是这条哦，再留意一下 TA 的小习惯', 'star'); }
   save(); render();
-  if (X().leak >= cfg.leakAt && !X().endDone && !X().endOpts) work(ending);
+  if (q.ch && gx.leak >= cfg.leakAt && !gx.endDone && !gx.endOpts) work(() => ending(gid));
 }
-async function ending() {
-  const c = taChar(), x = X(); if (!c || x.endDone) return;
+async function ending(id) {
+  id = id || S.charId; const c = taOf(id), x = X(id); if (!c || x.endDone) return;
   const j = await ask(`你是「${c.name}」。${card(c)}\n你一直用小号「${x.hid}」匿名当${cfg.nick}（一位明星）的粉丝，今天决定坦白身份。写一条坦白私信（2~4句，完全符合你的性格，真诚，紧张或别扭都可以），再替{nick}想三个可选的回应（每个不超过14字，语气各不同）。只输出 JSON：{"dm":"...","opts":["...","...","..."]}`,
     '{nick}最近的动态：\n' + recent());
   if (!j.dm) throw new Error('坦白没生成出来，再发一条动态试试');
-  cp({ k: 'dm', rv: 1, text: fill(j.dm), n: x.hid, m: 'star' });
+  cp({ k: 'dm', rv: 1, text: fill(j.dm), n: x.hid, cid: id, m: 'star' });
   x.endOpts = (j.opts || []).slice(0, 3).map(fill); if (x.endOpts.length < 2) x.endOpts = ['我早就猜到了', '原来是你', '谢谢你一直在'];
 }
-async function endPick(i) {
-  const x = X(), t = x.endOpts && x.endOpts[i]; if (!t) return; const c = taChar(); x.endOpts = null;
+async function endPick(i, id) {
+  id = id || S.charId; const x = X(id), t = x.endOpts && x.endOpts[i]; if (!t) return; const c = taOf(id); x.endOpts = null;
   cp({ k: 'me', text: t, m: 'star' }); forceBottom = true; save(); render(true);
   await work(async () => {
     const j = await ask(`你是「${c.name}」。${card(c)}\n你刚向${cfg.nick}坦白了你就是匿名粉丝「${x.hid}」，${cfg.nick}回应了你。用你的性格回一两句，真诚自然。只输出 JSON：{"text":"..."}`, cfg.nick + '回应：' + t);
@@ -847,7 +857,7 @@ async function endPick(i) {
     link('我一直用「' + x.hid + '」匿名当' + cfg.nick + '的粉丝，今天坦白了身份。' + cfg.nick + '回应我：「' + t + '」', 3, '', c.id);
   });
 }
-function newRound() { const x = X(); x.hid = ''; x.leak = 0; x.endDone = 0; x.endOpts = null; sys('新一轮匿名线开始了，TA 换了个新马甲', 'star'); toast('已重开匿名线'); }
+function newRound(id) { const x = X(id || S.charId); x.hid = ''; x.leak = 0; x.endDone = 0; x.endOpts = null; sys('新一轮匿名线开始了，TA 换了个新马甲', 'star'); toast('已重开匿名线'); }
 
 /* ═════════ 事件（带选择） ═════════ */
 function evOpts(e) {
@@ -887,7 +897,7 @@ async function pickEv(i) {
 
 /* ═════════ UI ═════════ */
 const TABS = [['list', 'Stars', '明星'], ['chat', 'Chat', '聊天'], ['feed', 'Feed', '广场'], ['act', 'Events', '活动'], ['me', 'Me', '我的']];
-const tabsNow = () => (S.mode === 'star' ? TABS.map(t => (t[0] === 'chat' ? ['chat', 'Stream', '互动'] : t)) : TABS);
+const tabsNow = () => (S.mode === 'star' ? TABS.map(t => (t[0] === 'chat' ? ['chat', 'Stream', '互动'] : t[0] === 'list' ? ['list', 'Fans', '粉丝角色'] : t)) : TABS);
 
 function applyTheme() {
   const el = $('fanfareApp'); if (!el) return;
@@ -937,7 +947,7 @@ function stripHtml() {
   const fm = S.mode === 'fan', x = X(), sc = S.st || '休息';
   const dot = `<span class="ff-dot" style="background:${sc === '失联' ? 'var(--ff-hot)' : 'var(--ff-green)'}"></span>`;
   const sub = fm ? `${dot}${esc(sc)}${c.isGroup ? ' · ' + c.members.length + ' 人' : ''} · 陪伴 ${Math.floor((Date.now() - x.since) / 864e5) + 1} 天 · ${LV[lvI()][1]}`
-                 : `热度 ${S.hot} · ${Number(S.fol).toLocaleString('zh-CN')} 粉丝${x.endDone ? '' : ' · 匿名线 ' + x.leak + '/' + cfg.leakAt}`;
+                 : `热度 ${S.hot} · ${Number(S.fol).toLocaleString('zh-CN')} 粉丝 · 匿名粉丝 ${fanPool().length} 位`;
   const bg = TH.hero ? `style="background-image:linear-gradient(color-mix(in srgb,var(--ff-card) 55%,transparent),color-mix(in srgb,var(--ff-card) 80%,transparent)),url('${TH.hero}');background-size:cover;background-position:center"` : '';
   const name = fm ? sname() : cfg.nick;
   return `<div class="ff-strip" ${bg}><div class="ff-st-tap" data-act="tolist">${av(fm ? 'star' : 'me', name)}<div class="ff-st-i"><b>${esc(name)}${fm && c.isGroup ? '<span class="ff-gbadge">Group</span>' : ''}</b><small>${sub}</small></div></div>
@@ -961,8 +971,8 @@ function msgHtml0(it, p0) {
   if (it.k === 'me') return `<div class="ff-m ff-r"><div class="ff-mb">${!fm ? `<div class="ff-nm">${esc(cfg.nick)}<span class="ff-star-badge">Star</span></div>` : ''}${qt}<div class="ff-bub ff-bm">${esc(it.text)}</div><div class="ff-t">${fmtTime(it.ts)}</div></div></div>`;
   if (it.k === 'fan') {
     const p = S.posts.find(q => q.id === it.pid), live = p && !p.gd && p.cmts.some(q => q.ch);
-    const tag = it.ta && p && p.gd ? '<span class="ff-ta-tag">TA</span>' : '';
-    return (live && p0 !== it.pid ? `<div class="ff-sys"><span>${ICON.eye} 这几条里藏着 TA，点你怀疑的那条</span></div>` : '') +
+    const tag = it.ta && p && p.gd ? `<span class="ff-ta-tag">${esc((it.cid && taOf(it.cid) ? taOf(it.cid).name : 'TA'))}</span>` : '';
+    return (live && p0 !== it.pid ? `<div class="ff-sys"><span>${ICON.eye} 这几条里藏着匿名粉丝，点你怀疑的那条</span></div>` : '') +
       `<div class="ff-m ff-l">${`<div class="ff-av">${esc((it.n || '?')[0])}</div>`}<div class="ff-mb"><div class="ff-nm">${esc(it.n)}${tag}</div>
       <div class="ff-bub ff-bs${live ? ' ff-gs' : ''}" ${live ? `data-act="guess" data-v="${it.pid}|${it.cix}"` : ''}>${esc(it.text)}</div><div class="ff-t">${fmtTime(it.ts)}</div></div></div>`;
   }
@@ -976,8 +986,7 @@ function chatBox() {
     const d = dayLabel(it.ts); if (d !== ld) { h += `<div class="ff-sys"><span>${d}</span></div>`; ld = d; }
     h += msgHtml(it, lp); lp = it.k === 'fan' ? it.pid : '';
   });
-  const x = X();
-  if (!fm && x.endOpts) h += `<div class="ff-opts">${x.endOpts.map((o, i) => `<button data-act="endpick" data-v="${i}">${esc(o)}</button>`).join('')}</div>`;
+  if (!fm) fanPool().forEach(e => { if (e.x.endOpts) h += `<div class="ff-opts">${e.x.endOpts.map((o, i) => `<button data-act="endpick" data-v="${esc(e.id)}|${i}">${esc(o)}</button>`).join('')}</div>`; });
   if (busy) h += `<div class="ff-m ff-l">${av('star', fm ? sname() : '?')}<div class="ff-mb"><div class="ff-bub ff-bs ff-typing"><i></i><i></i><i></i></div></div></div>`;
   return `<div class="ff-chat" style="${chatBg()}">${h}</div>`;
 }
@@ -988,7 +997,21 @@ function pickerHtml0() {
   const chips = cand.length ? cand.map(c => `<button data-act="pksel" data-v="${esc(c.id)}" class="${picker.sel.includes(c.id) ? 'on' : ''}">${esc(c.name)}</button>`).join('') : '<span class="ff-d" style="padding:6px">没有可选的角色了</span>';
   return `<div class="ff-card ff-pad ff-picker"><b>${isG ? '组建团体：选 2 位以上成员' : '选择要订阅的明星（可多选）'}</b>${isG ? `<input data-pk="name" value="${esc(picker.name)}" placeholder="团体名（留空自动取名）" maxlength="16">` : ''}<div class="ff-chips" style="padding:8px 0">${chips}</div><div class="ff-btnrow" style="padding:0"><button class="ff-sub-btn" data-act="pkx">取消</button><button class="ff-main ff-sm" data-act="pkok" style="flex:1;margin:8px 0">${isG ? '创建团体' : '订阅'}</button></div></div>`;
 }
+function listStarHtml() {
+  const on = new Set(S.sf || []);
+  const cs = allChars().map(c => chObj(c.id)).filter(Boolean).concat((S.groups || []).map(g => chObj(g.id)).filter(Boolean));
+  let h = `<div class="ff-section-title">我的粉丝角色 <span>已选 ${on.size} / ${MAXSF}</span></div>`;
+  if (!cs.length) h += '<p class="ff-d">还没有角色，先去「微信」里创建几位吧。</p>';
+  cs.forEach(co => {
+    const id = co.id, sel = on.has(id), xs = X(id);
+    const avh = co.isGroup ? avGroup(co) : avChar(co);
+    h += `<div class="ff-lcard${sel ? ' on' : ''}" data-act="sf" data-v="${esc(id)}">${avh}<div class="ff-lc-i"><div class="ff-lc-n"><b>${esc(co.name)}</b>${co.isGroup ? '<span class="ff-gbadge">Group</span>' : ''}</div>
+      <div class="ff-lc-p">${sel ? (xs.hid ? '马甲：' + esc(xs.hid) : '马甲还没出现') : '没选，不会来当我的粉丝'}</div><div class="ff-lc-m">${sel ? (xs.endDone ? '已坦白' : '匿名线 ' + xs.leak + '/' + cfg.leakAt) + ' · 已猜中 ' + xs.hits + ' 次' : '点一下选上'}${co.isGroup ? ' · 团体里随机一位来当粉丝' : ''}</div></div><span class="ff-lc-sw">${sel ? '已选' : '未选'}</span></div>`;
+  });
+  return h + `<p class="ff-note">选中的角色每次都会各用一个匿名马甲，在你发的动态下留言，你要猜哪条是谁。每位的匿名线进度、猜中次数是分开记的。最多同时选 ${MAXSF} 位，选太多会让每次发动态变慢。</p>`;
+}
 function listHtml() {
+  if (S.mode === 'star') return listStarHtml();
   const fm = S.mode === 'fan';
   let h = `<div class="ff-section-title">我的明星 <span>${S.subs.length} 个订阅</span></div>`;
   S.subs.forEach(id => {
@@ -1028,7 +1051,8 @@ function actHtml() {
 
 /* ── 我的 ── */
 function meHtml() {
-  const segs = [['ov', '总览'], ['biz', '营业'], ['alb', '写真集'], ['hist', '历史'], ['fans', '粉丝'], ['evs', '事件'], ['cfg', '参数'], ['th', '美化'], ['ach', '成就'], ['data', '数据']];
+  const segs = [['ov', '总览'], ['biz', '营业'], ['alb', '写真集'], ['hist', '历史'], ['fans', '粉丝'], ['evs', '事件'], ['cfg', '参数'], ['th', '美化'], ['ach', '成就'], ['data', '数据']].filter(q => S.mode === 'fan' || (q[0] !== 'biz' && q[0] !== 'alb'));
+  if (!segs.some(q => q[0] === meSub)) meSub = 'ov';
   const bar = `<div class="ff-seg">${segs.map(s => `<button data-act="mesub" data-v="${s[0]}" class="${meSub === s[0] ? 'on' : ''}">${s[1]}</button>`).join('')}</div>`;
   return bar + ({ ov: ovHtml, biz: bizHtml, alb: albHtml, hist: histHtml, fans: fansHtml, evs: evsHtml, cfg: cfgHtml, th: thHtml, ach: achHtml, data: dataHtml }[meSub] || ovHtml)();
 }
@@ -1061,7 +1085,27 @@ function bizHtml() {
     <textarea class="ff-ta" data-biz="habit" rows="3" placeholder="例：深夜才活跃、爱发 vlog、从不发自拍只拍风景、直播爱唠嗑、嘴硬但会偷偷点名回评论">${esc(x.habit || '')}</textarea></div>
   <p class="ff-note">不填就完全按角色人设来。写在这里的内容，会带进 TA 发动态和开直播时的设定里。每位明星 / 团体各自单独保存。</p>`;
 }
+function ovStar() {
+  const x = X(), fol = Number(S.fol || cfg.followers) || 0, pool = fanPool();
+  const TI = [[0, '练习生'], [1e4, '新人'], [1e5, '小有名气'], [1e6, '人气偶像'], [1e7, '顶流']];
+  let ti = 0; TI.forEach((q, k) => { if (fol >= q[0]) ti = k; });
+  const nx = TI[ti + 1], pct = nx ? Math.round((fol - TI[ti][0]) / (nx[0] - TI[ti][0]) * 100) : 100;
+  const wan = n => (n >= 1e4 ? (n / 1e4).toFixed(1).replace(/\.0$/, '') + '万' : String(n));
+  const days = Math.floor((Date.now() - x.since) / 864e5) + 1;
+  const np = myPosts().length, hits = pool.reduce((a, e) => a + e.x.hits, 0);
+  const rows = pool.map(e => `<div class="ff-row"><div class="ff-row-info"><b>${esc(e.c.name)}</b><em>${esc(e.x.hid || '还没出现')}</em><small>${e.x.endDone ? '已坦白' : '匿名线 ' + e.x.leak + '/' + cfg.leakAt} · 已猜中 ${e.x.hits} 次 · 已完成 ${e.x.rounds} 轮</small></div><button class="ff-icon-btn" data-act="newround" data-v="${esc(e.id)}">${e.x.endDone ? '重开' : '重置'}</button></div>`).join('');
+  return `<div class="ff-section-title">我的主页</div>
+  <div class="ff-card ff-fc"><div class="ff-fc-h">${av('me', cfg.nick)}<div><b>${esc(cfg.nick)}</b><small>${TI[ti][1]} · 出道 ${days} 天 · ${fol.toLocaleString('zh-CN')} 粉丝</small></div></div>
+  <div class="ff-pbar ff-lvbar"><i style="width:${pct}%"></i></div>
+  <p class="ff-note">${nx ? '距「' + nx[1] + '」还差 ' + wan(nx[0] - fol) + ' 粉丝' : '已经是顶流了'}</p>
+  <div class="ff-stats"><div><b>${wan(fol)}</b><small><i>Fans</i>粉丝</small></div><div><b>${np}</b><small><i>Posts</i>我的动态</small></div><div><b>${S.hot}</b><small><i>Heat</i>热度</small></div><div><b>${hits}</b><small><i>Guess</i>猜中次数</small></div></div></div>
+  <div class="ff-section-title">匿名粉丝 <span>${pool.length} 位</span></div>
+  <div class="ff-card ff-pad">${rows || '<p class="ff-note">还没有选角色来当你的粉丝。</p>'}</div>
+  <button class="ff-main" data-act="tolist">选择谁来当我的粉丝</button>
+  <button class="ff-sub-btn" data-act="resetstar">清空我的动态、聊天和匿名线进度，重新开始</button>`;
+}
 function ovHtml0() {
+  if (S.mode === 'star') return ovStar();
   const c = star(), x = X(), i = lvI(), nx = LV[i + 1], pct = nx ? Math.round((x.intim - LV[i][0]) / (nx[0] - LV[i][0]) * 100) : 100;
   const fm = S.mode === 'fan';
   const chips = `<button class="ff-sub-btn" data-act="tolist" style="margin:0 16px 10px;width:calc(100% - 32px)">${IC.swap}明星列表 · 管理订阅 / 组团</button>`;
@@ -1145,6 +1189,8 @@ function render(bottom) {
     S.subs = S.subs.filter(i => S.groups.some(g => g.id === i) || cs.some(c => c.id === i));
     if (!S.subs.length && cs.length) S.subs = [S.charId && cs.some(c => c.id === S.charId) ? S.charId : cs[0].id];
     if (!S.charId || !S.subs.includes(S.charId)) { if (S.charId && !grp() && cs.some(c => c.id === S.charId)) S.subs.push(S.charId); else S.charId = S.subs[0] || ''; }
+    if (!Array.isArray(S.sf)) S.sf = S.charId ? [S.charId] : [];
+    S.sf = S.sf.filter(i => chObj(i)).slice(0, MAXSF);
     if (!S.v3 && S.charId) migrate();
     schSync();
     $('fanStrip').innerHTML = stripHtml();
@@ -1209,9 +1255,15 @@ async function onAct(a, v, el) {
   else if (a === 'unrep') repTo = '';
   else if (a === 'hrt') return heart(v);
   else if (a === 'ans') return answerAsk(v);
-  else if (a === 'endpick') return endPick(+v);
+  else if (a === 'endpick') { const q = String(v).split('|'); return q.length > 1 ? endPick(+q[1], q[0]) : endPick(+v); }
   else if (a === 'ev') return pickEv(+v);
-  else if (a === 'newround') return (newRound(), save(), render());
+  else if (a === 'newround') return (newRound(v || ''), save(), render());
+  else if (a === 'sf') { if (!chObj(v)) return; S.sf = S.sf || []; const i = S.sf.indexOf(v); if (i >= 0) S.sf.splice(i, 1); else if (S.sf.length >= MAXSF) return toast('最多同时选 ' + MAXSF + ' 位'); else S.sf.push(v); }
+  else if (a === 'resetstar') {
+    if (!(await uiConfirm('清空你当明星时的全部动态、聊天和匿名线进度？粉丝库、参数、美化和已选的粉丝角色会保留。'))) return;
+    S.posts = S.posts.filter(p => !(p.by === 'me' && !p.fan)); S.chat = S.chat.filter(q => q.m !== 'star'); S.rev = {}; repTo = '';
+    (S.sf || []).forEach(id => { const q = X(id); q.hid = ''; q.leak = 0; q.hits = 0; q.rounds = 0; q.endDone = 0; q.endOpts = null; });
+  }
   else if (a === 'rev') S.rev[v] = !S.rev[v];
   else if (a === 'delp') {
     if (!(await uiConfirm('删除这条动态？'))) return;
@@ -1529,6 +1581,7 @@ function ovExtra() {
   return h;
 }
 function ovHtml() {
+  if (S.mode === 'star') return ovHtml0();
   const h = ovHtml0(), k = '<button class="ff-sub-btn" data-act="reset">';
   return h.indexOf(k) >= 0 ? h.replace(k, ovExtra() + k) : h + ovExtra();
 }
@@ -1999,7 +2052,7 @@ const waveBusy = {};
 const cLk = (p, x, i) => (x.star ? 18 + hashN(p.id + i) % 40 : x.me ? 1 + hashN(p.id + 'm' + i) % 6 : Math.floor(Math.pow((hashN(p.id + ':' + i) % 100) / 100, 2.2) * 48)) + (x.lk ? 1 : 0);
 function cmRow(p, i, sub) {
   const x = p.cmts[i], par = x.re != null ? p.cmts[x.re] : null, n = cLk(p, x, i);
-  const tag = x.ch && (S.rev[p.id] || p.gd) ? '<span class="ff-ta-tag">TA</span>' : '';
+  const tag = x.ch && (S.rev[p.id] || p.gd) ? `<span class="ff-ta-tag">${esc((x.cid && taOf(x.cid) ? taOf(x.cid).name : 'TA'))}</span>` : '';
   const ah = x.me ? av('me', x.n) : x.star ? av('star', x.n) : `<div class="ff-av">${esc((x.n || '?')[0])}</div>`;
   const at = sub && par && !/^@/.test(x.t) ? `<span class="fp-at">@${esc(par.n)}</span> ` : '';
   return `<div class="fp-cm${sub ? ' sub' : ''}${x.star ? ' star' : ''}${x.me ? ' me' : ''}">${ah}<div class="fp-cm-b"><b>${esc(x.n)}${tag}</b>${at}${esc(x.t)}<div class="fp-cm-m"><span>${shortAgo(x.ts)}</span>${n > 0 ? `<span>${n} like${n > 1 ? 's' : ''}</span>` : ''}${x.me ? '' : `<button data-act="pvreply" data-v="${p.id}|${i}">Reply</button>`}</div></div><button class="fp-cm-h2${x.lk ? ' on' : ''}" data-act="clk" data-v="${p.id}|${i}" aria-label="Like comment">${x.lk ? IC.heartF : IC.heart}</button></div>`;
