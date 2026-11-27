@@ -557,7 +557,7 @@ ${schRule}${teamRule}${liveRule}${wantDm ? (G ? '- dm：额外一条只发给{ni
 /* ── 直播 ── */
 let liveId = '', liveBusy = false;
 const liveOn = L => !L.over && Date.now() - L.ts < 3 * 36e5;
-const livesOf = ch => Object.keys(S.live || {}).map(i => S.live[i]).filter(l => l.ch === ch).sort((a, b) => b.ts - a.ts);
+const livesOf = ch => Object.keys(S.live || {}).map(i => S.live[i]).filter(l => l.ch === ch && !l.pv).sort((a, b) => b.ts - a.ts);
 function needLive() {
   schSync(); if (schSleeping()) return false;
   const lv = livesOf(S.charId)[0];
@@ -603,7 +603,7 @@ function openLive(id) {
   paintLive();
   if (!L.log.length && !liveBusy) liveTurn(L, '');
 }
-function closeLive() { const el = $('fanLive'); if (el) el.remove(); liveId = ''; save(); render(true); }
+function closeLive() { const el = $('fanLive'); if (el) el.remove(); if (S.live && S.live[liveId] && S.live[liveId].pv) delete S.live[liveId]; liveId = ''; save(); render(true); }
 function paintLive() {
   const L = S.live[liveId], el = $('fanLive'); if (!L || !el) return;
   const mc = L.mem ? memById(L.mem) : null, nm = mc ? mc.name : sname(), on = liveOn(L);
@@ -620,7 +620,50 @@ function paintLive() {
 function liveSend() {
   const L = S.live[liveId], inp = $('fanLiveIn'); if (!L || !inp) return;
   const t = inp.value.trim(); if (!t || liveBusy || !liveOn(L)) return;
+  if (L.pv) { inp.value = ''; return pvSend(L, t); }
   inp.value = ''; L.turns++; liveTurn(L, t);
+}
+/* ── 直播预览：纯本地示例，不调用 AI、不存档、不记历史、不影响统计 ── */
+const PV_FANS = ['晚风', '阿柒', 'Mochi', '小满', '路人甲', '三三不睡觉'];
+function previewLive() {
+  Object.keys(S.live || {}).forEach(k => { if (S.live[k] && S.live[k].pv) delete S.live[k]; });
+  const nm = sname(), fn = (fans && fans.length ? fans.map(f => f.n).filter(Boolean) : []).concat(PV_FANS).slice(0, 8);
+  const L = { id: 'lvPrev', ch: S.charId || '', d: dayKey(0), ts: Date.now(), title: '今晚随便聊聊', mem: '', log: [{ k: 'sys', t: '预览模式 · 以下都是示例内容，不会调用 AI 也不会存档', ts: Date.now() }], over: 0, turns: 0, vw: 3280, pics: [{ id: 'pv1', scene: '暖黄的台灯下，主播坐在桌前，手边放着一杯热茶，对着镜头挥手打招呼', st: 'ok' }], pv: 1 };
+  S.live = S.live || {}; S.live['lvPrev'] = L;
+  openLive('lvPrev');
+  const F = () => pick(fn), seq = [
+    { k: 'fan', n: F(), t: '来了来了！！' },
+    { k: 'fan', n: F(), t: '今天好早' },
+    { k: 'star', n: nm, t: '诶，进来的人好多……大家晚上好呀。' },
+    { k: 'fan', n: F(), t: '晚上好～' },
+    { k: 'fan', n: F(), t: '我刚下班冲进来的' },
+    { k: 'star', n: nm, t: '辛苦啦，那今天不播太久，就随便聊聊天。' },
+    { k: 'fan', n: F(), t: '想看你喝茶' },
+    { k: 'star', n: nm, t: '喝茶有什么好看的……好吧，给你们看一下。', scene: '主播举起茶杯凑近镜头，热气在灯光里慢慢散开，背景是整齐的书架' },
+    { k: 'fan', n: F(), t: '啊啊啊近了' },
+    { k: 'fan', n: F(), t: '画面好舒服' },
+    { k: 'star', n: nm, t: '你们的弹幕我都看得到哦，别刷太快，我念不过来。' },
+    { k: 'fan', n: F(), t: '念我念我' },
+    { k: 'fan', n: F(), t: '不要抢！' }
+  ];
+  (async () => {
+    for (const o of seq) {
+      await sleep(o.k === 'star' ? 1400 : 650);
+      if (liveId !== 'lvPrev' || !S.live['lvPrev']) return;
+      L.log.push({ k: o.k, n: o.n, t: o.t, ts: Date.now() });
+      if (o.scene) L.pics.push({ id: 'pv' + L.pics.length, scene: o.scene, st: 'ok' });
+      paintLive();
+    }
+  })();
+}
+async function pvSend(L, t) {
+  L.log.push({ k: 'me', n: cfg.nick, t, ts: Date.now() }); paintLive();
+  const nm = sname(), fn = (fans && fans.length ? fans.map(f => f.n).filter(Boolean) : PV_FANS);
+  const rs = ['我看到啦，「' + clip(t, 14) + '」，哈哈。', '嗯？这条弹幕我记下了。', '好，听到了听到了。'];
+  await sleep(900); if (liveId !== 'lvPrev') return;
+  L.log.push({ k: 'fan', n: pick(fn), t: pick(['哈哈哈', '同问', '+1', '被念到了吧']), ts: Date.now() }); paintLive();
+  await sleep(1100); if (liveId !== 'lvPrev') return;
+  L.log.push({ k: 'star', n: nm, t: pick(rs), ts: Date.now() }); paintLive();
 }
 function endLive(L) {
   L.over = 1; L.log.push({ k: 'sys', t: '主播下播了', ts: Date.now() });
@@ -1051,7 +1094,7 @@ function listHtml() {
 function actHtml() {
   const fm = S.mode === 'fan', c = star(); roll();
   let h = fm ? schCard() : `<div class="ff-card ff-today"><div class="ff-today-r"><div><b>今日热度</b><small>热度 ${S.hot} / 100</small></div></div></div>`;
-  h += liveActHtml();
+  { const la = liveActHtml(); h += (la || `<button class="ff-main" data-act="lvprev">预览直播间的样子</button>`) + `<button class="ff-main" data-act="mprev">预览签售会的信封</button>`; }
   /* 事件 */
   if (S.ev) {
     h += `<div class="ff-section-title">今日事件</div><div class="ff-card ff-evc"><div class="ff-evc-n"><span class="ff-ev-dot"></span>${esc(S.ev.n)}</div><small>${esc(S.ev.t)}</small>`;
@@ -1214,7 +1257,7 @@ function cfgHtml() {
   const tg = Object.keys(TG).map(k => `<div class="ff-row ff-set-row"><div class="ff-set-label">${TG[k]}</div><button class="ff-tg-btn${cfg[k] ? ' on' : ''}" data-act="cfgtg" data-v="${k}">${cfg[k] ? '开' : '关'}</button></div>`).join('');
   const gs = [['', '跟随手机'], ['f', '女生'], ['m', '男生'], ['n', '不指定']], gk = myGk();
   const gcard = `<div class="ff-section-title">我的身份<span>我当明星时，粉丝按这个称呼我</span></div><div class="ff-card ff-pad"><div class="ff-chips" style="padding:0 0 8px">${gs.map(x => `<button data-act="mg" data-v="${x[0]}" class="${(cfg.myG || '') === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><small style="color:var(--ff-sub);line-height:1.7;font-weight:300">现在按「${gk === 'f' ? '女生' : gk === 'm' ? '男生' : '不指定'}」处理${cfg.myG ? '' : '（取自手机里的「我的性别」）'}。女生粉丝不会叫你哥哥，男生也不会被叫姐姐；不指定就用中性叫法。想要具体叫法，在下面「粉丝怎么称呼我」里填。角色那边的性别、称呼照角色卡来，不受这里影响。</small></div>`;
-  return gcard + `<div class="ff-section-title">功能开关</div><div class="ff-card">${tg}</div><div class="ff-section-title">参数设置</div><div class="ff-card">${rows}</div>`;
+  return gcard + `<div class="ff-section-title">预览 <span>直播 / 签售会，不调用 AI</span></div><div class="ff-card ff-pad"><button class="ff-main" data-act="lvprev" style="width:100%;margin:0 0 8px">预览直播间的样子</button><button class="ff-main" data-act="mprev" style="width:100%;margin:0">预览签售会的信封</button></div><div class="ff-section-title">功能开关</div><div class="ff-card">${tg}</div><div class="ff-section-title">参数设置</div><div class="ff-card">${rows}</div>`;
 }
 function thHtml0() {
   const pres = Object.keys(PRE).map(k => `<button class="ff-pre${TH.pre === k ? ' on' : ''}" data-act="pre" data-v="${k}" style="--a:${PRE[k].ac};--b:${PRE[k].bg}"><i></i>${PRE[k].n}</button>`).join('');
@@ -1798,22 +1841,101 @@ async function runMeet() {
   await new Promise(res => { const iv = setInterval(() => { n -= rnd(2, 5); if (n <= 0) { clearInterval(iv); res(); return; } gn.textContent = n; gs.textContent = '前面还有 ' + n + ' 人'; }, 350); });
   gn.textContent = '到你了'; gs.textContent = '只有一小会儿，想好说什么';
   await new Promise(r => setTimeout(r, 700)); g.remove();
-  const t = await uiPrompt('想对 TA 说什么？', '');
-  const said = (t && String(t).trim()) || '（太紧张了，一句话都没说出来）';
-  await work(async () => {
-    const c0 = co.isGroup ? pick(co.members) : co;
-    const j = await ask(`你是「${c0.name}」，一位明星。${card(c0)}\n${co.isGroup ? '你所在的团体是「' + co.name + '」。\n' : ''}你正在${m.kind}上和粉丝{nick}面对面，只有几十秒。亲密度等级：${LV[lvI()][1]}。粉丝对你说：${said}\n用你的性格回应（2~3 句，真实自然，用{nick}称呼，不要太黏人），再写 sign：给{nick}的签名寄语（一句话，不超过 20 字）。只输出 JSON：{"text":"...","sign":"..."}`, '开始', 'off');
-    if (!j.text) throw new Error('没有生成内容，再入场一次吧（排队序号还在）');
-    const sign = fill(j.sign || '谢谢你来');
-    cp({ k: 'me', text: said, m: 'fan' });
-    cp({ k: 'star', text: fill(j.text), m: 'fan', mem: co.isGroup ? c0.id : '' });
-    cp({ k: 'keep', text: sign, kind: m.kind, who: c0.name, m: 'fan' });
-    S.keeps.unshift({ ts: Date.now(), ch, kind: m.kind, who: c0.name, sign }); S.keeps = S.keeps.slice(0, 30);
-    hist('meet', m.kind + '：我说「' + clip(said, 30) + '」，纪念签「' + sign + '」', '', null, ch);
-    m.ph = 'done'; m.sign = sign; S.stat.meets = (S.stat.meets || 0) + 1; gain(8, 10, m.kind); forceBottom = true;
-    link('我在' + m.kind + '上和粉丝 ' + cfg.nick + ' 面对面见到了，TA 对我说：「' + clip(said, 40) + '」，我回应了并签了名', 3, ch, co.isGroup ? c0.id : '');
-  });
+  await meetFlow({ ch, m, co });
 }
+/* ── 签售会信封：拆信 → 写信 → 封口 → 收到回信（英式信纸 + 花体） ── */
+const PV_MEET = '你来啦。听说你排了很久的队，谢谢你愿意等我。\n今天能亲眼见到你，我真的很开心，路上小心，回家记得喝点热的。';
+function envOpen(o) {
+  const a = appEl(), el = document.createElement('div'); el.id = 'fanEnv'; el.className = 'ff-env';
+  const nk = String(o.nick || '').trim(), ini = /^[A-Za-z]/.test(nk) ? nk.charAt(0).toUpperCase() : 'F';
+  const kindEn = o.kind === '签售会' ? 'Signing Event' : 'Fan Meeting';
+  const xi = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  el.innerHTML = `<button class="ff-env-x" data-env="x" aria-label="Close">${xi}</button>
+  <div class="ff-env-s a"><div class="ff-env-kind">${kindEn}</div>
+    <div class="ff-env-cap"><span class="c1 ff-script">Your turn</span><span class="c2 ff-script">Sealed with care</span></div>
+    <div class="ff-env-ep" data-env="open"><div class="ff-env-bk"></div><div class="ff-env-ltr"></div><div class="ff-env-fr"></div><div class="ff-env-fl"></div><div class="ff-env-sl"><i class="ff-script">${esc(ini)}</i></div></div>
+    <div class="ff-env-sub"><span class="c1">点一下信封，拆开它</span><span class="c2">正在把信递给 TA……</span></div></div>
+  <div class="ff-env-s b"><div class="ff-env-pp">
+    <div class="ff-env-dr"><i class="ff-script">Dear</i><b>${esc(o.who)}</b><i class="ff-script">,</i></div>
+    <textarea class="ff-env-ta" id="fanEnvTa" maxlength="200" placeholder="只有几十秒，想对 TA 说什么？"></textarea>
+    <div class="ff-env-ft"><div class="ff-env-yt"><i class="ff-script">Yours,</i><i class="ff-script ff-env-nk">${esc(nk || 'a fan')}</i></div><button class="ff-env-send" data-env="send">Seal &amp; send</button></div>
+    <button class="ff-env-skip" data-env="skip">什么都不说，直接递过去</button></div></div>
+  <div class="ff-env-s c" id="fanEnvC"></div>`;
+  a.appendChild(el);
+  const ta = el.querySelector('#fanEnvTa'); let rs = null, op = null, kp = null;
+  const st = s => { el.dataset.st = s; };
+  st('closed');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-env]'); if (!b) return; const k = b.dataset.env, cur = el.dataset.st;
+    if (k === 'open' && cur === 'closed' && op) { const f = op; op = null; f(); }
+    else if (k === 'send' && cur === 'write') { const t = ta.value.trim(); if (!t) { ta.focus(); return; } const f = rs; rs = null; if (f) f({ t }); }
+    else if (k === 'skip' && cur === 'write') { const f = rs; rs = null; if (f) f({ t: '' }); }
+    else if (k === 'x' && cur !== 'sending') { if (cur === 'reply') { if (kp) kp(); } else { const f = rs; rs = null; if (f) f(null); } }
+    else if (k === 'keep' && cur === 'reply') { if (kp) kp(); }
+  });
+  return {
+    write(init, first) {
+      return new Promise(async res => {
+        rs = res; ta.value = init || '';
+        if (first) {
+          st('closed'); await new Promise(r => { op = r; });
+          el.classList.add('opened'); await sleep(1400);
+          if (!el.isConnected) return;
+        }
+        st('write'); setTimeout(() => { try { ta.focus(); } catch (e) { } }, 350);
+      });
+    },
+    seal() {
+      el.classList.remove('opened', 'sealing'); st('sending');
+      setTimeout(() => { el.classList.add('sealing'); }, 700);
+    },
+    reply(r) {
+      const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'], d = new Date(), dt = d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear();
+      const pm = `<svg class="ff-env-pm" viewBox="0 0 100 100" fill="none" stroke="currentColor"><defs><path id="fanPmP" d="M50,50 m-35,0 a35,35 0 1,1 70,0 a35,35 0 1,1 -70,0"/></defs><circle cx="50" cy="50" r="47" stroke-width="1.4"/><circle cx="50" cy="50" r="27" stroke-width="1"/><text fill="currentColor" stroke="none" font-size="9.5" letter-spacing="1.6" font-family="Georgia,serif"><textPath href="#fanPmP" xlink:href="#fanPmP">FANFARE · ${esc(kindEn.toUpperCase())} · ${dt} ·</textPath></text><path d="M38 52h24M50 40v24" stroke-width="1" opacity=".6"/></svg>`;
+      $c().innerHTML = `<div class="ff-env-pp ff-env-rp">${pm}
+        <div class="ff-env-dr"><i class="ff-script">Dear</i><b>${esc(nk || 'you')}</b><i class="ff-script">,</i></div>
+        <div class="ff-env-rt">${esc(r.text)}</div>
+        <div class="ff-env-so"><i class="ff-script">With love,</i><div class="ff-env-who ff-script">${esc(r.who)}</div></div>
+        <div class="ff-env-kp"><small class="ff-script">Signed for you</small><div>${esc(r.sign)}</div></div>
+        <button class="ff-env-send ff-env-keep" data-env="keep">Keep it safe</button></div>`;
+      st('reply');
+      return new Promise(res => { kp = res; });
+    },
+    close() { el.classList.add('out'); setTimeout(() => { el.remove(); }, 260); }
+  };
+  function $c() { return el.querySelector('#fanEnvC'); }
+}
+async function meetFlow(o) {
+  const pv = !!o.pv, m = o.m, co = o.co, c0 = pv ? null : (co.isGroup ? pick(co.members) : co), who = pv ? sname() : c0.name;
+  const env = envOpen({ kind: m.kind, who, nick: cfg.nick });
+  let said = '', first = true, rep = null;
+  while (!rep) {
+    const r = await env.write(said, first); first = false;
+    if (!r) { env.close(); return; }
+    said = r.t;
+    const talk = said || '（太紧张了，一句话都没说出来）';
+    env.seal();
+    if (pv) { await sleep(1900); rep = { text: PV_MEET, sign: '谢谢你来' }; }
+    else {
+      await work(async () => {
+        const j = await ask(`你是「${c0.name}」，一位明星。${card(c0)}\n${co.isGroup ? '你所在的团体是「' + co.name + '」。\n' : ''}你正在${m.kind}上和粉丝{nick}面对面，只有几十秒。亲密度等级：${LV[lvI()][1]}。粉丝写了一封信递给你：${talk}\n用你的性格回应（2~3 句，真实自然，用{nick}称呼，不要太黏人），再写 sign：给{nick}的签名寄语（一句话，不超过 20 字）。只输出 JSON：{"text":"...","sign":"..."}`, '开始', 'off');
+        if (!j.text) throw new Error('没有生成内容，再递一次吧（排队序号还在）');
+        const sign = fill(j.sign || '谢谢你来'), ch = o.ch;
+        rep = { text: fill(j.text), sign };
+        cp({ k: 'me', text: talk, m: 'fan' });
+        cp({ k: 'star', text: rep.text, m: 'fan', mem: co.isGroup ? c0.id : '' });
+        cp({ k: 'keep', text: sign, kind: m.kind, who: c0.name, m: 'fan' });
+        S.keeps.unshift({ ts: Date.now(), ch, kind: m.kind, who: c0.name, sign }); S.keeps = S.keeps.slice(0, 30);
+        hist('meet', m.kind + '：我说「' + clip(talk, 30) + '」，纪念签「' + sign + '」', '', null, ch);
+        m.ph = 'done'; m.sign = sign; S.stat.meets = (S.stat.meets || 0) + 1; gain(8, 10, m.kind); forceBottom = true;
+        link('我在' + m.kind + '上和粉丝 ' + cfg.nick + ' 面对面见到了，TA 对我说：「' + clip(talk, 40) + '」，我回应了并签了名', 3, ch, co.isGroup ? c0.id : '');
+      });
+    }
+  }
+  await env.reply({ text: rep.text, sign: rep.sign, who });
+  env.close();
+}
+function previewMeet() { meetFlow({ pv: 1, m: { kind: '签售会' }, co: star() }); }
 
 /* ── 6. 小体验：聊天搜索 / 下拉刷新 / 编辑团体 ── */
 function chatMatch(it) {
@@ -1874,6 +1996,8 @@ async function onAct2(a, v, el) {
     case 'arc': await pickArc(+v); return true;
     case 'live': openLive(v); return true;
     case 'livex': closeLive(); return true;
+    case 'lvprev': previewLive(); return true;
+    case 'mprev': previewMeet(); return true;
     case 'hf': hFilter = v; render(); return true;
     case 'alv': albView(v); return true;
     case 'alc': { const e = $('fanAlv'); if (e) e.remove(); return true; }
