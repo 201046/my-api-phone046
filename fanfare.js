@@ -116,6 +116,7 @@ let tab = 'chat', subTab = 'all', meSub = 'ov';
 let hub = true, goDirect = false;   // hub：先看到「粉丝 / 明星」两个大按钮；goDirect：从通知横幅点进来时跳过
 let picker = null;
 let busy = false, pendFlipTimer = null, repTo = '', lastTry = 0, forceBottom = false, trayOpen = false;
+let chatImgs = [], chatVoice = null, mediaRec = null, recTimer = null, recSecs = 0;
 
 /* 存档：防抖 + 只写变化的键；美化图片单独存放，拖颜色滑条时不会反复重写图片 */
 const IMGK = ['img', 'hero', 'avS', 'avM'];
@@ -775,7 +776,11 @@ async function dueFlips() {
         (x.q && x.kind !== 'ask' ? '你被回复的消息：' + x.q + '\n' : '') + '粉丝{nick}说：' + x.t);
       if (j.text) {
         const t = fill(j.text);
-        if (!(x.kind === 'cmt' && p)) cp({ k: 'star', text: t, q: x.t, flip: 1, pid: x.pid || '', m: 'fan', ch: x.ch, mem: co.isGroup ? c.id : '' });
+        /* 偶尔带张图片（占位卡，10% 概率） */
+        const maybePic = !p && Math.random() < 0.10 ? [{ placeholder: true, caption: pick(['随手拍', '给你看', '刚拍的', '现场一角', '路过发现好看']) }] : [];
+        /* 偶尔带语音（占位，8% 概率） */
+        const maybeVox = !p && !maybePic.length && Math.random() < 0.08 ? { placeholder: true, dur: rnd(3, 18) } : null;
+        if (!(x.kind === 'cmt' && p)) cp({ k: 'star', text: t, q: x.t, flip: 1, pid: x.pid || '', m: 'fan', ch: x.ch, mem: co.isGroup ? c.id : '', imgs: maybePic.length ? maybePic : undefined, voice: maybeVox || undefined });
         if (x.kind === 'cmt' && p) p.cmts.push({ n: c.name, t, ts: Date.now(), star: 1, me: 0, ch: 0 });
         if (x.kind === 'ask') { const a = S.chat.find(q => q.k === 'ask' && q.aid === x.aid); if (a) a.picked = 1; }
         S.flips++; wk().flips++; gain(5, 6, '被翻牌了'); ping(t, x.ch, x.kind === 'cmt' && p ? 'feed' : 'chat');
@@ -795,19 +800,47 @@ function scheduleDueFlips() {
 /* ── 聊天发送 ── */
 function chatRef() { return repTo ? S.chat.find(x => x.id === repTo) : null; }
 function send() {
-  const inp = $('fanIn'); const t = inp.value.trim(); if (!t) return;
+  const inp = $('fanIn'); const t = inp.value.trim();
+  const hasMedia = chatImgs.length > 0 || chatVoice;
+  if (!t && !hasMedia) return;
   if (!star()) return toast('先去「我的」选一位角色');
   if (S.mode === 'fan' && subLeft() <= 0) return toast('订阅已到期，去「我的」续订');
   if (S.mode === 'star' && busy) return toast('粉丝们还在回复上一条，稍等一下');
   inp.value = '';
+  const imgs = chatImgs.slice(); const voice = chatVoice;
+  chatImgs = []; chatVoice = null;
   if (S.mode === 'fan') {
     const ref = chatRef(); repTo = '';
-    cp({ k: 'me', text: t, q: ref ? ref.text : '', pid: ref && ref.pid || '', m: 'fan' });
+    cp({ k: 'me', text: t, imgs, voice, q: ref ? ref.text : '', pid: ref && ref.pid || '', m: 'fan' });
     const n = dn(); if (n.reply < 10) { n.reply++; gain(1, 1); }
-    tryFlip({ kind: 'chat', t, q: ref ? ref.text : '', pid: ref && ref.pid || '', mem: ref && ref.mem || '' });
+    if (t) tryFlip({ kind: 'chat', t, q: ref ? ref.text : '', pid: ref && ref.pid || '', mem: ref && ref.mem || '' });
     forceBottom = true; save(); render(true); updComp();
-  } else { postStar(t); }
+  } else { postStar(t, { imgs }); }
 }
+function sendChatImg() {
+  if (!star()) return toast('先去「我的」选一位角色');
+  if (chatImgs.length >= 4) return toast('最多 4 张图');
+  pickImg(900, false, d => { chatImgs.push(d); updComp(); });
+}
+function startVoice() {
+  if (!star()) return toast('先去「我的」选一位角色');
+  if (chatVoice) { chatVoice = null; updComp(); return; }
+  if (!navigator.mediaDevices) return toast('浏览器不支持录音');
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+    const chunks = []; mediaRec = new MediaRecorder(stream);
+    mediaRec.ondataavailable = e => chunks.push(e.data);
+    mediaRec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(chunks, { type: chunks[0] && chunks[0].type || 'audio/webm' });
+      const r = new FileReader(); r.onload = () => { chatVoice = { url: r.result, dur: recSecs }; updComp(); }; r.readAsDataURL(blob);
+      clearInterval(recTimer); recTimer = null;
+    };
+    mediaRec.start(); recSecs = 0;
+    recTimer = setInterval(() => { recSecs++; if (recSecs >= 60) stopVoice(); const btn = $('fanVoiceBtn'); if (btn) btn.textContent = '🔴 ' + recSecs + '"'; }, 1000);
+    const btn = $('fanVoiceBtn'); if (btn) { btn.textContent = '🔴 0"'; btn.classList.add('recording'); }
+  }).catch(() => toast('无法访问麦克风'));
+}
+function stopVoice() { if (mediaRec && mediaRec.state !== 'inactive') { mediaRec.stop(); const btn = $('fanVoiceBtn'); if (btn) { btn.classList.remove('recording'); } } }
 async function answerAsk(aid) {
   const a = S.chat.find(x => x.k === 'ask' && x.aid === aid); if (!a || a.done) return;
   const t = await uiPrompt('回答 TA 的问题：\n' + a.text, '');
@@ -844,7 +877,11 @@ function addMyComment(pid, txt, re) {
 async function postStar(t0, o) {
   if (!star()) return;
   const pool = fanPool();
-  o = o || {}; const t = t0 || '[照片]', np = (o.pics || []).length;
+  o = o || {};
+  /* 支持直接传 imgs（data URL 数组）：自动转成 pics 格式存入 PICS */
+  if (o.imgs && o.imgs.length && !o.pics) { o.pics = o.imgs.map(s => { const id = uid(); PICS[id] = s; return { id, scene: '', cap: '', st: 'ok' }; }); }
+  const t = t0 || (o.pics && o.pics.length ? '[照片]' : ''), np = (o.pics || []).length;
+  if (!t && !np) return;
   const p = { id: uid(), ts: Date.now(), by: 'me', text: t, cmts: [], ch: pool.length ? pool[0].id : S.charId, loc: o.loc || '', pics: o.pics || [] };
   S.posts.push(p); cp({ k: 'me', pid: p.id, text: t, m: 'star' }); roll();
   S.hot = clamp(S.hot + 8, 0, 100);
@@ -1016,10 +1053,17 @@ function msgHtml0(it, p0) {
   if (it.k === 'live') return liveCard(it);
   if (it.k === 'star') {
     const p = it.pid ? S.posts.find(q => q.id === it.pid && q.by === 'star') : null, kd = p && KL[p.kind] ? `<span class="ff-kind">${KL[p.kind]}</span>` : '';
-    return `<div class="ff-m ff-l">${mc ? avChar(mc) : av('star', nm)}<div class="ff-mb"><div class="ff-nm">${esc(mc ? mc.name : nm)}<span class="ff-star-badge">Star</span>${kd}</div>${qt}${starBody(p, it.text, it.id)}
+    const vcH = it.voice ? `<div class="ff-voice-msg star"><button class="ff-vc-play" data-act="playvox" data-v="${esc(it.voice.url || '')}" aria-label="播放"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l13 7-13 7z"/></svg></button><div class="ff-vc-bar"><div class="ff-vc-wave">${Array(12).fill(0).map(() => `<i style="height:${Math.round(20+Math.random()*60)}%"></i>`).join('')}</div><span class="ff-vc-dur">${it.voice.dur || 0}"</span></div></div>` : '';
+    const imgH = (it.imgs && it.imgs.length) ? `<div class="ff-chat-imgs star">${it.imgs.map((s, i) => s.placeholder ? `<div class="ff-chat-img-ph" data-act="viewimg" data-v="">${IC.camera}<span>${esc(s.caption || '图片')}</span></div>` : `<img src="${esc(s)}" class="ff-chat-img" data-act="viewimg" data-v="${esc(s)}" alt="图片${i+1}" loading="lazy">`).join('')}</div>` : '';
+    return `<div class="ff-m ff-l">${mc ? avChar(mc) : av('star', nm)}<div class="ff-mb"><div class="ff-nm">${esc(mc ? mc.name : nm)}<span class="ff-star-badge">Star</span>${kd}</div>${qt}${imgH}${vcH}${starBody(p, it.text, it.id)}
     <div class="ff-t">${fmtTime(it.ts)}<button class="ff-hrt${it.hr ? ' on' : ''}" data-act="hrt" data-v="${it.id}" aria-label="Like">${it.hr ? IC.heartF : IC.heart}</button></div></div></div>`;
   }
-  if (it.k === 'me') return `<div class="ff-m ff-r"><div class="ff-mb">${!fm ? `<div class="ff-nm">${esc(cfg.nick)}<span class="ff-star-badge">Star</span></div>` : ''}${qt}<div class="ff-bub ff-bm">${esc(it.text)}</div><div class="ff-t">${fmtTime(it.ts)}</div></div></div>`;
+  if (it.k === 'me') {
+    const imgH = (it.imgs && it.imgs.length) ? `<div class="ff-chat-imgs">${it.imgs.map((s, i) => `<img src="${esc(s)}" class="ff-chat-img" data-act="viewimg" data-v="${esc(s)}" alt="图片${i+1}" loading="lazy">`).join('')}</div>` : '';
+    const vcH = it.voice ? `<div class="ff-voice-msg me"><button class="ff-vc-play" data-act="playvox" data-v="${esc(it.voice.url)}" aria-label="播放"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l13 7-13 7z"/></svg></button><div class="ff-vc-bar"><span class="ff-vc-dur">${it.voice.dur || 0}"</span></div></div>` : '';
+    const textH = it.text ? `<div class="ff-bub ff-bm">${esc(it.text)}</div>` : '';
+    return `<div class="ff-m ff-r"><div class="ff-mb">${!fm ? `<div class="ff-nm">${esc(cfg.nick)}<span class="ff-star-badge">Star</span></div>` : ''}${qt}${imgH}${vcH}${textH}<div class="ff-t">${fmtTime(it.ts)}</div></div></div>`;
+  }
   if (it.k === 'fan') {
     const p = S.posts.find(q => q.id === it.pid), live = p && !p.gd && p.cmts.some(q => q.ch);
     const tag = it.ta && p && p.gd ? `<span class="ff-ta-tag">${esc((it.cid && taOf(it.cid) ? taOf(it.cid).name : 'TA'))}</span>` : '';
@@ -1286,6 +1330,23 @@ function updComp() {
   const r = $('fanRep'), ref = chatRef();
   r.classList.toggle('hidden', !ref); r.innerHTML = ref ? `<span>回复：${esc(clip(ref.text, 26))}</span><button data-act="unrep">${IC.close}</button>` : '';
   $('fanTray').classList.add('hidden');
+  /* ── 媒体预览区 ── */
+  let mp = $('fanMediaPrev');
+  if (!mp) {
+    mp = document.createElement('div'); mp.id = 'fanMediaPrev'; mp.className = 'ff-media-prev';
+    const tray = $('fanTray'); tray.parentNode.insertBefore(mp, tray);
+  }
+  let prevH = '';
+  if (chatImgs.length) prevH += `<div class="ff-prev-imgs">${chatImgs.map((s, i) => `<div class="ff-prev-th"><img src="${esc(s)}" alt=""><button data-act="rmchatimg" data-v="${i}" aria-label="删除">${IC.close}</button></div>`).join('')}${chatImgs.length < 4 ? `<button class="ff-prev-add" data-act="chatimg" aria-label="再加一张">${IC.plus}</button>` : ''}</div>`;
+  if (chatVoice) prevH += `<div class="ff-prev-voice"><span>🎤 ${chatVoice.dur || 0}"</span><button data-act="rmchatvoice" aria-label="删除">${IC.close}</button></div>`;
+  mp.innerHTML = prevH; mp.classList.toggle('hidden', !prevH);
+  /* ── 媒体按钮行 ── */
+  let mb = $('fanMediaBtns');
+  if (!mb) {
+    mb = document.createElement('div'); mb.id = 'fanMediaBtns'; mb.className = 'ff-media-btns';
+    const row = $('fanSend').parentElement; row.insertBefore(mb, $('fanIn'));
+  }
+  mb.innerHTML = `<button id="fanImgBtn" class="ff-mdb" data-act="chatimg" aria-label="发图片">${IC.camera}</button><button id="fanVoiceBtn" class="ff-mdb${chatVoice ? ' on' : ''}" data-act="chatvox" aria-label="录音">${IC.mic || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M9 22h6"/></svg>'}</button>`;
 }
 function hubHtml() {
   const un = unreadAll(), fol = Number(S.fol || cfg.followers).toLocaleString('zh-CN');
@@ -1967,6 +2028,12 @@ function initPtr() {
 async function onAct2(a, v, el) {
   switch (a) {
     case 'noop': return true;
+    case 'chatimg': sendChatImg(); return true;
+    case 'chatvox': { if (mediaRec && mediaRec.state === 'recording') stopVoice(); else startVoice(); return true; }
+    case 'rmchatimg': { chatImgs.splice(+v, 1); updComp(); return true; }
+    case 'rmchatvoice': { chatVoice = null; updComp(); return true; }
+    case 'viewimg': { if (!v) return true; const ov = document.createElement('div'); ov.className = 'ff-img-ov'; ov.innerHTML = `<img src="${esc(v)}" alt=""><button aria-label="关闭">${IC.close}</button>`; ov.onclick = () => ov.remove(); appEl().appendChild(ov); return true; }
+    case 'playvox': { if (!v) return true; const au = new Audio(v); au.play().catch(() => toast('播放失败')); return true; }
     case 'shx': closeSheet(); return true;
     case 'pmedia': mediaTap(v, el); return true;
     case 'plike': likePost(v); return true;
@@ -2072,6 +2139,7 @@ const IC = {
   eye: I24('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   download: I24('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
   image: I24('<path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/><circle cx="9" cy="9.5" r="1.2"/>'),
+  mic: I24('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M9 22h6"/>'),
 };
 const TIC = {
   list: I24('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>'),
