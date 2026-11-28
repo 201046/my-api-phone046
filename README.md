@@ -126,9 +126,18 @@ Fork 本仓库后部署到你自己的账号下，步骤见下面。
 
 ---
 
-## 五、声明
+## 五、遇到问题怎么反馈
 
-**作者：blue（GitHub：[liiiikkk071](https://github.com/liiiikkk071)）**
+- **在小手机里**：进入「设置 → 通用 → 反馈 · 提 Bug」，点「反馈问题 / 提 Bug」或「提建议」，会打开本仓库的 GitHub Issues 提交页，并自动带上你的版本号和机型。
+- **在 GitHub 上**：直接到本仓库的 **Issues** 页，点 **New issue**，选择对应的模板填写。
+- 提交需要 GitHub 账号。提交时请**不要贴你的 API Key**和聊天里的隐私内容。
+- 想投稿主题、世界书等，也欢迎在 Issues 里留言或发 Pull Request，作者看过后会合并。
+
+---
+
+## 六、声明
+
+**作者：blue（GitHub：[liiikkk071](https://github.com/liiikkk071)）**
 
 ### 允许
 - 个人使用、学习、研究

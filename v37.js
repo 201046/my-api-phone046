@@ -333,65 +333,10 @@
     // 流式时：开头就像思考过程（「1. **…」「**…」「* 用户说…」）就先别往屏幕上画，等整段到齐再判断
     function leakStart(t) {
         const f = String(t == null ? '' : t).split('\n').find((x) => x.trim()); if (!f) return false;
-        if (RULEBUL.test(f) && RULEKW.test(f)) return true;
         return /^\s*(?:\d{1,2}\s*[.．、)）]\s*)?\*\*/.test(f) || /^\s*[*\-•·]\s+(?:用[户戶]|当前时间|目前时间|语言|Line\s*\d|注意标点|\*\*)/i.test(f);
     }
-    // v4.2.6：模型把「提示词里的规则」复述成 - 开头的条目发出来（如「- 纯线上聊天，不带动作描写、括号旁白。」「- 换行短句，1~4条短消息。」）。
-    //   这种复述没有标题、没有冒号、也凑不够 4 条，上面的规则都认不出来，所以会变成一个个气泡。这里按「- 开头 + 带规则用语」直接删掉那几行。
-    const RULEKW = /纯线上聊天|线上聊天|线下模式|不带动作|不要动作|动作描写|括号旁白|换行短句|短消息|单独占一行|不要出现空行|不要写成一大段|最高优先级|聊天格式|心声规则|人设优先|第一人称直接|只写说出口|纯文字对话|语气词|颜文字|表情包规则/;
-    const RULEBUL = /^\s*[-•·*]\s*\S/;
-    const RULESTRONG = /括号旁白|动作描写|换行短句|1\s*[~～\-到]\s*4\s*条|最高优先级|聊天格式/g;
-    const NORM = (x) => String(x || '').replace(/[\s\-•·*,，。.！!？?、～~…「」“”"'（）()【】\[\]:：;；]/g, '');
-    // sys：这次发给模型的完整提示词。「- 开头」的回复行，只要内容原样出现在提示词里，就一定是模型在念提示词（不管有没有规则用语）
-    function stripRuleEcho(t, sys) {
-        t = String(t == null ? '' : t);
-        const ns = sys ? NORM(sys) : '';
-        if (!ns && !RULEKW.test(t)) return t;
-        const L = t.replace(/\r/g, '').split('\n'); let n = 0;
-        const keep = L.filter((x) => {
-            const s = x.trim(); if (!s) return true;
-            const isB = RULEBUL.test(x);
-            const bullet = isB && s.length <= 160 && (RULEKW.test(x) || (ns && NORM(s).length >= 6 && ns.indexOf(NORM(s)) >= 0));
-            const strong = !isB && s.length <= 80 && ((s.match(RULESTRONG) || []).length >= 2);
-            if (bullet || strong) { n++; return false; }
-            return true;
-        });
-        if (!n) return t;
-        return keep.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    }
-    function isEchoMsg(t) { t = String(t == null ? '' : t); return !!t.trim() && stripRuleEcho(t) === ''; }
-    // 清理历史里已经存下来的「复述规则」气泡：留着它们，模型会把它们当成「我平时就这么说话」继续学（自我强化），所以一定要清掉。原文备份在 echoPurgeBackup。
-    function purgeHistory() {
-        try {
-            if (typeof getChars !== 'function' || typeof saveChars !== 'function') return;
-            const chars = getChars(); let n = 0, ch = 0; const bak = [];
-            chars.forEach((c) => {
-                if (!c || !Array.isArray(c.chatHistory)) return;
-                const out = []; let up = c.memory && c.memory.upTo;
-                c.chatHistory.forEach((m, i) => {
-                    if (m && m.role === 'assistant' && typeof m.content === 'string' && !m.cmoney && !m.img && !m.gen) {
-                        const cl = stripRuleEcho(m.content);
-                        if (cl !== m.content) {
-                            n++; bak.push({ who: c.name, t: m.content, ts: m.ts });
-                            if (!cl) { if (typeof up === 'number' && i < up) up--; ch = 1; return; }
-                            m.content = cl; ch = 1;
-                        }
-                    }
-                    out.push(m);
-                });
-                if (ch) { c.chatHistory = out; if (c.memory && typeof up === 'number') c.memory.upTo = Math.max(0, up); }
-            });
-            if (n) {
-                saveChars(chars);
-                try { const o = JSON.parse(store.getItem('echoPurgeBackup') || '[]'); store.setItem('echoPurgeBackup', JSON.stringify(o.concat(bak).slice(-80))); } catch (e) { }
-                try { window.toast && toast('已清理 ' + n + ' 条模型复述规则的消息'); } catch (e) { }
-            }
-        } catch (e) { }
-    }
-    setTimeout(function () { try { (window.storeReady || Promise.resolve()).then(function () { setTimeout(purgeHistory, 2500); }); } catch (e) { } }, 0);
     function stripCnLeak(t) {
         t = String(t == null ? '' : t);
-        t = stripRuleEcho(t);
         if (t.length < 8 || !/[:：*]/.test(t)) return t;
         const num = stripNumLeak(t); if (num !== null) return num;
         if (!/[:：]/.test(t)) return t;
@@ -405,7 +350,7 @@
         const after = L.slice(last + 1).join('\n').trim(); if (after) return after;
         return L.slice(0, first).join('\n').trim();
     }
-    window.XV37 = window.XV37 || {}; window.XV37.stripCnLeak = stripCnLeak; window.XV37.stripNumLeak = stripNumLeak; window.XV37.leakStart = leakStart; window.XV37.stripRuleEcho = stripRuleEcho; window.XV37.isEchoMsg = isEchoMsg; window.XV37.purgeHistory = purgeHistory;
+    window.XV37 = window.XV37 || {}; window.XV37.stripCnLeak = stripCnLeak; window.XV37.stripNumLeak = stripNumLeak; window.XV37.leakStart = leakStart;
 })();
 
 // ---- v4.2.5：把「思考过程外泄」的过滤放到最底下的接口返回处，所有走接口的功能（真心话 / 通话 / 默契问答 / 朋友圈 / 私信…）都受保护，不只是聊天 ----

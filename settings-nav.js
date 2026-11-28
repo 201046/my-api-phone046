@@ -34,6 +34,7 @@
     { has: '#csBox', cat: 'look', o: 2, t: '卡片美化', s: '转账 / 红包 / 位置 / 语音条' },
     { has: '#lcSet', cat: 'look', o: 3, t: '加载动画', s: '打开小手机时的第一眼' },
     { has: '#stoSet', cat: 'general', o: 1.5, t: '储存空间', s: '已用 / 剩余 · 哪些数据最占地方' },
+    { has: '#fbSet', cat: 'general', o: 4, t: '反馈 · 提 Bug', s: '遇到问题 / 想要的功能，告诉作者' },
     { has: '#bkSet', cat: 'general', o: 1, t: '语言 · 数据备份', s: '界面语言 · 导出与还原' },
     { has: '[onclick*="openWorldbook"],[onclick*="openHomeEdit"]', cat: 'general', o: 2, t: '主屏幕 · 世界书', s: '小组件 · 图标 · 世界设定' },
     { re: /API/i, cat: 'api', o: 1 }, { re: /预设/, cat: 'api', o: 2 }, { re: /悬浮/, cat: 'api', o: 3 },

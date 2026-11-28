@@ -1,0 +1,69 @@
+name: 反馈问题 / Bug
+description: 小手机哪里出问题了？告诉我吧
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        谢谢你来反馈！写得越清楚，我越容易找到问题。
+        **请不要在这里贴你的 API Key、聊天记录里的隐私内容。**
+  - type: textarea
+    id: what
+    attributes:
+      label: 出了什么问题？
+      description: 用自己的话说就行，比如「点了某某按钮没反应」
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎么操作会出现？
+      description: 一步一步写，比如 1. 打开某某 App  2. 点某某  3. 就卡住了
+    validations:
+      required: false
+  - type: textarea
+    id: expect
+    attributes:
+      label: 你原本希望怎样？
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: 小手机版本
+      description: 从设置里点反馈进来的话，会自动填好
+    validations:
+      required: false
+  - type: input
+    id: model
+    attributes:
+      label: 手机型号和系统
+      description: 比如「iPhone 14，iOS 17」「小米 13，安卓 14」
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 浏览器信息
+      description: 从设置里点反馈进来的话，会自动填好，不用管
+    validations:
+      required: false
+  - type: dropdown
+    id: how
+    attributes:
+      label: 你是怎么用的？
+      options:
+        - 直接打开作者给的链接
+        - 自己部署的
+        - 添加到主屏幕
+        - 不确定
+    validations:
+      required: false
+  - type: textarea
+    id: shot
+    attributes:
+      label: 截图或录屏（最好有）
+      description: 图片或视频可以直接拖进来或粘贴进来，支持 png、jpg、gif、mp4、mov，每个文件不超过 10MB。录屏请尽量短一点
+    validations:
+      required: false

@@ -39,16 +39,16 @@
     }
     function render() {
         var b = $('ntBody'); if (!b) return;
-        var L = list(), h = '<div class="nt-head"><div class="nt-orn" aria-hidden="true">⋆ ˚ ♡ ˚ ⋆</div><div class="nt-script">Update Notes</div><div class="nt-face">( ˘ω˘ ) ᶻᶻ</div></div>';
+        var L0 = list(), latest = L0[0], L = L0.filter(function (e) { return e.pin; }).concat(L0.filter(function (e) { return !e.pin; })), h = '<div class="nt-head"><div class="nt-orn" aria-hidden="true">⋆ ˚ ♡ ˚ ⋆</div><div class="nt-script">Update Notes</div><div class="nt-face">( ˘ω˘ ) ᶻᶻ</div></div>';
         if (!L.length) h += '<div class="nt-empty">还没有更新公告 ( •̥́ ˍ •̀ )</div>';
         L.forEach(function (e, i) {
-            h += '<div class="nt-entry' + (i === 0 ? ' nt-latest' : '') + '"><div class="nt-meta"><span class="nt-date">' + esc(e.date || e.id) + '</span>' + (i === 0 ? '<span class="nt-tag">最新</span>' : '') + '</div>' +
+            h += '<div class="nt-entry' + (e === latest || (latest && e.id === latest.id) ? ' nt-latest' : '') + '"><div class="nt-meta"><span class="nt-date">' + esc(e.date || e.id) + '</span>' + (e.pin ? '<span class="nt-tag">置顶</span>' : '') + (latest && e.id === latest.id ? '<span class="nt-tag">最新</span>' : '') + '</div>' +
                 (e.title ? '<h3 class="nt-title">' + esc(e.title) + '</h3>' : '') + sections(e) + (e.note ? '<div class="nt-note">' + esc(e.note) + '</div>' : '') + '</div>';
         });
         if (L.length) h += '<div class="nt-end nt-script" aria-hidden="true">with love, Rinrin</div>';
         h += '<div style="text-align:center;font-size:11px;opacity:.45;margin:10px 0 18px">当前版本 ' + esc(window.XSJ_VER || '') + '</div>';
         b.innerHTML = h;
-        if (L[0]) wr(SEEN, L[0].id);   // 进公告页 = 看过最新一条了
+        if (latest) wr(SEEN, latest.id);   // 进公告页 = 看过最新一条了
     }
     function mount() { try { ensure(); } catch (e) { } }
     mount(); setTimeout(mount, 800);

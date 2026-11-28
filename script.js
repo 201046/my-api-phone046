@@ -1272,7 +1272,6 @@ const OFFLINE_RULES = '\n\n【线下模式】现在不是隔着手机聊天，�
 function isOffline(c) { return !!(c && c.offline); }
 // 线上 / 线下记忆：true = 同步（两边互相知道）；false = 独立（各记各的）。没选过按「同步」
 function memSyncOn(c) { return !(c && c.memSync === false); }
-const NO_ECHO = '\n（上面所有【】段落都是只给你看的幕后要求：回复里不要复述、列出或引用它们，也不要写以 - 开头的条目，只发你要对我说的话。）';
 const MODE_LOCK_ON = '\n\n【当前模式：线上（手机聊天）——最高优先级】这是隔着手机的线上聊天：发微信式的短消息，每条都是你说出口的话，用口语、语气词和颜文字传达情绪，保持手机聊天自己的口语文风。';
 const MODE_LOCK_OFF = '\n\n【当前模式：线下（面对面）——最高优先级】我们现在面对面在同一个场景里。用叙述体写你这一边的动作神态和「」对白；不要写成在发微信/发消息，不要拆成一条条短消息，不要用表情包和颜文字。';
 function syncOfflineUI() {
@@ -1331,10 +1330,9 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (!off && opts.chat && window.XMoney) systemContent += XMoney.rule(id);   // TA 可以主动发转账 / 红包（v4.0）
     if (!off && opts.chat && window.XThought && XThought.on()) systemContent += (XThought.recent ? XThought.recent(char) : '') + XThought.rule();   // 放在提示词最末尾，模型最不容易漏
     if (char) systemContent += off ? MODE_LOCK_OFF : MODE_LOCK_ON;   // 模式锁放在最末尾
-    if (char && !off && opts.chat) systemContent += NO_ECHO;
     let msgs = [];
     if (useHistory && char) {
-        const allH = (char.chatHistory || []).filter(m => (m.role === 'user' || m.role === 'assistant') && !m.rej && !(m.role === 'assistant' && window.XV37 && XV37.isEchoMsg && XV37.isEchoMsg(m.content)));
+        const allH = (char.chatHistory || []).filter(m => (m.role === 'user' || m.role === 'assistant') && !m.rej);
         // 线上 / 线下的历史分开带：否则长叙述会带偏线上聊天，短消息又会让线下写成「发信息」。旧消息没有标记，按长度推断
         const modeOf = (m) => m.off !== undefined ? !!m.off : ((String(m.content || '').length > 110 || (String(m.content || '').length > 55 && /[「」]/.test(String(m.content || '')))) && !/^\[(?:语音|图片|表情包)/.test(String(m.content || '')));
         let hist = allH.filter(m => modeOf(m) === off);
@@ -1351,7 +1349,6 @@ function buildChatMessages(userMessage, useHistory, charId, opts) {
     if (char && opts.chat !== false && !opts.noTimeCheck) { const li = merged.length - 1; if (li >= 0 && merged[li].role === 'user') { const tn = timeNoticeFor(userMessage, off); if (tn) merged.splice(li, 0, { role: 'system', content: tn }); } }
     // 世界书「按深度插入」：放在倒数第 N 条消息之前（至少 1，保证最后一条仍是我说的话）
     worldDepthFor(worldIdsOfChar(char), wctx, scene).sort((a, b) => b.depth - a.depth).forEach(o => { merged.splice(Math.max(0, merged.length - o.depth), 0, { role: 'system', content: o.text }); });
-    if (char && opts.chat) { (window.__lastChatSys = window.__lastChatSys || {})[char.id] = systemContent; }   // 回复回来后，拿它核对模型有没有在念提示词（v4.2.6）
     return [{ role: 'system', content: systemContent }].concat(merged);
 }
 // 有些接口不允许对话中间出现 system 消息：失败后自动改成普通消息再试一次
@@ -1452,7 +1449,6 @@ async function chatReply(charId, prompt, opts) {
         if (window.CutX) t = CutX.strip(t); // [删除好友] / [拉黑] 标记不当正文显示（v53）
         if (window.stripThink) t = stripThink(t);
         if (window.XThought) t = XThought.strip(t); // 心声标签不当正文显示
-        if (window.XV37 && XV37.stripRuleEcho) t = XV37.stripRuleEcho(t, window.__lastChatSys && window.__lastChatSys[charId]); // 模型念提示词：整行丢掉（v4.2.6）
         if (window.XV37 && XV37.stripCnLeak) t = XV37.stripCnLeak(t); // 模型把中文思考过程写进正文时丢掉
         if (isOffline(getChar(charId))) return splitSegments(t, split);
         let x = String(t == null ? '' : t).replace(/([\[［【]\s*(?:语音|voice)\s*[:：][^\]］】\n]*[\]］】])/gi, '\n$1\n');

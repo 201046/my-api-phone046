@@ -110,15 +110,9 @@
         if (g.free) L.push(g.free);
         return L;
     }
-    // v4.2.6：以前把每条要求写成「- xxx」清单放在提示词最末尾，模型会照着清单格式把它们当回复念出来（变成一个个「- 纯线上聊天…」气泡）。
-    //   现在并成一段话，不用任何 - / 编号，并明确说明这是给 TA 的要求、不要复述。
-    function prose(L) {
-        const a = L.map((x) => String(x).replace(/^\s*(?:[-•·*]|\d{1,2}\s*[.、)）])\s*/gm, '').replace(/\s*\n+\s*/g, '；').replace(/[。；;\s]+$/, '')).filter(Boolean);
-        return a.join('；') + '。（以上只是写给你的要求：照着做就好，不要复述、不要列出来、不要当成回复发给我。）';
-    }
     function rule(c) {
         const L = lines(eff(c));
-        return L.length ? '\n\n【线上回复习惯（我在聊天设置里定的，和上面的默认文风冲突时以这里为准）】\n' + prose(L) : '';
+        return L.length ? '\n\n【线上回复习惯（我在聊天设置里定的，和上面的默认文风冲突时以这里为准）】\n' + L.map((x) => '- ' + x).join('\n') : '';
     }
 
     /* ---------- 放在提示词最末尾的硬性要求（压过「简短」「一两句」「本条很简短」这类默认规则） ---------- */
@@ -139,7 +133,7 @@
             if (on && !kind) L.push(SELF_JUDGE);
             if (!kind && !L.length) return '';
             const h = kind ? (DEEP_TXT[kind] || '') : '';
-            return T_START + '（最高优先级）】' + h + (L.length ? '\n' + prose(L) : '') + '\n' + T_END;
+            return T_START + '（最高优先级）】' + h + (L.length ? '\n' + L.map((x) => '- ' + x).join('\n') : '') + '\n' + T_END;
         } catch (e) { return ''; }
     }
 
