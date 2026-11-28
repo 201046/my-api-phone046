@@ -1,0 +1,31 @@
+Copyright (c) 2026 blue (GitHub: liiiikkk071)
+
+本项目「凛凛机（我的小手机）」采用 知识共享 署名-非商业性使用 4.0 国际许可协议
+（Creative Commons Attribution-NonCommercial 4.0 International，CC BY-NC 4.0）授权。
+
+协议全文：
+https://creativecommons.org/licenses/by-nc/4.0/legalcode
+中文简介：
+https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hans
+
+简要说明（不能代替协议全文，以协议全文为准）：
+
+你可以：
+  - 分享：以任何媒介或格式复制、发行本项目
+  - 演绎：修改、转换或基于本项目创作
+
+但必须遵守：
+  - 署名：注明原作者，提供协议链接，并说明是否做了修改。不得暗示原作者认可你或你的使用。
+  - 非商业性使用：不得将本项目用于商业目的。
+  - 没有附加限制：不得附加法律条款或技术措施，限制他人行使协议已许可的权利。
+
+本项目 README.md 中的「声明」一节是对上述协议的补充说明，
+包括希望只在小范围内传播、不得收费代部署、不得收集他人 API Key 等。
+
+第三方内容不适用本协议，请遵守各自的协议：
+  - bc-chorus.woff：见 bc-chorus-LICENSE.txt
+  - leaflet.js / leaflet.css：BSD-2-Clause
+
+English summary:
+This work is licensed under CC BY-NC 4.0. Full legal code:
+https://creativecommons.org/licenses/by-nc/4.0/legalcode
