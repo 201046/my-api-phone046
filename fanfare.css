@@ -108,11 +108,14 @@
 .ff-tray button{border:1px solid var(--ff-bd);background:var(--ff-bg);color:var(--ff-ink);border-radius:14px;padding:5px 12px;font-size:12.5px}
 
 /* ── 媒体按钮 & 预览 ── */
-.ff-media-btns{display:flex;gap:4px;flex-shrink:0}
-.ff-mdb{width:34px;height:34px;border-radius:50%;border:1px solid var(--ff-bd);background:transparent;color:var(--ff-sub);padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s,color .15s}
-.ff-mdb svg{width:17px;height:17px}
-.ff-mdb.on,.ff-mdb.recording{background:var(--ff-ac);color:var(--ff-card);border-color:var(--ff-ac)}
-.ff-mdb.recording{animation:ffpulse 1s ease-in-out infinite}
+.ff-media-btns{display:flex;gap:0;flex-shrink:0;align-items:center;margin-left:-4px}
+.ff-mdb{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--ff-ink);opacity:.78;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s,opacity .15s}
+.ff-mdb svg{width:25px;height:25px;stroke-width:1.6;display:block}
+.ff-mdb:active{opacity:1;background:color-mix(in srgb,var(--ff-ink) 9%,transparent)}
+.ff-mdb.on{opacity:1;color:var(--ff-ac)}
+.ff-mdb.recording{width:auto;min-width:62px;padding:0 13px;border-radius:20px;gap:7px;background:var(--ff-ac);color:var(--ff-card);opacity:1;font-size:13px;animation:ffpulse 1s ease-in-out infinite}
+.ff-mdb.recording b{font-weight:500;font-variant-numeric:tabular-nums}
+.ff-rec-dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:block;flex-shrink:0}
 @keyframes ffpulse{0%,100%{opacity:1}50%{opacity:.55}}
 .ff-media-prev{padding:6px 0 4px;display:flex;flex-direction:column;gap:6px}
 .ff-prev-imgs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -124,6 +127,7 @@
 .ff-prev-voice{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:12px;background:color-mix(in srgb,var(--ff-ac) 12%,transparent);font-size:13px;color:var(--ff-ac)}
 .ff-prev-voice button{border:0;background:transparent;color:var(--ff-sub);padding:0;display:flex;cursor:pointer}
 .ff-prev-voice button svg{width:14px;height:14px}
+.ff-prev-voice>svg{width:17px;height:17px;flex-shrink:0}
 
 /* ── 聊天气泡中的图片 ── */
 .ff-chat-imgs{display:flex;flex-wrap:wrap;gap:4px;max-width:220px;margin:3px 0}

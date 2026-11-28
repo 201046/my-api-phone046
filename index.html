@@ -165,7 +165,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     #bootCover .bc-stat{gap:7px;margin-top:14px}
     #bootCover .bc-stat #bcTx{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:11.5px;letter-spacing:.1em;text-indent:0;opacity:.8}
     #bootCover .bc-km{font-size:15px}
-    @font-face{font-family:"XSJ Chorus";font-style:italic;font-weight:400;font-display:block;src:url(bc-chorus.woff?v=20261127v200d) format("woff")}
+    @font-face{font-family:"XSJ Chorus";font-style:italic;font-weight:400;font-display:block;src:url(bc-chorus.woff?v=20261128v200f) format("woff")}
     #bootCover .bc-wt2{font-weight:400;letter-spacing:.01em;line-height:1.25}
     #bootCover.bc-fw .bc-wt2 span,#bootCover.bc-fw .bc-wt2 span::after{animation:none!important;opacity:0!important}
     /* 排版：标题偏上、颜文字在中下、丝带和状态文字贴近底部，整屏错落分布 */
@@ -188,10 +188,10 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     @media (prefers-reduced-motion:reduce){#bootCover *{animation-duration:.01s!important;animation-iteration-count:1!important}#bootCover .bc-b{opacity:.5}#bootCover .bc-b.on{opacity:1}#bootCover .bc-wt2 span{opacity:1}#bootCover .bc-ws{opacity:.85}}
     </style>
 
-    <link rel="stylesheet" href="all.css?v=20261127v200d">
+    <link rel="stylesheet" href="all.css?v=20261128v200f">
     <script>
     /* 版本自检：打开时去服务器拿一份最新的首页，发现自己是旧版（手机缓存了旧文件）就自动清掉缓存并刷新一次，不用再手动清网站数据。 */
-    (function(){try{var B='20261127v200d',K='xsj_ver_chk'; window.XSJ_VER=B;
+    (function(){try{var B='20261128v200f',K='xsj_ver_chk'; window.XSJ_VER=B;
       fetch('index.html?_='+Date.now(),{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.ok?r.text():''}).then(function(t){
         var m=/var B='(\d{8}v\d+)'/.exec(t); if(!m||m[1]===B) return;
         try{ if(sessionStorage.getItem(K)===m[1]) return; sessionStorage.setItem(K,m[1]); }catch(e){ return; }
@@ -206,7 +206,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
     /* 启动加载器（第 1 步）：页面一打开就并行下载全部脚本。每个文件单独设超时、失败自动重试 3 次（间隔 0.4/0.8/1.6 秒），
        手机网络刚唤醒、偶尔抖一下时，不会再因为某一个文件失败就让整个页面半途而废。执行顺序由页面底部的加载器保证。 */
     (function(){
-      var B='20261127v200d',files=['script.js','floors.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','avatar-sense.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','changelog-data.js','notice.js','icost.js','fanfic.js','drama.js','fanfare.js','study-data.js','study.js','doodle.js','mythemes.js','wbshelf.js','photo-stack.js','cwidget.js','hart.js','lockart.js','deskplus.js','fxw.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','deskicon.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','rulebook.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','wxcss.js','theme-nav.js','night.js','reset-look.js','storage-info.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js','v87.js','v88.js','mehub.js','modelpick.js','think.js','chatfile.js','csstpl.js','onrep.js'],jobs={};
+      var B='20261128v200f',files=['script.js','floors.js','netease.js','together.js','games.js','flight.js','flight-love.js','board-core.js','board.js','tarot.js','tarot-fun.js','life.js','home.js','home-folder.js','tts.js','period.js','memory.js','card-import.js','forum.js','forum-x.js','forum-hot.js','map.js','couple.js','homeland-art.js','homeland-items.js','homeland-char.js','homeland.js','shop-extra.js','phone-swap.js','takeover.js','avatar-sense.js','chat-imsg.js','match.js','chat-extra.js','agenda.js','countdown.js','changelog-data.js','notice.js','icost.js','fanfic.js','drama.js','fanfare.js','study-data.js','study.js','doodle.js','mythemes.js','wbshelf.js','photo-stack.js','cwidget.js','hart.js','lockart.js','deskplus.js','fxw.js','album.js','backup.js','v30.js','v31.js','v32.js','v33.js','v34.js','deskicon.js','v35.js','v36.js','v37.js','v38.js','v39.js','v40.js','v41.js','v42.js','v43.js','memory-plus.js','mind.js','rulebook.js','incall.js','i18n-data.js','i18n-extra.js','i18n-v46.js','i18n-tw.js','persona.js','fonts.js','translate.js','i18n.js','tools.js','settings-nav.js','wxcss.js','theme-nav.js','night.js','reset-look.js','storage-info.js','v46.js','v48.js','v50.js','v51.js','v52.js','v53.js','v54.js','svg-guard.js','photo-send.js','moment-cmt.js','v85.js','v86.js','v87.js','v88.js','mehub.js','modelpick.js','think.js','chatfile.js','csstpl.js','onrep.js'],jobs={};
       function get(f,n){n=n||0;
         return new Promise(function(res,rej){
           var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}rej(new Error('timeout'))},30000);   // 只管「迟迟没有响应」；响应一到就撤掉计时，慢网络下载大文件不会被误杀
@@ -219,7 +219,7 @@ setTimeout(function(){var d=document.documentElement;if(d.classList.contains('ap
       window.__xsjBoot={B:B,files:files,jobs:jobs};
     })();
     </script>
-    <script src="v29.js?v=20261127v200d" defer></script>
+    <script src="v29.js?v=20261128v200f" defer></script>
     <!-- 夜间模式：在第一帧之前就判断好，开屏不会先闪一下白色。设置存在 localStorage 的 xsj_night 里（night.js 同步写入） -->
     <script>try{var __n=JSON.parse(localStorage.getItem('xsj_night')||'null');if(__n&&__n.mode&&__n.mode!=='off'){var __on=false;if(__n.mode==='on')__on=true;else if(__n.mode==='system'){__on=matchMedia('(prefers-color-scheme: dark)').matches}else if(__n.mode==='auto'){var __m=function(t){var x=/^(\d{1,2}):(\d{2})$/.exec(t||'');return x?(+x[1])*60+(+x[2]):null},__a=__m(__n.from||'22:00'),__b=__m(__n.to||'07:00'),__d=new Date(),__c=__d.getHours()*60+__d.getMinutes();__on=__a!=null&&__b!=null&&__a!==__b&&(__a<__b?(__c>=__a&&__c<__b):(__c>=__a||__c<__b))}
 if(__on){window.__xsjNightOn=true;var __r=document.documentElement;__r.classList.add('xsj-night');__r.setAttribute('data-theme','dark');var __V={'--bg-color':'#111114','--card-bg':'#1c1c1e','--theme-dark':'#f2f2f7','--border-color':'#38383a','--text-sub':'#a0a0a8'};for(var __k in __V)__r.style.setProperty(__k,__V[__k]);__r.style.backgroundColor='#111114';__r.style.colorScheme='dark';var __t=document.querySelector('meta[name=theme-color]');if(__t)__t.setAttribute('content','#111114')}}}catch(e){}</script>
@@ -265,7 +265,7 @@ if(__on){window.__xsjNightOn=true;var __r=document.documentElement;__r.classList
         var tw=setInterval(function(){if(D.done()||D.cur()>=.16){clearInterval(tw);return;}D.set(D.cur()+.025);},450);
         if(MS){var ti=setInterval(function(){if(D.done()){clearInterval(ti);return;}window.__bcTick();},150);}
         window.__bcTick();})();</script>
-        <script src="bootcfg.js?v=20261127v200d"></script>
+        <script src="bootcfg.js?v=20261128v200f"></script>
         <!-- 锁屏 -->
         <div id="lockScreen" class="lock-screen">
             <div class="lock-top">
@@ -1496,8 +1496,8 @@ if(__on){window.__xsjNightOn=true;var __r=document.documentElement;__r.classList
         </div>
         <div id="uiToast" class="ui-toast"></div>
     </div>
-    <script src="lineicons.js?v=20261127v200d"></script>
-    <script src="store.js?v=20261127v200d"></script>
+    <script src="lineicons.js?v=20261128v200f"></script>
+    <script src="store.js?v=20261128v200f"></script>
     <script>
 /* 「文字描述照片」内嵌一份（和 photo-send.js 完全相同）：以前它只靠单独下载的 photo-send.js，那个文件一旦在手机上没下载成功，
    「相册」按钮就悄悄变回直接弹系统相册、聊天里已发的文字照片也变回一行普通文字。现在不依赖那个文件。 */
@@ -1658,8 +1658,8 @@ if(__on){window.__xsjNightOn=true;var __r=document.documentElement;__r.classList
         }).catch(function(){ finish(); });
     })();
     </script>
-    <script src="noemoji.js?v=20261127v200d"></script>
-    <script src="v45.js?v=20261127v200d"></script>
-    <script src="welcome.js?v=20261127v200d"></script>
+    <script src="noemoji.js?v=20261128v200f"></script>
+    <script src="v45.js?v=20261128v200f"></script>
+    <script src="welcome.js?v=20261128v200f"></script>
 </body>
 </html>

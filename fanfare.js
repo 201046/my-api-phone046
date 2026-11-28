@@ -26,7 +26,7 @@ const lum = h => { h = String(h || '#fff').replace('#', ''); if (h.length === 3)
 const DC = { nick: '小宝', myG: '', myCall: '', starAlias: '', fanName: '', ppd: 2, silent: 20, flip: 15, delay: 40, cmts: 8, fanActive: 55, cmtReply: 60, cmtWave: 1,
   evRate: 12, subDays: 30, followers: 12800, leakAt: 8, maxCatch: 4, auto: 1, dmOn: 1, link: 1, keep: 80, meetRate: 20, liveOn: 1, liveRate: 30, pic: 1, picMax: 6, meFreq: 25, schChg: 35, teamRate: 40, albumMax: 40 };
 const LB = {
-  nick:      ['我的昵称（明星怎么叫我）', null, null],
+  nick:      ['我的昵称（当粉丝时明星怎么叫我；当明星时就是我的艺名）', null, null],
   myCall:    ['粉丝怎么称呼我（我当明星时；多个用 / 隔开，留空 = 按性别自动）', null, null],
   starAlias: ['明星称呼（留空=用角色名）', null, null],
   fanName:   ['粉丝团名 / 统称（如「小宝们」）', null, null],
@@ -52,6 +52,8 @@ const LB = {
   albumMax: ['写真集最多保留几张', 5, 120],
 };
 const TG = { cmtWave: '打开帖子详情时，近期帖子自动涌进新评论（每条帖子 30 分钟最多一次，会多花调用；详情页底部也能手动加载）', auto: '离线补帖（打开时按离开时间补发）', dmOn: '每日专属私信 + 每日一问', link: '联动聊天（互动写进 TA 的记忆）', liveOn: 'TA 会开直播', pic: '动态 / 直播自动生图（用角色外貌和参考图画脸；没开生图时显示文字画面卡）' };
+const FAN_ONLY_LB = ['starAlias', 'fanName', 'ppd', 'maxCatch', 'silent', 'flip', 'delay', 'subDays', 'meetRate', 'liveRate', 'picMax', 'meFreq', 'schChg', 'teamRate', 'albumMax'];
+const FAN_ONLY_TG = ['auto', 'dmOn', 'liveOn', 'pic'];
 const DF = [
   { g: '男', n: '晚风不睡觉', k: '老粉', s: '入坑五年，说话慢热，爱回忆旧舞台' },
   { g: '女', n: '糖炒栗子',   k: '新粉', s: '刚入坑，爱用感叹号，什么都想问' },
@@ -383,7 +385,7 @@ function schSync() { const p = schGet(); if (!p) return; S.st = p.silent ? '失�
 const schText = p => p.items.map(x => hm(x.f) + '-' + hm(x.t >= 1440 ? 1439 : x.t) + ' ' + x.a + (x.chg ? '（临时）' : '')).join('；');
 const schSleeping = () => { const p = schGet(); return !!p && !p.silent && /睡/.test(schAtMin(p, nowMin()).a); };
 function hist(type, text, ref, d, ch) {
-  (S.hist = S.hist || []).push({ id: uid(), ts: Date.now(), ch: ch || S.charId, type, text: String(text || '').slice(0, 400), ref: ref || '', d: d || null });
+  (S.hist = S.hist || []).push({ id: uid(), ts: Date.now(), ch: ch || S.charId, m: S.mode, type, text: String(text || '').slice(0, 400), ref: ref || '', d: d || null });
   if (S.hist.length > 300) S.hist = S.hist.slice(-300);
 }
 /* 每天第一次营业前，按角色身份排一份今天的行程（失败就用本地排的） */
@@ -458,11 +460,13 @@ function albView(id) {
 let hFilter = 'all';
 const HT = { sch: '行程', live: '直播', essay: '小作文', team: '团综', event: '事件', meet: '见面' };
 function histHtml() {
-  const all = (S.hist || []).filter(h => h.ch === S.charId);
+  const fm = S.mode === 'fan';
+  const all = (S.hist || []).filter(h => fm ? (h.ch === S.charId && h.m !== 'star') : h.m === 'star');
+  if (!fm && hFilter !== 'all' && hFilter !== 'event') hFilter = 'all';
   const list = all.filter(h => hFilter === 'all' || h.type === hFilter).slice().reverse().slice(0, 80);
-  const chips = ['all'].concat(Object.keys(HT)).map(k => `<button data-act="hf" data-v="${k}" class="${hFilter === k ? 'on' : ''}">${k === 'all' ? '全部' : HT[k]}</button>`).join('');
-  let h = `<div class="ff-section-title">历史记录 <span>${esc(sname())} · 共 ${all.length} 条</span></div><div class="ff-filter" style="flex-wrap:wrap">${chips}</div>`;
-  if (!list.length) return h + '<p class="ff-d">还没有记录。TA 的行程变动、直播、小作文、团综花絮、事件和见面都会记在这里。</p>';
+  const chips = ['all'].concat(fm ? Object.keys(HT) : ['event']).map(k => `<button data-act="hf" data-v="${k}" class="${hFilter === k ? 'on' : ''}">${k === 'all' ? '全部' : HT[k]}</button>`).join('');
+  let h = `<div class="ff-section-title">历史记录 <span>${esc(fm ? sname() : cfg.nick)} · 共 ${all.length} 条</span></div><div class="ff-filter" style="flex-wrap:wrap">${chips}</div>`;
+  if (!list.length) return h + (fm ? '<p class="ff-d">还没有记录。TA 的行程变动、直播、小作文、团综花絮、事件和见面都会记在这里。</p>' : '<p class="ff-d">还没有记录。你处理过的事件和连续剧情会记在这里。</p>');
   let ld = '';
   h += '<div class="ff-card">' + list.map(r => {
     const dl = dayLabel(r.ts), head = dl !== ld ? (ld = dl, `<div class="ff-hd">${dl}</div>`) : '';
@@ -607,7 +611,7 @@ function openLive(id) {
 function closeLive() { const el = $('fanLive'); if (el) el.remove(); if (S.live && S.live[liveId] && S.live[liveId].pv) delete S.live[liveId]; liveId = ''; save(); render(true); }
 function paintLive() {
   const L = S.live[liveId], el = $('fanLive'); if (!L || !el) return;
-  const mc = L.mem ? memById(L.mem) : null, nm = mc ? mc.name : sname(), on = liveOn(L);
+  const mc = L.mem ? memById(L.mem) : null, nm = L.ps ? cfg.nick : (mc ? mc.name : sname()), on = liveOn(L);
   $('lvWho').innerHTML = `<b>${esc(nm)}</b><small>${esc(L.title)}</small>`;
   const b = $('lvBadge'); b.textContent = on ? 'LIVE' : (L.over ? '已下播' : '回放'); b.classList.toggle('off', !on);
   $('lvVw').textContent = on ? (L.vw + (L.log.length % 7) * 3) + ' 人在看' : '';
@@ -616,7 +620,7 @@ function paintLive() {
   const lg = $('lvLog'), near = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 80;
   lg.innerHTML = L.log.map(m => m.k === 'sys' ? `<div class="ff-lv-s">${esc(m.t)}</div>` : `<div class="ff-lv-m ${m.k}"><b>${esc(m.n)}</b><span>${esc(m.t)}</span></div>`).join('') + (liveBusy ? '<div class="ff-lv-s">…</div>' : '');
   if (near || liveBusy) lg.scrollTop = lg.scrollHeight;
-  const inp = $('fanLiveIn'); inp.disabled = !on; inp.placeholder = on ? '发条弹幕，TA 可能会念到…' : '直播已结束，只能看回放';
+  const inp = $('fanLiveIn'); inp.disabled = !on; inp.placeholder = on ? (L.ps ? '说点什么，粉丝们都在看…' : '发条弹幕，TA 可能会念到…') : '直播已结束，只能看回放';
 }
 function liveSend() {
   const L = S.live[liveId], inp = $('fanLiveIn'); if (!L || !inp) return;
@@ -628,8 +632,8 @@ function liveSend() {
 const PV_FANS = ['晚风', '阿柒', 'Mochi', '小满', '路人甲', '三三不睡觉'];
 function previewLive() {
   Object.keys(S.live || {}).forEach(k => { if (S.live[k] && S.live[k].pv) delete S.live[k]; });
-  const nm = sname(), fn = (fans && fans.length ? fans.map(f => f.n).filter(Boolean) : []).concat(PV_FANS).slice(0, 8);
-  const L = { id: 'lvPrev', ch: S.charId || '', d: dayKey(0), ts: Date.now(), title: '今晚随便聊聊', mem: '', log: [{ k: 'sys', t: '预览模式 · 以下都是示例内容，不会调用 AI 也不会存档', ts: Date.now() }], over: 0, turns: 0, vw: 3280, pics: [{ id: 'pv1', scene: '暖黄的台灯下，主播坐在桌前，手边放着一杯热茶，对着镜头挥手打招呼', st: 'ok' }], pv: 1 };
+  const fm = S.mode === 'fan', nm = fm ? sname() : cfg.nick, fn = (fans && fans.length ? fans.map(f => f.n).filter(Boolean) : []).concat(PV_FANS).slice(0, 8);
+  const L = { id: 'lvPrev', ch: S.charId || '', d: dayKey(0), ts: Date.now(), title: '今晚随便聊聊', mem: '', log: [{ k: 'sys', t: '预览模式 · 以下都是示例内容，不会调用 AI 也不会存档', ts: Date.now() }], over: 0, turns: 0, vw: fm ? 3280 : Math.max(60, Math.round((S.fol || cfg.followers) * 0.05)), pics: [{ id: 'pv1', scene: fm ? '暖黄的台灯下，主播坐在桌前，手边放着一杯热茶，对着镜头挥手打招呼' : '暖黄的台灯下，你坐在桌前，手边放着一杯热茶，对着镜头挥手打招呼', st: 'ok' }], pv: 1, ps: fm ? 0 : 1 };
   S.live = S.live || {}; S.live['lvPrev'] = L;
   openLive('lvPrev');
   const F = () => pick(fn), seq = [
@@ -639,8 +643,8 @@ function previewLive() {
     { k: 'fan', n: F(), t: '晚上好～' },
     { k: 'fan', n: F(), t: '我刚下班冲进来的' },
     { k: 'star', n: nm, t: '辛苦啦，那今天不播太久，就随便聊聊天。' },
-    { k: 'fan', n: F(), t: '想看你喝茶' },
-    { k: 'star', n: nm, t: '喝茶有什么好看的……好吧，给你们看一下。', scene: '主播举起茶杯凑近镜头，热气在灯光里慢慢散开，背景是整齐的书架' },
+    { k: 'fan', n: F(), t: fm ? '想看你喝茶' : '想看你喝茶！' },
+    { k: 'star', n: nm, t: '喝茶有什么好看的……好吧，给你们看一下。', scene: fm ? '主播举起茶杯凑近镜头，热气在灯光里慢慢散开，背景是整齐的书架' : '你举起茶杯凑近镜头，热气在灯光里慢慢散开，背景是整齐的书架' },
     { k: 'fan', n: F(), t: '啊啊啊近了' },
     { k: 'fan', n: F(), t: '画面好舒服' },
     { k: 'star', n: nm, t: '你们的弹幕我都看得到哦，别刷太快，我念不过来。' },
@@ -658,8 +662,17 @@ function previewLive() {
   })();
 }
 async function pvSend(L, t) {
+  const fn = (fans && fans.length ? fans.map(f => f.n).filter(Boolean) : PV_FANS);
+  if (L.ps) {   /* 我当明星：我说的话是主播的话，粉丝们跟着起哄 */
+    L.log.push({ k: 'star', n: cfg.nick, t, ts: Date.now() }); paintLive();
+    await sleep(900); if (liveId !== 'lvPrev') return;
+    L.log.push({ k: 'fan', n: pick(fn), t: pick(['啊啊啊被念到了', '我录屏了！', '哈哈哈真的假的', '「' + clip(t, 8) + '」…记下了']), ts: Date.now() }); paintLive();
+    await sleep(900); if (liveId !== 'lvPrev') return;
+    L.log.push({ k: 'fan', n: pick(fn), t: pick(['+1', '哈哈哈', '再多说一点！', '今天也爱你']), ts: Date.now() }); paintLive();
+    return;
+  }
   L.log.push({ k: 'me', n: cfg.nick, t, ts: Date.now() }); paintLive();
-  const nm = sname(), fn = (fans && fans.length ? fans.map(f => f.n).filter(Boolean) : PV_FANS);
+  const nm = sname();
   const rs = ['我看到啦，「' + clip(t, 14) + '」，哈哈。', '嗯？这条弹幕我记下了。', '好，听到了听到了。'];
   await sleep(900); if (liveId !== 'lvPrev') return;
   L.log.push({ k: 'fan', n: pick(fn), t: pick(['哈哈哈', '同问', '+1', '被念到了吧']), ts: Date.now() }); paintLive();
@@ -815,7 +828,7 @@ function send() {
     const n = dn(); if (n.reply < 10) { n.reply++; gain(1, 1); }
     if (t) tryFlip({ kind: 'chat', t, q: ref ? ref.text : '', pid: ref && ref.pid || '', mem: ref && ref.mem || '' });
     forceBottom = true; save(); render(true); updComp();
-  } else { postStar(t, { imgs }); }
+  } else { postStar(t, { imgs, voice }); }
 }
 function sendChatImg() {
   if (!star()) return toast('先去「我的」选一位角色');
@@ -836,8 +849,8 @@ function startVoice() {
       clearInterval(recTimer); recTimer = null;
     };
     mediaRec.start(); recSecs = 0;
-    recTimer = setInterval(() => { recSecs++; if (recSecs >= 60) stopVoice(); const btn = $('fanVoiceBtn'); if (btn) btn.textContent = '🔴 ' + recSecs + '"'; }, 1000);
-    const btn = $('fanVoiceBtn'); if (btn) { btn.textContent = '🔴 0"'; btn.classList.add('recording'); }
+    recTimer = setInterval(() => { recSecs++; if (recSecs >= 60) stopVoice(); const btn = $('fanVoiceBtn'); if (btn) btn.innerHTML = '<i class="ff-rec-dot"></i><b>' + recSecs + '"</b>'; }, 1000);
+    const btn = $('fanVoiceBtn'); if (btn) { btn.innerHTML = '<i class="ff-rec-dot"></i><b>0"</b>'; btn.classList.add('recording'); }
   }).catch(() => toast('无法访问麦克风'));
 }
 function stopVoice() { if (mediaRec && mediaRec.state !== 'inactive') { mediaRec.stop(); const btn = $('fanVoiceBtn'); if (btn) { btn.classList.remove('recording'); } } }
@@ -880,10 +893,10 @@ async function postStar(t0, o) {
   o = o || {};
   /* 支持直接传 imgs（data URL 数组）：自动转成 pics 格式存入 PICS */
   if (o.imgs && o.imgs.length && !o.pics) { o.pics = o.imgs.map(s => { const id = uid(); PICS[id] = s; return { id, scene: '', cap: '', st: 'ok' }; }); }
-  const t = t0 || (o.pics && o.pics.length ? '[照片]' : ''), np = (o.pics || []).length;
+  const t = t0 || (o.pics && o.pics.length ? '[照片]' : (o.voice ? '[语音]' : '')), np = (o.pics || []).length;
   if (!t && !np) return;
   const p = { id: uid(), ts: Date.now(), by: 'me', text: t, cmts: [], ch: pool.length ? pool[0].id : S.charId, loc: o.loc || '', pics: o.pics || [] };
-  S.posts.push(p); cp({ k: 'me', pid: p.id, text: t, m: 'star' }); roll();
+  S.posts.push(p); cp({ k: 'me', pid: p.id, text: (t === '[照片]' || t === '[语音]') ? '' : t, voice: o.voice || undefined, m: 'star' }); roll();
   S.hot = clamp(S.hot + 8, 0, 100);
   S.fol = Math.round(S.fol * (1 + 0.0015 * (0.5 + Math.random()) * (1 + S.hot / 60))) + rnd(0, 6);
   gain(1, 3, '发动态'); wk().posts++;
@@ -903,7 +916,7 @@ ${fanList()}
 ${tas.join('\n')}${tas.length > 1 ? '\n这几位匿名粉丝互相不认识，各写各的，不要提到彼此。' : ''}
 再写 ${cfg.cmts + (S.hot >= 70 ? 2 : 0)} 条其他粉丝的评论，风格各异，可互相@，不要全是夸。「不对付」的粉丝会互怼。
 只输出 JSON：{"comments":[{"fan":"昵称","text":"...","re":序号可省略,"isChar":false}]}`;
-    const j = await ask(sysP, '明星的动态：' + (t === '[照片]' ? '（只发了照片，没有文字）' : t) + (np ? '（附 ' + np + ' 张照片）' : ''));
+    const j = await ask(sysP, '明星的动态：' + (t === '[照片]' ? '（只发了照片，没有文字）' : t === '[语音]' ? '（只发了一段 ' + ((o.voice && o.voice.dur) || 0) + ' 秒的语音，内容看不到，粉丝按「收到明星一条语音」来反应）' : t) + (np ? '（附 ' + np + ' 张照片）' : '') + (o.voice && t !== '[语音]' ? '（另附一段 ' + (o.voice.dur || 0) + ' 秒语音）' : ''));
     const onl = live.filter(e => e.on && !e.x.endDone), used = {};
     (j.comments || []).forEach(q => { if (!q || !q.isChar) return; const e = onl.find(z => z.x.hid === q.fan) || onl.find(z => !used[z.id]); if (e) { used[e.id] = 1; q.fan = e.x.hid; } else q.isChar = false; });
     const from = p.cmts.length; addCmts(p, j.comments);
@@ -976,7 +989,7 @@ async function pickEv(i) {
     }
     arcStart(e, o, j);
     S.evRes = { n: e.n, pick: o.t, camp: fill(j.camp || '') };
-    S.evLog.unshift({ ts: Date.now(), n: e.n, pick: o.t, camp: fill(j.camp || '') }); S.evLog = S.evLog.slice(0, 5);
+    S.evLog.unshift({ m: S.mode, ts: Date.now(), n: e.n, pick: o.t, camp: fill(j.camp || '') }); S.evLog = S.evLog.slice(0, 5);
     hist('event', e.n + '：' + o.t + (j.camp ? ' → ' + fill(j.camp) : ''));
     if (S.evRes.camp) sys('粉丝圈动向：' + S.evRes.camp);
   });
@@ -1059,7 +1072,8 @@ function msgHtml0(it, p0) {
     <div class="ff-t">${fmtTime(it.ts)}<button class="ff-hrt${it.hr ? ' on' : ''}" data-act="hrt" data-v="${it.id}" aria-label="Like">${it.hr ? IC.heartF : IC.heart}</button></div></div></div>`;
   }
   if (it.k === 'me') {
-    const imgH = (it.imgs && it.imgs.length) ? `<div class="ff-chat-imgs">${it.imgs.map((s, i) => `<img src="${esc(s)}" class="ff-chat-img" data-act="viewimg" data-v="${esc(s)}" alt="图片${i+1}" loading="lazy">`).join('')}</div>` : '';
+    const mimgs = it.imgs && it.imgs.length ? it.imgs : (it.pid ? (((S.posts.find(q => q.id === it.pid && q.by === 'me') || {}).pics) || []).map(x => PICS[x.id]).filter(Boolean) : []);
+    const imgH = mimgs.length ? `<div class="ff-chat-imgs">${mimgs.map((s, i) => `<img src="${esc(s)}" class="ff-chat-img" data-act="viewimg" data-v="${esc(s)}" alt="图片${i+1}" loading="lazy">`).join('')}</div>` : '';
     const vcH = it.voice ? `<div class="ff-voice-msg me"><button class="ff-vc-play" data-act="playvox" data-v="${esc(it.voice.url)}" aria-label="播放"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l13 7-13 7z"/></svg></button><div class="ff-vc-bar"><span class="ff-vc-dur">${it.voice.dur || 0}"</span></div></div>` : '';
     const textH = it.text ? `<div class="ff-bub ff-bm">${esc(it.text)}</div>` : '';
     return `<div class="ff-m ff-r"><div class="ff-mb">${!fm ? `<div class="ff-nm">${esc(cfg.nick)}<span class="ff-star-badge">Star</span></div>` : ''}${qt}${imgH}${vcH}${textH}<div class="ff-t">${fmtTime(it.ts)}</div></div></div>`;
@@ -1082,7 +1096,7 @@ function chatBox() {
     h += msgHtml(it, lp); lp = it.k === 'fan' ? it.pid : '';
   });
   if (!fm) fanPool().forEach(e => { if (e.x.endOpts) h += `<div class="ff-opts">${e.x.endOpts.map((o, i) => `<button data-act="endpick" data-v="${esc(e.id)}|${i}">${esc(o)}</button>`).join('')}</div>`; });
-  if (busy) h += `<div class="ff-m ff-l">${av('star', fm ? sname() : '?')}<div class="ff-mb"><div class="ff-bub ff-bs ff-typing"><i></i><i></i><i></i></div></div></div>`;
+  if (busy) h += `<div class="ff-m ff-l">${fm ? av('star', sname()) : '<div class="ff-av">?</div>'}<div class="ff-mb"><div class="ff-bub ff-bs ff-typing"><i></i><i></i><i></i></div></div></div>`;
   return `<div class="ff-chat" style="${chatBg()}">${h}</div>`;
 }
 
@@ -1138,7 +1152,7 @@ function listHtml() {
 function actHtml() {
   const fm = S.mode === 'fan', c = star(); roll();
   let h = fm ? schCard() : `<div class="ff-card ff-today"><div class="ff-today-r"><div><b>今日热度</b><small>热度 ${S.hot} / 100</small></div></div></div>`;
-  { const la = liveActHtml(); h += (la || `<button class="ff-main" data-act="lvprev">预览直播间的样子</button>`) + `<button class="ff-main" data-act="mprev">预览签售会的信封</button>`; }
+  { const la = liveActHtml(); h += (la || `<button class="ff-main" data-act="lvprev">${fm ? '预览直播间的样子' : '预览我开直播的样子'}</button>`) + (fm ? `<button class="ff-main" data-act="mprev">预览签售会的信封</button>` : ''); }
   /* 事件 */
   if (S.ev) {
     h += `<div class="ff-section-title">今日事件</div><div class="ff-card ff-evc"><div class="ff-evc-n"><span class="ff-ev-dot"></span>${esc(S.ev.n)}</div><small>${esc(S.ev.t)}</small>`;
@@ -1147,7 +1161,8 @@ function actHtml() {
     h += '</div>';
   }
   h += arcHtml() + meetHtml() + anonQHtml();
-  if (S.evLog.length) h += `<div class="ff-section-title">事件记录</div><div class="ff-card">${S.evLog.map(e => `<div class="ff-row"><div class="ff-row-info"><b>${esc(e.n)}</b><small>${fmtDT(e.ts)} · ${esc(e.pick)}${e.camp ? '<br>' + esc(e.camp) : ''}</small></div></div>`).join('')}</div>`;
+  const evl = S.evLog.filter(e => (e.m || 'fan') === S.mode);
+  if (evl.length) h += `<div class="ff-section-title">事件记录</div><div class="ff-card">${evl.map(e => `<div class="ff-row"><div class="ff-row-info"><b>${esc(e.n)}</b><small>${fmtDT(e.ts)} · ${esc(e.pick)}${e.camp ? '<br>' + esc(e.camp) : ''}</small></div></div>`).join('')}</div>`;
   return h;
 }
 function anonQHtml() {
@@ -1289,19 +1304,21 @@ function fansHtml() {
   return `<div class="ff-section-title">粉丝圈 <span>${fans.length} 人 · 点评论区的粉丝可以回复，聊多了会更熟</span></div><div class="ff-card">${rows || '<p class="ff-d">还没有粉丝</p>'}</div><button class="ff-main" data-act="addfans">+ 添加粉丝</button>`;
 }
 function evsHtml() {
-  const rows = evs.map((e, i) => `<div class="ff-row"><div class="ff-row-info"><b>${esc(e.n)}</b><small>${esc(e.t)}${e.o ? '<br>选项：' + esc(e.o.join(' / ')) : ''}</small></div><button class="ff-tg-btn${e.on ? ' on' : ''}" data-act="tg" data-v="${i}">${e.on ? '开' : '关'}</button><button class="ff-icon-btn" data-act="delevs" data-v="${i}">${IC.close}</button></div>`).join('');
+  const fmv = S.mode === 'fan', optOf = e => fmv ? e.o : (e.so && e.so.length ? e.so : SOT);
+  const rows = evs.map((e, i) => `<div class="ff-row"><div class="ff-row-info"><b>${esc(e.n)}</b><small>${esc(e.t)}${optOf(e) ? '<br>选项：' + esc(optOf(e).join(' / ')) : ''}</small></div><button class="ff-tg-btn${e.on ? ' on' : ''}" data-act="tg" data-v="${i}">${e.on ? '开' : '关'}</button><button class="ff-icon-btn" data-act="delevs" data-v="${i}">${IC.close}</button></div>`).join('');
   return `<div class="ff-section-title">事件池 <span>${evs.filter(e => e.on).length} 个已开启</span></div><div class="ff-card">${rows}</div><button class="ff-main" data-act="addevs">+ 添加事件</button>`;
 }
 function cfgHtml() {
-  const rows = Object.keys(LB).map(k => {
+  const fm0 = S.mode === 'fan';
+  const rows = Object.keys(LB).filter(k => fm0 || FAN_ONLY_LB.indexOf(k) < 0).map(k => {
     const [label, min, max] = LB[k];
     const inp = min === null ? `<input data-cfg="${k}" value="${esc(cfg[k])}" placeholder="${esc(DC[k])}">` : `<input type="number" data-cfg="${k}" min="${min}" max="${max}" value="${cfg[k]}">`;
     return `<div class="ff-row ff-set-row"><div class="ff-set-label">${label}</div>${inp}</div>`;
   }).join('');
-  const tg = Object.keys(TG).map(k => `<div class="ff-row ff-set-row"><div class="ff-set-label">${TG[k]}</div><button class="ff-tg-btn${cfg[k] ? ' on' : ''}" data-act="cfgtg" data-v="${k}">${cfg[k] ? '开' : '关'}</button></div>`).join('');
+  const tg = Object.keys(TG).filter(k => fm0 || FAN_ONLY_TG.indexOf(k) < 0).map(k => `<div class="ff-row ff-set-row"><div class="ff-set-label">${TG[k]}</div><button class="ff-tg-btn${cfg[k] ? ' on' : ''}" data-act="cfgtg" data-v="${k}">${cfg[k] ? '开' : '关'}</button></div>`).join('');
   const gs = [['', '跟随手机'], ['f', '女生'], ['m', '男生'], ['n', '不指定']], gk = myGk();
   const gcard = `<div class="ff-section-title">我的身份<span>我当明星时，粉丝按这个称呼我</span></div><div class="ff-card ff-pad"><div class="ff-chips" style="padding:0 0 8px">${gs.map(x => `<button data-act="mg" data-v="${x[0]}" class="${(cfg.myG || '') === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><small style="color:var(--ff-sub);line-height:1.7;font-weight:300">现在按「${gk === 'f' ? '女生' : gk === 'm' ? '男生' : '不指定'}」处理${cfg.myG ? '' : '（取自手机里的「我的性别」）'}。女生粉丝不会叫你哥哥，男生也不会被叫姐姐；不指定就用中性叫法。想要具体叫法，在下面「粉丝怎么称呼我」里填。角色那边的性别、称呼照角色卡来，不受这里影响。</small></div>`;
-  return gcard + `<div class="ff-section-title">预览 <span>直播 / 签售会，不调用 AI</span></div><div class="ff-card ff-pad"><button class="ff-main" data-act="lvprev" style="width:100%;margin:0 0 8px">预览直播间的样子</button><button class="ff-main" data-act="mprev" style="width:100%;margin:0">预览签售会的信封</button></div><div class="ff-section-title">功能开关</div><div class="ff-card">${tg}</div><div class="ff-section-title">参数设置</div><div class="ff-card">${rows}</div>`;
+  return gcard + `<div class="ff-section-title">预览 <span>${fm0 ? '直播 / 签售会' : '直播'}，不调用 AI</span></div><div class="ff-card ff-pad"><button class="ff-main" data-act="lvprev" style="width:100%;margin:0${fm0 ? ' 0 8px' : ''}">${fm0 ? '预览直播间的样子' : '预览我开直播的样子'}</button>${fm0 ? '<button class="ff-main" data-act="mprev" style="width:100%;margin:0">预览签售会的信封</button>' : ''}</div><div class="ff-section-title">功能开关</div><div class="ff-card">${tg}</div><div class="ff-section-title">参数设置</div><div class="ff-card">${rows}</div>`;
 }
 function thHtml0() {
   const pres = Object.keys(PRE).map(k => `<button class="ff-pre${TH.pre === k ? ' on' : ''}" data-act="pre" data-v="${k}" style="--a:${PRE[k].ac};--b:${PRE[k].bg}"><i></i>${PRE[k].n}</button>`).join('');
@@ -1314,7 +1331,7 @@ function thHtml0() {
   <div class="ff-section-title">气泡与字体</div><div class="ff-card">${rg('rad', '气泡圆角', 0, 26)}${rg('fs', '字号', 12, 19)}${sel('av', '头像形状', [['50%', '圆形'], ['30%', '圆角'], ['8px', '方形']])}${sel('shadow', '气泡阴影', [['1', '开'], ['0', '关']])}</div>
   <div class="ff-section-title">背景与头像</div><div class="ff-card">${sel('cbg', '聊天背景', [['none', '纯色'], ['dots', '圆点'], ['grad', '渐变'], ['solid', '自定义色'], ['img', '图片']])}
   ${TH.cbg === 'solid' ? `<div class="ff-row ff-set-row"><div class="ff-set-label">背景色</div><input type="color" data-th="cbgC" value="${TH.cbgC}"></div>` : ''}
-  ${TH.cbg === 'img' ? img('img', '聊天背景图', TH.img) : ''}${img('hero', '顶部信息条背景', TH.hero)}${img('avS', '明星头像（覆盖角色头像）', TH.avS)}${img('avM', '我的头像', TH.avM)}</div>
+  ${TH.cbg === 'img' ? img('img', '聊天背景图', TH.img) : ''}${img('hero', '顶部信息条背景', TH.hero)}${S.mode === 'fan' ? img('avS', '明星头像（覆盖角色头像）', TH.avS) : ''}${img('avM', S.mode === 'fan' ? '我的头像' : '我的头像（我当明星时就用这张）', TH.avM)}</div>
   <div class="ff-section-title">自定义 CSS <span>选择器请以 #fanfareApp 开头</span></div>
   <textarea class="ff-css" data-th="css" rows="5" placeholder="#fanfareApp .ff-bs{ border:1px solid red }">${esc(TH.css)}</textarea>
   <div class="ff-btnrow"><button class="ff-sub-btn" data-act="thcopy">复制主题</button><button class="ff-sub-btn" data-act="thin">导入主题</button><button class="ff-sub-btn" data-act="thx">恢复默认</button></div>`;
@@ -1338,7 +1355,7 @@ function updComp() {
   }
   let prevH = '';
   if (chatImgs.length) prevH += `<div class="ff-prev-imgs">${chatImgs.map((s, i) => `<div class="ff-prev-th"><img src="${esc(s)}" alt=""><button data-act="rmchatimg" data-v="${i}" aria-label="删除">${IC.close}</button></div>`).join('')}${chatImgs.length < 4 ? `<button class="ff-prev-add" data-act="chatimg" aria-label="再加一张">${IC.plus}</button>` : ''}</div>`;
-  if (chatVoice) prevH += `<div class="ff-prev-voice"><span>🎤 ${chatVoice.dur || 0}"</span><button data-act="rmchatvoice" aria-label="删除">${IC.close}</button></div>`;
+  if (chatVoice) prevH += `<div class="ff-prev-voice">${IC.mdMic}<span>${chatVoice.dur || 0}"</span><button data-act="rmchatvoice" aria-label="删除">${IC.close}</button></div>`;
   mp.innerHTML = prevH; mp.classList.toggle('hidden', !prevH);
   /* ── 媒体按钮行 ── */
   let mb = $('fanMediaBtns');
@@ -1346,7 +1363,8 @@ function updComp() {
     mb = document.createElement('div'); mb.id = 'fanMediaBtns'; mb.className = 'ff-media-btns';
     const row = $('fanSend').parentElement; row.insertBefore(mb, $('fanIn'));
   }
-  mb.innerHTML = `<button id="fanImgBtn" class="ff-mdb" data-act="chatimg" aria-label="发图片">${IC.camera}</button><button id="fanVoiceBtn" class="ff-mdb${chatVoice ? ' on' : ''}" data-act="chatvox" aria-label="录音">${IC.mic || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M9 22h6"/></svg>'}</button>`;
+  const rec = !!(mediaRec && mediaRec.state === 'recording');
+  mb.innerHTML = `<button id="fanImgBtn" class="ff-mdb" data-act="chatimg" aria-label="发图片">${IC.mdImg}</button><button id="fanVoiceBtn" class="ff-mdb${rec ? ' recording' : (chatVoice ? ' on' : '')}" data-act="chatvox" aria-label="录音">${rec ? '<i class="ff-rec-dot"></i><b>' + recSecs + '"</b>' : IC.mdMic}</button>`;
 }
 function hubHtml() {
   const un = unreadAll(), fol = Number(S.fol || cfg.followers).toLocaleString('zh-CN');
@@ -1524,16 +1542,23 @@ let sq = null;   // 聊天搜索词：null = 搜索栏关闭
 
 /* ── 1. 美化页实时预览（颜色 / 圆角 / 字号 / 头像形状 / 背景 / 自定义 CSS 都会立刻反映到这里） ── */
 function thPreview() {
-  const nm = sname(), tm = fmtTime(Date.now());
+  const fm = S.mode === 'fan', nm = sname(), tm = fmtTime(Date.now()), fn = (fans && fans[0] && fans[0].n) || '糖炒栗子';
+  const bubs = fm
+    ? `<div class="ff-m ff-l">${av('star', nm)}<div class="ff-mb"><div class="ff-nm">${esc(nm)}<span class="ff-star-badge">Star</span></div>
+        <div class="ff-bub ff-bs">今天的舞台好开心，谢谢大家的应援</div><div class="ff-t">${tm}<button class="ff-hrt on">${IC.heartF}</button></div></div></div>
+      <div class="ff-m ff-r"><div class="ff-mb"><div class="ff-bub ff-bm">今天也要加油！</div></div></div>`
+    : `<div class="ff-m ff-r"><div class="ff-mb"><div class="ff-nm">${esc(cfg.nick)}<span class="ff-star-badge">Star</span></div>
+        <div class="ff-bub ff-bm">今天的舞台好开心，谢谢大家的应援</div><div class="ff-t">${tm}</div></div></div>
+      <div class="ff-m ff-l"><div class="ff-av">${esc(fn[0])}</div><div class="ff-mb"><div class="ff-nm">${esc(fn)}</div>
+        <div class="ff-bub ff-bs">啊啊啊你终于发了！</div><div class="ff-t">${tm}</div></div></div>`;
   return `<div class="ff-pv"><div class="ff-pv-t">Preview</div>
     <div class="ff-chat ff-pv-c" style="${chatBg()}">
-      <div class="ff-m ff-l">${av('star', nm)}<div class="ff-mb"><div class="ff-nm">${esc(nm)}<span class="ff-star-badge">Star</span></div>
-        <div class="ff-bub ff-bs">今天的舞台好开心，谢谢大家的应援</div><div class="ff-t">${tm}<button class="ff-hrt on">${IC.heartF}</button></div></div></div>
-      <div class="ff-m ff-r"><div class="ff-mb"><div class="ff-bub ff-bm">今天也要加油！</div></div></div>
+      ${bubs}
     </div></div>`;
 }
 function postPreview() {
-  const demo = { id: 'pv', by: 'star', kind: 'moment', text: 'Thank you for tonight.\n谢谢今晚的每一位。', loc: 'Rehearsal room', ts: Date.now() - 36e5, cmts: [{ n: '糖炒栗子', t: '啊啊啊你终于发了', ts: Date.now() - 18e5 }], liked: 1, ch: S.charId };
+  const fm = S.mode === 'fan', fn = (fans && fans[0] && fans[0].n) || '糖炒栗子';
+  const demo = { id: 'pv', by: fm ? 'star' : 'me', kind: 'moment', text: 'Thank you for tonight.\n谢谢今晚的每一位。', loc: 'Rehearsal room', ts: Date.now() - 36e5, cmts: [{ n: fm ? '糖炒栗子' : fn, t: '啊啊啊你终于发了', ts: Date.now() - 18e5 }], liked: 1, ch: S.charId };
   return `<div class="ff-section-title">帖子样式<span>跟着配色 / 文案颜色走</span></div><div class="ff-card ff-pvpost">${postCard(demo, { pv: 1 })}</div>`;
 }
 function thHtml() { return thPreview() + postPreview() + thHtml0(); }
@@ -1659,9 +1684,9 @@ function wk() {
   if (!S.wk || S.wk.k !== k) { if (S.wk && S.wk.k) { S.wkLast = S.wk; S.wkNew = 1; } S.wk = Object.assign(WK0(), { k }); }
   return S.wk;
 }
-function wkLine(w) {
+function wkLine(w, st) {
   const p = [];
-  if (w.flips) p.push('TA 翻了你 ' + w.flips + ' 次牌');
+  if (!st && w.flips) p.push('TA 翻了你 ' + w.flips + ' 次牌');
   if (w.guessN) p.push('猜了 ' + w.guessN + ' 次，猜中 ' + w.guessOk + ' 次');
   if (w.cmts) p.push('评论了 ' + w.cmts + ' 次');
   if (w.posts) p.push('发了 ' + w.posts + ' 条动态');
@@ -1687,27 +1712,35 @@ const ACH = [
   ['sb3', '多线并行', '同时订阅 3 位明星 / 团体', () => (S.subs || []).length >= 3],
   ['bd', '陪你过生日', '在明星生日当天打开 app', () => !!S.stat.bday],
   ['an', '一周年', '陪伴同一位明星满 365 天', () => Object.keys(S.ms || {}).some(k => /:365$/.test(k))],
+  ['sp1', '第一条动态', '发出第一条动态', () => S.posts.some(p => p.by === 'me' && !p.fan)],
+  ['sp10', '勤快的明星', '累计发了 10 条动态', () => S.posts.filter(p => p.by === 'me' && !p.fan).length >= 10],
+  ['ht1', '热度爆表', '热度达到 100', () => S.hot >= 100],
 ];
+const ACH_STAR_ONLY = ['sp1', 'sp10', 'ht1'], ACH_STAR = ['h1', 'h5', 'cf', 'ar', 'fm'].concat(ACH_STAR_ONLY);
+const achList = () => ACH.filter(a => S.mode === 'star' ? ACH_STAR.indexOf(a[0]) >= 0 : ACH_STAR_ONLY.indexOf(a[0]) < 0);
 function chkAch() {
   const first = !S.achInit; S.achInit = 1;
+  const firstS = !S.achInitS; S.achInitS = 1;
   ACH.forEach(a => {
     if (S.ach[a[0]]) return; let ok = false; try { ok = a[3](); } catch (e) {}
     if (!ok) return;
     S.ach[a[0]] = Date.now();
-    if (first) return;   // 老存档第一次检查：只补记，不弹提示、不发奖励
-    S.coins += 10; toast('成就解锁 · ' + a[1]);
-    if (S.charId) sys('成就解锁：「' + a[1] + '」，应援值 +10', 'fan');
+    const so = ACH_STAR_ONLY.indexOf(a[0]) >= 0;
+    if (first || (so && firstS)) return;   // 老存档第一次检查：只补记，不弹提示、不发奖励
+    if (!so) S.coins += 10;
+    toast('成就解锁 · ' + a[1]);
+    if (S.charId) sys('成就解锁：「' + a[1] + '」' + (so ? '' : '，应援值 +10'), so ? 'star' : 'fan');
   });
 }
 function achHtml() {
-  const w = wk(), L = S.wkLast, got = ACH.filter(a => S.ach[a[0]]).length;
-  const rc = (t, o) => `<div class="ff-card ff-pad ff-rv"><div class="ff-rv-t">${t}</div><div class="ff-rv-s">${esc(wkLine(o))}</div></div>`;
+  const w = wk(), L = S.wkLast, st = S.mode === 'star', AL = achList(), got = AL.filter(a => S.ach[a[0]]).length;
+  const rc = (t, o) => `<div class="ff-card ff-pad ff-rv"><div class="ff-rv-t">${t}</div><div class="ff-rv-s">${esc(wkLine(o, st))}</div></div>`;
   let h = `<div class="ff-section-title">每周回顾</div>${rc('本周（进行中）', w)}${L ? rc('上周', L) : ''}`;
-  h += `<div class="ff-section-title">成就徽章 <span>${got} / ${ACH.length}</span></div><div class="ff-ach">${ACH.map(a => {
+  h += `<div class="ff-section-title">成就徽章 <span>${got} / ${AL.length}</span></div><div class="ff-ach">${AL.map(a => {
     const ok = S.ach[a[0]];
     return `<div class="ff-ach-i${ok ? ' on' : ''}"><i>${ICON.medal}</i><b>${a[1]}</b><small>${ok ? new Date(ok).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' 解锁' : a[2]}</small></div>`;
   }).join('')}</div>`;
-  if (S.keeps.length) h += `<div class="ff-section-title">纪念签 <span>${S.keeps.length} 张</span></div><div class="ff-card">${S.keeps.slice(0, 20).map(k => `<div class="ff-row"><div class="ff-row-info"><b>${esc(k.who)} · ${esc(k.kind)}</b><small>${esc(k.sign)}<br>${fmtDT(k.ts)}</small></div></div>`).join('')}</div>`;
+  if (!st && S.keeps.length) h += `<div class="ff-section-title">纪念签 <span>${S.keeps.length} 张</span></div><div class="ff-card">${S.keeps.slice(0, 20).map(k => `<div class="ff-row"><div class="ff-row-info"><b>${esc(k.who)} · ${esc(k.kind)}</b><small>${esc(k.sign)}<br>${fmtDT(k.ts)}</small></div></div>`).join('')}</div>`;
   return h;
 }
 /* 每天第一次打开时跑一遍：周回顾 / 生日 / 纪念日 / 见面会开奖与官宣 / 清理旧动态 */
@@ -2140,6 +2173,8 @@ const IC = {
   download: I24('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
   image: I24('<path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/><circle cx="9" cy="9.5" r="1.2"/>'),
   mic: I24('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M9 22h6"/>'),
+  mdImg: I24('<rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17.2l4.6-4.4a1.5 1.5 0 0 1 2.1 0l4 3.9 1.6-1.5a1.5 1.5 0 0 1 2.1 0l2.1 2"/>', 1.6),
+  mdMic: I24('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/>', 1.6),
 };
 const TIC = {
   list: I24('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>'),

@@ -6872,6 +6872,54 @@ html[data-theme~="dark"] .fxd-tx span, html[data-theme~="monodark"] .fxd-tx span
 .ff-tray{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .ff-tray button{border:1px solid var(--ff-bd);background:var(--ff-bg);color:var(--ff-ink);border-radius:14px;padding:5px 12px;font-size:12.5px}
 
+/* ── 媒体按钮 & 预览 ── */
+.ff-media-btns{display:flex;gap:0;flex-shrink:0;align-items:center;margin-left:-4px}
+.ff-mdb{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--ff-ink);opacity:.78;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s,opacity .15s}
+.ff-mdb svg{width:25px;height:25px;stroke-width:1.6;display:block}
+.ff-mdb:active{opacity:1;background:color-mix(in srgb,var(--ff-ink) 9%,transparent)}
+.ff-mdb.on{opacity:1;color:var(--ff-ac)}
+.ff-mdb.recording{width:auto;min-width:62px;padding:0 13px;border-radius:20px;gap:7px;background:var(--ff-ac);color:var(--ff-card);opacity:1;font-size:13px;animation:ffpulse 1s ease-in-out infinite}
+.ff-mdb.recording b{font-weight:500;font-variant-numeric:tabular-nums}
+.ff-rec-dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:block;flex-shrink:0}
+@keyframes ffpulse{0%,100%{opacity:1}50%{opacity:.55}}
+.ff-media-prev{padding:6px 0 4px;display:flex;flex-direction:column;gap:6px}
+.ff-prev-imgs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ff-prev-th{position:relative;width:60px;height:60px;border-radius:8px;overflow:hidden;flex-shrink:0}
+.ff-prev-th img{width:100%;height:100%;object-fit:cover}
+.ff-prev-th button{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ff-prev-th button svg{width:11px;height:11px}
+.ff-prev-add{width:60px;height:60px;border-radius:8px;border:1px dashed var(--ff-bd);background:transparent;color:var(--ff-sub);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer}
+.ff-prev-voice{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:12px;background:color-mix(in srgb,var(--ff-ac) 12%,transparent);font-size:13px;color:var(--ff-ac)}
+.ff-prev-voice button{border:0;background:transparent;color:var(--ff-sub);padding:0;display:flex;cursor:pointer}
+.ff-prev-voice button svg{width:14px;height:14px}
+.ff-prev-voice>svg{width:17px;height:17px;flex-shrink:0}
+
+/* ── 聊天气泡中的图片 ── */
+.ff-chat-imgs{display:flex;flex-wrap:wrap;gap:4px;max-width:220px;margin:3px 0}
+.ff-chat-imgs.star{max-width:200px}
+.ff-chat-img{width:100px;height:100px;object-fit:cover;border-radius:10px;cursor:zoom-in;display:block}
+.ff-chat-imgs .ff-chat-img:only-child{width:160px;height:160px}
+.ff-chat-img-ph{width:140px;height:90px;border-radius:10px;background:color-mix(in srgb,var(--ff-ac) 10%,transparent);border:1px solid color-mix(in srgb,var(--ff-ac) 25%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--ff-ac);font-size:12px;cursor:default}
+.ff-chat-img-ph svg{width:22px;height:22px;opacity:.7}
+
+/* ── 语音消息条 ── */
+.ff-voice-msg{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:14px;min-width:100px;max-width:200px;margin:3px 0;cursor:pointer}
+.ff-voice-msg.me{background:var(--ff-ink);color:var(--ff-card);flex-direction:row-reverse}
+.ff-voice-msg.star{background:var(--ff-card);border:1px solid var(--ff-bd);color:var(--ff-ink)}
+.ff-vc-play{width:30px;height:30px;border-radius:50%;border:0;background:color-mix(in srgb,currentColor 15%,transparent);color:inherit;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer}
+.ff-voice-msg.me .ff-vc-play{background:rgba(255,255,255,.2)}
+.ff-vc-play svg{width:14px;height:14px;margin-left:2px}
+.ff-vc-bar{flex:1;display:flex;align-items:center;gap:5px}
+.ff-vc-wave{flex:1;display:flex;align-items:center;gap:2px;height:24px}
+.ff-vc-wave i{flex:1;border-radius:2px;background:currentColor;opacity:.6;display:block;min-height:4px}
+.ff-vc-dur{font-size:12px;opacity:.75;white-space:nowrap;flex-shrink:0}
+
+/* ── 图片全屏浏览 ── */
+.ff-img-ov{position:absolute;inset:0;z-index:200;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;animation:ffin .15s ease-out}
+.ff-img-ov img{max-width:96%;max-height:90%;border-radius:6px;object-fit:contain}
+.ff-img-ov button{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ff-img-ov button svg{width:20px;height:20px}
+
 /* ── 提示 / 小游戏 ── */
 .ff-toast{position:absolute;left:50%;bottom:140px;transform:translateX(-50%);background:var(--ff-ink);color:var(--ff-card);font-size:13px;padding:8px 18px;border-radius:18px;z-index:80;max-width:84%;text-align:center;animation:ffin .2s ease-out;pointer-events:none}
 @keyframes ffin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
